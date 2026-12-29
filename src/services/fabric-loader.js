@@ -166,7 +166,7 @@ export function applyFabricProfileToMinecraftMetadata(metadata, profile) {
   const fabricDownloads = createFabricLibraryDownloadPlan(profile);
   const fabricLibraries = profile.libraries.map((library, index) => {
     const download = fabricDownloads[index];
-    const path = download.path.replace(/^libraries\\//, '');
+    const path = download.path.startsWith('libraries/') ? download.path.slice('libraries/'.length) : download.path;
     return {
       name: library.coordinate,
       url: new URL('.', download.url).href,
