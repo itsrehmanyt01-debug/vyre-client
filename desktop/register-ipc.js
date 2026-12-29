@@ -114,8 +114,12 @@ export function registerVyreIpc({
       const resolvedTarget = pathApi.resolve(target);
       return resolvedTarget.startsWith(resolvedRoot + pathApi.sep);
     };
-    if (!isWithin(runtimeRoot, request.executable) || !isWithin(instancesRoot, request.cwd)) {
-      throw new Error('Minecraft may launch only from a VYRE-managed Java runtime and instance directory');
+    const runtimeAllowed = isWithin(runtimeRoot, request.executable);
+    const instanceAllowed = isWithin(instancesRoot, request.cwd);
+    if (!runtimeAllowed || !instanceAllowed) {
+      throw new Error('Minecraft launch path rejected: runtime=' + runtimeAllowed + ', instance=' + instanceAllowed +
+        ', runtimeRoot=' + runtimeRoot + ', executable=' + request.executable +
+        ', instancesRoot=' + instancesRoot + ', cwd=' + request.cwd);
     }
     return processManager.start(request);
   });
