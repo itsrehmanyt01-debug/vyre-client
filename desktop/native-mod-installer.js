@@ -10,7 +10,7 @@ const SHA512=/^[a-f0-9]{128}$/i;
 function validate(entry){
   if(!entry||typeof entry.filename!=='string'||!entry.filename||entry.filename==='.'||entry.filename==='..'||
     /[\\/\\\\:\\0]/.test(entry.filename)||entry.filename.startsWith('.')||
-    typeof entry.url!=='string'||!/^https:\\/\\//i.test(entry.url)||
+    typeof entry.url!=='string'||!entry.url.toLowerCase().startsWith('https://')||
     !SHA512.test(entry.sha512||'')||!Number.isSafeInteger(entry.size)||entry.size<=0)
     throw new Error('Invalid or unverifiable performance mod entry');
   const url=new URL(entry.url);
@@ -19,7 +19,7 @@ function validate(entry){
 async function download(entry,destination,{fetchImpl,signal}){
   validate(entry);
   const response=await fetchImpl(entry.url,{signal,redirect:'follow'});
-  if(!response.ok||!/^https:\\/\\//i.test(response.url||entry.url)||!response.body)
+  if(!response.ok||!(response.url||entry.url).toLowerCase().startsWith('https://')||!response.body)
     throw new Error('Performance mod download failed: '+entry.filename);
   const hash=createHash('sha512');let bytes=0;
   const meter=new Transform({transform(chunk,encoding,callback){bytes+=chunk.length;if(bytes>entry.size)return callback(new Error('Mod download exceeded expected size: '+entry.filename));hash.update(chunk);callback(null,chunk)}});
