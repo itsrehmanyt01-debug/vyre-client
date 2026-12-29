@@ -110,7 +110,7 @@ Limitations: this is the first offline launch wiring pass and has not yet been v
 
 The Fabric metadata foundation now resolves the official loader profile and validates its game-version inheritance, client main class, Maven coordinates and HTTPS artifact locations. A follow-up integrity resolver obtains each Maven artifact's conventional `.sha1` sidecar and exact byte length via HEAD, rejects cross-origin redirects, and fails closed if either value is missing or malformed. Only hydrated entries can produce the existing native verified-download plan.
 
-This is not yet a Fabric installation or launch milestone. Fabric dependencies are not yet merged into the Minecraft instance install plan, Fabric version metadata is not yet persisted for launch, and the UI continues to block Fabric installation and launch. CI tests use mocked repository responses; a real Fabric profile and game session still need end-to-end verification.
+This is not yet a Fabric installation or launch milestone. Verified Fabric dependencies are merged into the Minecraft instance install plan and Fabric metadata is persisted. The Play flow now accepts Fabric only when the saved instance metadata contains Fabric's client main class. Legacy vanilla arguments are retained when Fabric contributes modern arguments. Real desktop gameplay and loader-specific native/runtime behavior still require end-to-end validation. CI tests use mocked repository responses; a real Fabric profile and game session still need end-to-end verification.
 
 
 ## Fabric metadata-to-install-plan integration (in progress)
