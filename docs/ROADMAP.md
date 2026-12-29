@@ -29,7 +29,7 @@ These are recommendations, not bundled third-party binaries. The launcher should
 2. Modrinth search, project detail and version filtering.
 3. Instance model, manifests and safe download/cache layer.
 4. Loader installers and dependency graph.
-5. Java runtime manager and native launch process.
+5. Java runtime manager and native launch process (desktop runtime file provisioning and process host prototype implemented; game installation/launch wiring remains).
 6. Microsoft/Ely.by auth adapters and local profiles.
 7. Skin/cape and instance asset management.
 8. Modpacks, resource packs, shader packs and import/export.
@@ -60,3 +60,8 @@ A Node-side desktop host module now exists at `desktop/native-process-manager.js
 The repository now includes an Electron main-process entry point, a context-isolated preload bridge, and a narrow IPC adapter for native Java process start/stop/status. Renderer access is restricted to explicit methods; Node integration is disabled, navigation is constrained to the app document/origin, and external HTTPS windows are delegated to the system browser. Mock IPC tests cover allowed channels and untrusted renderer rejection.
 
 This is integration source only: Electron is not yet pinned/installed in the project, no desktop installer is packaged or signed, and no real Java/Minecraft install-and-play test has been performed. See `docs/DESKTOP-HOST.md` before the packaging milestone.
+
+
+## Verified Java runtime provisioning milestone
+
+The Electron host now exposes `installJavaRuntime({ runtimePlan, files })` through a narrow preload method. The main process installs Mojang runtime manifest entries beneath the app's per-user `runtimes/<component>/<version>` directory. File downloads are streamed, bounded by expected size, SHA-1 checked before promotion, and executable permissions are applied according to metadata. Path traversal, duplicate entries, non-HTTPS URLs and escaping symlinks are rejected. CI tests use temporary directories and fake responses; they do not download a full runtime from Mojang or verify an actual Java executable. The next native-engine step is Minecraft client/library/assets installation and safe native archive extraction, followed by wiring a resolved launch config to the process manager.
