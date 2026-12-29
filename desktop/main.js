@@ -9,7 +9,7 @@ const appUrl = devServerUrl || pathToFileURL(path.join(here, '../dist/index.html
 let mainWindow;
 
 function isAllowedNavigation(target) {
-  if (appUrl.startsWith('file:')) return target.startsWith('file:');
+  if (appUrl.startsWith('file:')) {\n    try { return new URL(target).pathname === new URL(appUrl).pathname; } catch { return false; }\n  }
   try { return new URL(target).origin === new URL(appUrl).origin; } catch { return false; }
 }
 
