@@ -6,7 +6,42 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const SHA512=/^[a-f0-9]{128}$/i;\nconst RECEIPT='.vyre-managed-mods.json';\nasync function hashFile(file){const hash=createHash('sha512');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex')}\nasync function readReceipt(mods){const file=path.join(mods,RECEIPT);try{const info=await lstat(file);if(info.isSymbolicLink()||!info.isFile())throw new Error('Managed-mod receipt is unsafe');const data=JSON.parse(await readFile(file,'utf8'));if(data?.schema!==1||!Array.isArray(data.files))throw new Error('Managed-mod receipt is invalid');for(const item of data.files)if(typeof item.filename!=='string'||!SHA512.test(item.sha512||'')||!Number.isSafeInteger(item.size)||item.size<=0)throw new Error('Managed-mod receipt entry is invalid');return data}catch(error){if(error.code==='ENOENT')return {schema:1,files:[]};throw error}}\nasync function writeReceipt(mods,receipt){const target=path.join(mods,RECEIPT);try{const info=await lstat(target);if(info.isSymbolicLink()||!info.isFile())throw new Error('Managed-mod receipt is unsafe')}catch(error){if(error.code!=='ENOENT')throw error}const temp=path.join(mods,RECEIPT+'.'+process.pid+'.tmp');await writeFile(temp,JSON.stringify(receipt,null,2)+'\\n',{flag:'wx',mode:0o600});await rename(temp,target)}
+const SHA512=/^[a-f0-9]{128}$/i;
+const RECEIPT='.vyre-managed-mods.json';
+async function hashFile(file) {
+  const hash=createHash('sha512');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+async function readReceipt(mods) {
+  const file=path.join(mods,RECEIPT);
+  try {
+    const info=await lstat(file);
+    if(info.isSymbolicLink()||!info.isFile()) throw new Error('Managed-mod receipt is unsafe');
+    const data=JSON.parse(await readFile(file,'utf8'));
+    if(data?.schema!==1||!Array.isArray(data.files)) throw new Error('Managed-mod receipt is invalid');
+    for(const item of data.files) {
+      if(typeof item.filename!=='string'||!SHA512.test(item.sha512||'')||!Number.isSafeInteger(item.size)||item.size<=0)
+        throw new Error('Managed-mod receipt entry is invalid');
+    }
+    return data;
+  } catch(error) {
+    if(error.code==='ENOENT') return {schema:1,files:[]};
+    throw error;
+  }
+}
+async function writeReceipt(mods,receipt) {
+  const target=path.join(mods,RECEIPT);
+  try {
+    const info=await lstat(target);
+    if(info.isSymbolicLink()||!info.isFile()) throw new Error('Managed-mod receipt is unsafe');
+  } catch(error) {
+    if(error.code!=='ENOENT') throw error;
+  }
+  const temp=path.join(mods,RECEIPT+'.'+process.pid+'.tmp');
+  await writeFile(temp,JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
+  await rename(temp,target);
+}
 function validate(entry){
   if(!entry||typeof entry.filename!=='string'||!entry.filename||entry.filename==='.'||entry.filename==='..'||
     /[\\/\\\\:\\0]/.test(entry.filename)||entry.filename.startsWith('.')||
