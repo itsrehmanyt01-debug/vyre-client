@@ -34,7 +34,8 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
     if(!exact) throw new Error(project.name+' has no release for '+gameVersion+' / '+normalizedLoader);
     await addVersion(exact,project.name);
   }
-  for(const item of resolved.values())if(incompatibleProjects.has(item.projectId))throw new Error('Selected performance mods declare an incompatible dependency: '+item.name);\n  const files=[...resolved.values()], names=new Set();
+  for(const item of resolved.values())if(incompatibleProjects.has(item.projectId))throw new Error('Selected performance mods declare an incompatible dependency: '+item.name);
+  const files=[...resolved.values()], names=new Set();
   for(const file of files){if(names.has(file.filename)) throw new Error('Two selected mods use the same filename: '+file.filename);names.add(file.filename);}
   return {gameVersion,loader:normalizedLoader,files,totalBytes:files.reduce((n,f)=>n+f.size,0),projectCount:files.length,requiresConfirmation:true,verifiedBy:'Modrinth SHA-512 metadata'};
 }
