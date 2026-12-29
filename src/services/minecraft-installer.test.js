@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { prepareMinecraftInstallPlan, MINECRAFT_VERSION_MANIFEST_URL } from './minecraft-installer.js';
+
+const digest = value => createHash('sha1').update(value).digest('hex');
+
+function response(url, body) {
+  const bytes = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  return {
+    ok: true, status: 200, url,
+    json: async () => JSON.parse(bytes.toString()),
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  };
+}
+
+test('prepares a complete verified vanilla instance plan from official metadata', async () => {
+  const assetText = JSON.stringify({ objects: { 'sound/test.ogg': { hash: 'a'.repeat(40), size: 5 } } });
+  const assetBytes = Buffer.from(assetText);
+  const assetSha = digest(assetBytes);
+  const manifest = { versions: [{ id: '1.21.4', url: 'https://meta.test/1.21.4.json' }] };
+  const metadata = {
+    id: '1.21.4',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '19', url: 'https://meta.test/assets.json', sha1: assetSha },
+    libraries: []
+  };
+  const calls = [];
+  const fetchImpl = async url => {
+    calls.push(url);
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, manifest);
+    if (url === 'https://meta.test/1.21.4.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  const result = await prepareMinecraftInstallPlan({
+    version: '1.21.4', instanceId: 'survival', platform: { os: 'linux', arch: 'x64' }, fetchImpl
+  });
+  assert.equal(result.verified.assetIndex, true);
+  assert.equal(result.installPlan.instanceId, 'survival');
+  assert.equal(result.installPlan.fileCount, 3);
+  assert.equal(result.installPlan.files.some(file => file.path === 'assets/indexes/19.json'), true);
+  assert.equal(calls.length, 3);
+});
+
+test('rejects an asset index whose downloaded bytes fail SHA-1 verification', async () => {
+  const manifest = { versions: [{ id: '1.20.1', url: 'https://meta.test/version.json' }] };
+  const metadata = {
+    id: '1.20.1',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: 'c'.repeat(40) },
+    libraries: []
+  };
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, manifest);
+    if (url === 'https://meta.test/version.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, { objects: {} });
+    throw new Error('Unexpected URL');
+  };
+  await assert.rejects(() => prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'default', platform: { os: 'linux', arch: 'x64' }, fetchImpl
+  }), /SHA-1 verification failed/);
+});
+
+test('rejects missing versions and insecure metadata endpoints', async () => {
+  const fetchImpl = async url => response(url, { versions: [] });
+  await assert.rejects(() => prepareMinecraftInstallPlan({ version: '9.9', instanceId: 'x', fetchImpl }), /not found/);
+  await assert.rejects(() => prepareMinecraftInstallPlan({
+    version: '1.0', instanceId: 'x', fetchImpl: async () => response('http://bad.test', { versions: [{ id: '1.0', url: 'http://bad.test/version' }] })
+  }), /HTTPS/);
+});
