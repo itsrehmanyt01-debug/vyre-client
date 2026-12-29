@@ -61,7 +61,7 @@ export function registerVyreIpc({
 
   handle(VYRE_IPC_CHANNELS.capabilities, () => ({
     available: true, platform, install: false, launch: false, update: false,
-    javaRuntime: true, processManagement: true
+    javaRuntime: true, gameFiles: true, processManagement: true
   }));
   handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
