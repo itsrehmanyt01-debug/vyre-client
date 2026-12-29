@@ -8,7 +8,7 @@ const metadata = {
     name: 'org.example:native:1.0',
     natives: { linux: 'natives-linux-${arch}' },
     downloads: { classifiers: { 'natives-linux-64': { path: 'org/example/native/1.0/native-1.0-natives-linux.jar' } } },
-    extract: { exclude: ['META-INF/'] }
+    extract: { exclude: ['META-INF'] }
   }]
 };
 
