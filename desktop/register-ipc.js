@@ -5,6 +5,7 @@ import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
+import { installPerformanceMods } from './native-mod-installer.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
@@ -15,7 +16,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installJavaRuntime: 'vyre:runtime:install',
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
-  saveVersionMetadata: 'vyre:version:save'
+  saveVersionMetadata: 'vyre:version:save',
+  installPerformanceMods: 'vyre:performance:install'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -157,6 +159,18 @@ export function registerVyreIpc({
     return { ...result, instanceId, gameVersion, rootDirectory: instanceDirectory };
   });
 
+
+  handle(VYRE_IPC_CHANNELS.installPerformanceMods, async payload => {
+    const instanceId = payload?.instanceId;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || !Array.isArray(payload.files) ||
+        payload.files.length === 0 || payload.files.length > 100) {
+      throw new Error('Invalid performance mod installation request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return installMods({ instanceDirectory, files: payload.files });
+  });
 
   handle(VYRE_IPC_CHANNELS.extractNatives, async payload => {
     const instanceId = payload?.instanceId;
