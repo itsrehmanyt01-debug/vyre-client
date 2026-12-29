@@ -45,7 +45,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  registerVyreIpc({ ipcMain, appUrl });
+  registerVyreIpc({ ipcMain, appUrl, userDataPath: app.getPath('userData') });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
