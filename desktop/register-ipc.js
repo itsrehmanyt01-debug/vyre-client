@@ -110,8 +110,9 @@ export function registerVyreIpc({
     const runtimeRoot = pathApi.join(userDataPath, 'runtimes');
     const instancesRoot = pathApi.join(userDataPath, 'instances');
     const isWithin = (root, target) => {
-      const relative = pathApi.relative(root, target);
-      return relative !== '' && relative !== '..' && !relative.startsWith('..' + pathApi.sep) && !pathApi.isAbsolute(relative);
+      const resolvedRoot = pathApi.resolve(root);
+      const resolvedTarget = pathApi.resolve(target);
+      return resolvedTarget.startsWith(resolvedRoot + pathApi.sep);
     };
     if (!isWithin(runtimeRoot, request.executable) || !isWithin(instancesRoot, request.cwd)) {
       throw new Error('Minecraft may launch only from a VYRE-managed Java runtime and instance directory');
