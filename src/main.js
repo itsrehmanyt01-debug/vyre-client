@@ -141,7 +141,7 @@ async function performance(){
   const prepare=document.createElement('button');prepare.className='primary';prepare.id='prepare-performance-plan';prepare.textContent='PREPARE SELECTED MODS';prepare.disabled=!available.length;
   const actionRow=document.createElement('div');actionRow.className='hero-actions';actionRow.append(prepare);results.after(actionRow);
   prepare.onclick=async()=>{prepare.disabled=true;prepare.textContent='RESOLVING DEPENDENCIES…';planPanel.hidden=false;planPanel.textContent='Resolving required dependencies and validating SHA-512 metadata…';try{
-    const selected=[...results.querySelectorAll('.performance-choice:checked')].map(input=>available[Number(input.dataset.index)]).filter(Boolean);
+    const selected=[...results.querySelectorAll('.performance-choice:checked')].map(input=>checks[Number(input.dataset.index)]).filter(item=>item?.release);
     const resolved=await resolvePerformanceInstallPlan({gameVersion:selectedVersion,loader:selectedLoader,selectedProjects:selected,getProjectVersions,getVersion:getModrinthVersion});
     planPanel.innerHTML='<span class="eyebrow">VERIFIED INSTALL PLAN</span><h3>'+resolved.projectCount+' files · '+(resolved.totalBytes/1048576).toFixed(2)+' MB</h3><p>'+resolved.files.map(file=>esc(file.name)+' — '+esc(file.filename)).join('<br>')+'</p><p class="subnote">Every file has an HTTPS URL, exact byte size and SHA-512 hash. This milestone prepares the plan only; native mod downloading, installation and rollback are not connected yet.</p>';
    }catch(error){planPanel.textContent=error.message;}finally{prepare.disabled=false;prepare.textContent='PREPARE SELECTED MODS';}};
