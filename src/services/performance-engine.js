@@ -20,7 +20,7 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
       let required;
       if(dep.version_id) required=await getVersion(dep.version_id);
       else if(dep.project_id){const matches=await getProjectVersions(dep.project_id,{gameVersion,loaders:[normalizedLoader]});required=matches?.find(v=>v.game_versions?.includes(gameVersion)&&v.loaders?.includes(normalizedLoader));}
-      if(!required) throw new Error('A required dependency is unavailable for '+projectName);
+      if(!required || !required.game_versions?.includes(gameVersion) || !required.loaders?.includes(normalizedLoader)) throw new Error('A required dependency is unavailable for '+gameVersion+' / '+normalizedLoader+' ('+projectName+')');
       await addVersion(required,dep.project_id||dep.version_id);
     }
     visiting.delete(version.id);
