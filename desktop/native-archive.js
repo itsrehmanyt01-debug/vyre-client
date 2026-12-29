@@ -24,7 +24,7 @@ function safeArchivePath(value) {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') || /^[a-z]:/i.test(value)) {
     throw new Error('Unsafe path in native archive');
   }
-  const normalized = value.replace(/\/$/, '');
+  const normalized = value.endsWith('/') ? value.slice(0, -1) : value;
   if (!normalized || normalized.split('/').some(part => !part || part === '..' || part === '.')) {
     throw new Error('Unsafe path in native archive');
   }
