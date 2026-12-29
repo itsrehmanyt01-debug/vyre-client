@@ -24,7 +24,7 @@ export async function getJavaRuntimeManifest(platform, { signal } = {}) {
   const url = `${RUNTIME_BASE}/${target.os}/${target.arch}/all.json`;
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
   if (!response.ok) throw new Error(`Java runtime metadata request failed (${response.status})`);
-  if (response.url && !/^https:\\/\\//i.test(response.url)) throw new Error('Java runtime metadata redirected to an insecure URL');
+  if (response.url && !/^https:\/\//i.test(response.url)) throw new Error('Java runtime metadata redirected to an insecure URL');
   const manifest = await response.json();
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('Invalid Java runtime manifest');
   return manifest;
