@@ -97,3 +97,10 @@ The version install flow now reads Mojang's platform-specific Java runtime manif
 The runtime manifest request validates HTTPS redirects. CI tests cover platform URL selection, insecure redirects, component/version selection, manifest hashing, file metadata and verified download behavior.
 
 Limitations: legacy versions without a Mojang-declared runtime (including older Java 8-era releases) still need a separate Java 8 strategy. Java runtime installation is wired into the desktop version install flow, but the process manager is not yet connected to a complete game launch configuration. Microsoft authentication, loader installation, Android native runtime support and real end-to-end gameplay remain outstanding.
+
+
+## Desktop offline launch wiring milestone
+
+The desktop preload now exposes a narrowly scoped launch-context request. The Electron main process validates instance/version/profile identifiers, reads the saved resolved version metadata, confirms the client JAR exists, returns only the managed instance paths, and derives the standard deterministic offline UUID from `OfflinePlayer:<name>`. The Play action now assembles a shell-free Java argument vector from the saved metadata and provisioned runtime, then starts it through the native process manager. The host reports launch capability only through this explicit process path.
+
+Limitations: this is the first offline launch wiring pass and has not yet been verified against a real installed Minecraft session. It supports only the current offline profile flow; Microsoft and Ely.by authentication are not implemented, online-mode servers are not supported by offline profiles, and legacy versions still need a Java 8 provisioning strategy. Loader installation, full game log streaming/UI, crash diagnostics, and real Windows/Linux gameplay tests remain outstanding. A successful CI build is not proof of a successful game launch.
