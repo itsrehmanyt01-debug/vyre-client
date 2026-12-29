@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolvePerformanceInstallPlan} from './performance-engine.js';
+const hash='a'.repeat(128);
+const file=(filename='mod.jar')=>({primary:true,filename,url:'https://cdn.modrinth.com/data/test/'+filename,size:42,hashes:{sha512:hash}});
+const version=(id,project_id,extra={})=>({id,project_id,game_versions:['1.20.1'],loaders:['fabric'],files:[file()],dependencies:[],...extra});
+test('resolves exact game version and loader with SHA-512 and byte size',async()=>{const plan=await resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',selectedProjects:[{slug:'sodium',name:'Sodium'}],getProjectVersions:async()=>[version('sodium-v','sodium')],getVersion:async()=>null});assert.equal(plan.files.length,1);assert.equal(plan.files[0].sha512,hash);assert.equal(plan.totalBytes,42);assert.equal(plan.requiresConfirmation,true);});
+test('includes required dependencies recursively',async()=>{const root=version('root-v','root',{dependencies:[{dependency_type:'required',project_id:'dep'}]});const dep=version('dep-v','dep');const plan=await resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',selectedProjects:[{slug:'root',name:'Root'}],getProjectVersions:async id=>id==='root'?[root]:[dep],getVersion:async()=>null});assert.deepEqual(plan.files.map(x=>x.versionId),['dep-v','root-v']);});
+test('rejects unsupported loader and unverifiable files',async()=>{await assert.rejects(()=>resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'vanilla',selectedProjects:[{slug:'x',name:'X'}],getProjectVersions:async()=>[],getVersion:async()=>null}),/not available/);await assert.rejects(()=>resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',selectedProjects:[{slug:'x',name:'X'}],getProjectVersions:async()=>[version('bad','x',{files:[{...file(),hashes:{sha512:'bad'}}]})],getVersion:async()=>null}),/unsafe or unverifiable/);});
