@@ -8,14 +8,14 @@ import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
+  getLaunchContext: 'vyre:launch:context',
   start: 'vyre:process:start',
   stop: 'vyre:process:stop',
   status: 'vyre:process:status',
   installJavaRuntime: 'vyre:runtime:install',
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
-  saveVersionMetadata: 'vyre:version:save',
-  getLaunchContext: 'vyre:launch:context'
+  saveVersionMetadata: 'vyre:version:save'
 });
 
 function isTrustedRenderer(event, appUrl) {
