@@ -30,6 +30,7 @@ test('registers only explicit process, runtime, game files and capability IPC ha
   assert.equal(caps.processManagement, true);
   assert.equal(caps.javaRuntime, true);
   assert.equal(caps.gameFiles, true);
+  assert.equal(caps.launch, true);
   assert.deepEqual(await ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { args: ['-version'] }), { processId: 'p-1', state: 'running' });
   const runtimeResult = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.installJavaRuntime)(event, {
     runtimePlan: { component: 'java-runtime-gamma', version: '17.0.8+7', majorVersion: 17 },
@@ -44,6 +45,7 @@ test('registers only explicit process, runtime, game files and capability IPC ha
   });
   assert.equal(gameResult.rootDirectory, '/home/test/.config/vyre/instances/survival');
   assert.equal(calls[2][0], 'game-files');
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.getLaunchContext)(event, { instanceId: '../bad', versionId: '1.21.4', playerName: 'Player' }), /Invalid Minecraft launch context/);
   dispose();
   assert.equal(ipcMain.handlers.size, 0);
 });
