@@ -18,7 +18,7 @@ test("modern Vanilla profiles use modern options keys", () => {
   const plan = getVanillaPerformanceProfile("1.21.4", "lowMemory");
   assert.equal(plan.format, "modern-options");
   assert.equal(plan.settings.graphicsMode, "0");
-  assert.equal(plan.settings.simulationDistance, "4");
+  assert.equal(plan.settings.simulationDistance, "5");
   assert.equal(plan.settings.particles, "2");
   assert.equal(plan.settings.renderClouds, "false");
   assert.equal(plan.settings.enableVsync, "false");
