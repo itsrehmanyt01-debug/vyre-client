@@ -4,6 +4,7 @@ import { getSuggestedMods } from './data/performance-presets.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
+import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
@@ -61,15 +62,26 @@ async function versions(){
     version.value=b.dataset.v;saveProfile();detail.innerHTML='<article class="panel">Reading official metadata…</article>';
     try{
      const caps=await getNativeCapabilities();
+     const installableLoader=loader.value==='Vanilla'||loader.value==='Fabric';
      detail.innerHTML=`<article class="panel install-preview"><div class="section-head"><div><span class="eyebrow">VERSION SELECTED</span><h3>Minecraft ${esc(b.dataset.v)}</h3></div><span class="coming">${caps.available?esc(caps.platform):'BROWSER PREVIEW'}</span></div>
-      <p>Prepare official version metadata, inherited libraries and a SHA-1 verified asset index. The full file plan is generated when installation starts.</p>
-      <p class="subnote">The desktop installer currently installs Vanilla only. Java runtime provisioning is automatic, including Java 8 selection for legacy versions. Fabric, Forge, NeoForge, Quilt and OptiFine installers are not connected yet.</p>
-      <p class="subnote">${loader.value==='Vanilla'?'Vanilla installation is selected.':'You selected '+esc(loader.value)+'. To avoid silently installing the wrong game profile, choose Vanilla until this loader installer is available.'}</p>
-      <button class="primary" id="install-version" ${caps.gameFiles&&loader.value==='Vanilla'?'':'disabled'}>${caps.gameFiles&&loader.value==='Vanilla'?'INSTALL VANILLA WITH VYRE':'VANILLA INSTALL ONLY'}</button><div class="release-list" id="install-status"></div></article>`;
-     $('#install-version').onclick=async()=>{const button=$('#install-version'),status=$('#install-status');button.disabled=true;status.textContent='Fetching Mojang metadata and verifying the asset index…';try{
+      <p>Prepare official version metadata, inherited libraries and verified game files for this instance.</p>
+      <p class="subnote">Vanilla and Fabric install flows are connected. Fabric uses the official Fabric metadata service and blocks installation unless every Maven library has a verified SHA-1 and exact file size. Forge, NeoForge, Quilt and OptiFine remain unavailable.</p>
+      <p class="subnote">${loader.value==='Vanilla'?'Vanilla installation is selected.':loader.value==='Fabric'?'Fabric installation is selected.':'You selected '+esc(loader.value)+'. This loader is not available yet; choose Vanilla or Fabric.'}</p>
+      <button class="primary" id="install-version" ${caps.gameFiles&&installableLoader?'':'disabled'}>${caps.gameFiles&&installableLoader?'INSTALL '+(loader.value==='Fabric'?'FABRIC':'VANILLA')+' WITH VYRE':'LOADER NOT AVAILABLE'}</button><div class="release-list" id="install-status"></div></article>`;
+     $('#install-version').onclick=async()=>{const button=$('#install-version'),status=$('#install-status');button.disabled=true;status.textContent='Preparing verified '+loader.value+' metadata…';try{
        const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
        if(!platform)throw new Error('This native platform is not supported for game file installation.');
-       const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'}});
+       let fabricProfile=null;
+       if(loader.value==='Fabric'){
+         status.textContent='Fetching official Fabric loader versions…';
+         const versions=await getFabricLoaderVersions(b.dataset.v);
+         const latest=versions[0]?.loader?.version;
+         if(!latest)throw new Error('No compatible Fabric loader release is available for Minecraft '+b.dataset.v+'.');
+         status.textContent='Fetching Fabric '+latest+' profile and verifying Maven libraries…';
+         fabricProfile=await getFabricInstallMetadata(b.dataset.v,latest);
+         fabricProfile=await resolveFabricLibraryIntegrity(fabricProfile);
+       }
+       const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'},fabricProfile});
        status.textContent=`Verified asset index. Installing ${prepared.installPlan.fileCount} files (${(prepared.installPlan.totalBytes/1048576).toFixed(1)} MB)…`;
        const result=await installGameFilesWithNativeHost(prepared.installPlan);
        status.textContent='Verified '+result.installed+' files. Extracting native libraries…';
