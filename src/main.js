@@ -136,7 +136,7 @@ async function performance(){
 
  const check=async()=>{
   status.textContent='Checking '+presets.length+' curated projects…';results.innerHTML='<article class="panel">Querying Modrinth for exact compatible releases…</article>';planPanel.hidden=true;
-  if(!presets.length){results.innerHTML='<article class="panel">No curated profile for this loader yet. Vanilla and OptiFine use a separate legacy compatibility track.</article>';status.textContent='No profile available';return;}
+  if(!presets.length){results.innerHTML='<article class="panel">No curated Modrinth profile for this loader/version yet. Vanilla and OptiFine require their own compatibility and installer path.</article>';status.textContent='No profile available';return;}
   const checks=await Promise.all(presets.map(async mod=>{try{const releases=await getProjectVersions(mod.slug,{gameVersion:selectedVersion,loaders:[selectedLoader]});const match=(releases||[]).find(v=>v.game_versions?.includes(selectedVersion)&&v.loaders?.includes(selectedLoader));return {...mod,release:match||null}}catch(error){return {...mod,error:error.message,release:null}}}));
   const available=checks.filter(x=>x.release);
   results.innerHTML=checks.map((mod,index)=>'<article class="result-card performance-card"><span class="project-type">'+(mod.release?'EXACT MATCH':mod.error?'LOOKUP ERROR':'NOT AVAILABLE')+'</span><h4>'+esc(mod.name)+'</h4><p>'+esc(mod.purpose)+'</p><small>'+(mod.release?esc(mod.release.name||mod.release.version_number)+' · '+esc(mod.release.version_type||'release'):'No exact '+esc(selectedVersion)+' / '+esc(selectedLoader)+' release found.')+'</small>'+(mod.release?'<label class="performance-select"><input type="checkbox" class="performance-choice" data-index="'+index+'" '+(mod.required?'checked':'')+'> Select for optimization '+(mod.required?'(recommended)':'')+'</label>':'')+'</article>').join('')||'<article class="panel">No compatible mods found.</article>';
@@ -147,7 +147,7 @@ async function performance(){
   for(const profile of PERFORMANCE_PROFILE_LABELS){
    const button=document.createElement('button');button.className='secondary profile-preset-btn';button.type='button';button.textContent=profile.label;
    button.addEventListener('click',()=>{
-    const wanted=new Set(getPerformanceProfileSlugs(selectedLoader,profile.id));
+    const wanted=new Set(getPerformanceProfileSlugs(selectedLoader,profile.id,selectedVersion));
     results.querySelectorAll('.performance-choice').forEach(input=>{const item=checks[Number(input.dataset.index)];input.checked=Boolean(item?.release&&wanted.has(item.slug));});
     planPanel.hidden=true;
     status.textContent=profile.label+' profile selected · '+results.querySelectorAll('.performance-choice:checked').length+' compatible mods selected. Review before installing.';
