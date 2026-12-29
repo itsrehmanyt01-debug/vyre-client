@@ -69,7 +69,8 @@ export async function installNativeUpdate({ manifest, platform }) {
 }
 
 
-import { createNativeProcessRequest, validateNativeProcessId } from './native-process.js';\nimport { fetchJavaRuntimeFilesManifest } from './java-runtime.js';
+import { createNativeProcessRequest, validateNativeProcessId } from './native-process.js';
+import { fetchJavaRuntimeFilesManifest } from './java-runtime.js';
 
 /** Start Minecraft through the native host without invoking a shell. */
 export async function startMinecraftProcess(launchConfig, options = {}) {
