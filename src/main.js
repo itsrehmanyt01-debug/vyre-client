@@ -3,7 +3,8 @@ import { searchProjects, getProjectVersions } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest, getMinecraftVersion, createVanillaInstallPlan } from './services/mojang.js';
-import { getNativeCapabilities, installWithNativeHost, launchWithNativeHost } from './services/native-bridge.js';
+import { getNativeCapabilities, installWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
+import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 const app=document.querySelector('#app');
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
@@ -14,7 +15,7 @@ const version=$('#version'),loader=$('#loader'),ram=$('#ram');version.value=get(
 function saveProfile(){set('vyre-version',version.value);set('vyre-loader',loader.value);set('vyre-ram',ram.value);$('#ram-value').textContent=Number(ram.value).toLocaleString()+' MB'}
 version.addEventListener('change',saveProfile);loader.addEventListener('change',saveProfile);ram.addEventListener('input',saveProfile);saveProfile();
 const titles={home:'Your next world awaits.',versions:'Choose your Minecraft version.',mods:'Discover projects on Modrinth.',curseforge:'Browse CurseForge projects.',performance:'Tune your performance profile.',accounts:'Manage game accounts.',cosmetics:'Make your character yours.',settings:'Launcher preferences.'};
-function go(p){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));title.textContent=titles[p];home.hidden=p!=='home';work.hidden=p==='home';work.innerHTML='';if(p==='mods')mods();if(p==='curseforge')curseforge();if(p==='versions')versions();if(p==='performance')performance();if(p==='accounts')notice('ACCOUNT CONNECTION','Microsoft, Ely.by and offline profiles','Secure official OAuth sign-in is planned. VYRE will never ask you to paste your Microsoft password.');if(p==='cosmetics')notice('PLAYER CUSTOMIZATION','Skins & capes','Custom skin and cape management is planned; file changes are not active.');if(p==='settings')notice('PREFERENCES','Your launcher, your rules','Theme, Java runtime, download location, language and update settings are planned for the native launcher.')}
+function go(p){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));title.textContent=titles[p];home.hidden=p!=='home';work.hidden=p==='home';work.innerHTML='';if(p==='mods')mods();if(p==='curseforge')curseforge();if(p==='versions')versions();if(p==='performance')performance();if(p==='accounts')notice('ACCOUNT CONNECTION','Microsoft, Ely.by and offline profiles','Secure official OAuth sign-in is planned. VYRE will never ask you to paste your Microsoft password.');if(p==='cosmetics')notice('PLAYER CUSTOMIZATION','Skins & capes','Custom skin and cape management is planned; file changes are not active.');if(p==='settings')settings()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#play-btn').onclick=async()=>{try{const caps=await getNativeCapabilities();if(!caps.launch)throw new Error('Play is not available in the browser preview. The native Java launcher adapter is still being built.');await launchWithNativeHost({version:version.value,loader:loader.value,memoryMb:Number(ram.value)});note('Launch request sent.')}catch(e){note(e.message)}};
 function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span class="eyebrow">${k}</span><h3>${h}</h3></div></div><article class="panel notice-panel"><p>${d}</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -57,5 +58,23 @@ async function versions(){
   };
   search.oninput=render;type.onchange=render;render();
  }catch(e){list.innerHTML=`<article class="panel error-panel">${esc(e.message)}. Check your internet connection.</article>`}
+}
+async function settings(){
+ work.innerHTML=`<div class="section-head"><div><span class="eyebrow">PREFERENCES</span><h3>Launcher settings</h3></div><span class="coming">VYRE v${CURRENT_VERSION}</span></div>
+ <article class="panel notice-panel"><div class="section-head"><div><span class="eyebrow">AUTOMATIC UPDATES</span><h3>Stay up to date</h3></div><span class="coming">STABLE CHANNEL</span></div>
+ <p>VYRE checks the stable release feed. The native updater will download verified platform packages, preserve your game data and apply updates. Android may ask you to approve the APK installation.</p>
+ <div class="hero-actions"><button class="primary" id="check-update">CHECK FOR UPDATES</button><button class="secondary" id="install-update" hidden>DOWNLOAD & INSTALL</button></div>
+ <div class="release-list" id="update-status" aria-live="polite">Current launcher version: ${CURRENT_VERSION}</div></article>
+ <article class="panel notice-panel"><span class="eyebrow">OTHER SETTINGS</span><h3>More controls are coming</h3><p>Java runtime, download location, language, theme and game directory controls will be connected to the native app.</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`;
+ let pending=null;const check=$('#check-update'),install=$('#install-update'),status=$('#update-status');
+ check.onclick=async()=>{check.disabled=true;check.textContent='CHECKING…';install.hidden=true;status.textContent='Checking the official VYRE stable release feed…';try{
+   const webResult=await checkForUpdate();pending=webResult.available?webResult.manifest:null;
+   if(!webResult.available){status.textContent='You are using the latest published stable version ('+CURRENT_VERSION+').';return;}
+   status.textContent='VYRE '+pending.version+' is available. '+(pending.notes||'Update details are available in the release notes.');
+   const caps=await getNativeCapabilities();
+   if(caps.update){const nativeResult=await checkNativeUpdate({manifestUrl:UPDATE_MANIFEST_URL,currentVersion:CURRENT_VERSION});if(nativeResult?.available)install.hidden=false;else status.textContent+=' Native updater reports no installable package for this device yet.';}
+   else status.textContent+=' Update metadata is ready, but installation requires the native updater.';
+  }catch(e){status.textContent=e.message;}finally{check.disabled=false;check.textContent='CHECK FOR UPDATES';}};
+ install.onclick=async()=>{if(!pending)return;install.disabled=true;status.textContent='Preparing verified update…';try{const result=await installNativeUpdate({manifest:pending,platform:(await getNativeCapabilities()).platform});status.textContent=result?.restartRequired?'Update ready. Restart VYRE to finish.':'Update installer accepted the package.';}catch(e){status.textContent=e.message;}finally{install.disabled=false;}};
 }
 function performance(){const list=getSuggestedMods({version:version.value,loader:loader.value.toLowerCase()});work.innerHTML=`<div class="section-head"><div><span class="eyebrow">COMPATIBILITY SUGGESTIONS</span><h3>Performance toolkit</h3></div><span class="coming">${esc(version.value)} · ${esc(loader.value)}</span></div><div class="result-grid">${list.map(m=>`<article class="result-card"><span class="project-type">SUGGESTED</span><h4>${esc(m.name||m.slug||'Performance mod')}</h4><p>${esc(m.description||m.reason||'Performance component')}</p><small>Recommendation only — installation is not enabled yet.</small></article>`).join('')||'<article class="panel">No preset for this profile. Try Fabric, Quilt, Forge or NeoForge on a supported version.</article>'}</div><p class="subnote">Recommendations are not auto-installed. Confirm compatibility and dependencies first.</p>`}
