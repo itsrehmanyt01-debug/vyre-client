@@ -94,7 +94,7 @@ test('routes safe native extraction and metadata persistence requests', async ()
   const ipcMain = createIpcMock();
   const calls = [];
   registerVyreIpc({
-    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test', platform: 'linux',
     extractArchive: async request => { calls.push(['extract', request]); return { extracted: 2 }; },
     saveVersion: async request => { calls.push(['save', request]); return { saved: true, path: 'versions/1.20.4/1.20.4.json' }; }
   });
