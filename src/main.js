@@ -2,6 +2,7 @@ import './style.css';
 import { searchProjects, getProjectVersions, getVersion as getModrinthVersion } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
 import { getPerformanceProfileSlugs, PERFORMANCE_PROFILE_LABELS } from './data/performance-profiles.js';
+import { VANILLA_PROFILE_LABELS, getVanillaPerformanceProfile, getOptiFineInstallInfo } from './services/vanilla-performance.js';
 import { resolvePerformanceInstallPlan } from './services/performance-engine.js';
 import { searchCurseForge, getCurseForgeFiles, createCurseForgeInstallFile, getCurseForgeLoaderType, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
@@ -9,7 +10,7 @@ import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
@@ -129,6 +130,24 @@ async function settings(){
 async function performance(){
  const selectedVersion=version.value,selectedLoader=loader.value.toLowerCase();
  const presets=getSuggestedMods({version:selectedVersion,loader:selectedLoader});
+ if(selectedLoader==='vanilla'){
+  work.innerHTML='<div class="section-head"><div><span class="eyebrow">VANILLA PERFORMANCE ENGINE</span><h3>Version-aware game settings</h3></div><span class="coming">'+esc(selectedVersion)+' · VANILLA</span></div><p class="subnote">These profiles tune Minecraft options.txt only. They do not install mods or promise a fixed FPS gain. Existing unrelated settings are preserved.</p><div class="result-grid" id="vanilla-profiles">'+VANILLA_PROFILE_LABELS.map(profile=>'<article class="result-card"><span class="project-type">VANILLA PROFILE</span><h4>'+esc(profile.label)+'</h4><p>'+esc(profile.description)+'</p><button class="primary vanilla-profile-apply" data-profile="'+esc(profile.id)+'">APPLY PROFILE</button></article>').join('')+'</div><article class="panel notice-panel"><span class="eyebrow">OPTIFINE · SEPARATE INSTALLER</span><h3>Official OptiFine releases</h3><p>OptiFine is distributed as its own installer JAR. VYRE will not run an unverified third-party installer or scrape advertising redirects. Check whether a release exists for Minecraft '+esc(selectedVersion)+'.</p><a class="secondary" href="https://optifine.net/downloads" target="_blank" rel="noopener noreferrer">OPEN OFFICIAL OPTIFINE DOWNLOADS ↗</a><p class="subnote">Automatic OptiFine installation and launch metadata are not implemented yet. Do not combine OptiFine with Fabric in the same instance.</p></article><div class="release-list" id="vanilla-profile-status">Choose a profile to preview its settings.</div>';
+  work.querySelectorAll('.vanilla-profile-apply').forEach(button=>button.onclick=async()=>{
+   const profile=getVanillaPerformanceProfile(selectedVersion,button.dataset.profile);
+   const preview=Object.entries(profile.settings).map(([key,value])=>key+': '+value).join(' · ');
+   const status=document.querySelector('#vanilla-profile-status');
+   if(!globalThis.confirm('Apply '+button.textContent+' to the default '+selectedVersion+' instance? This changes only the listed graphics/performance options.'))return;
+   button.disabled=true;button.textContent='APPLYING…';status.textContent='Writing version-compatible options.txt settings…';
+   try{const result=await applyVanillaPerformanceWithNativeHost({instanceId:'default',settings:profile.settings});status.textContent='Applied '+result.updated+' Vanilla settings. '+preview;button.textContent='APPLIED';note('Vanilla '+profile.profile+' profile applied.');}
+   catch(error){status.textContent=error.message;button.disabled=false;button.textContent='RETRY APPLY';}
+  });
+  return;
+ }
+ if(selectedLoader==='optifine'){
+  const info=getOptiFineInstallInfo(selectedVersion);
+  work.innerHTML='<div class="section-head"><div><span class="eyebrow">OPTIFINE COMPATIBILITY</span><h3>Minecraft '+esc(info.gameVersion)+'</h3></div><span class="coming">OFFICIAL SOURCE</span></div><article class="panel notice-panel"><h3>OptiFine installer route</h3><p>OptiFine publishes separate installer JARs for supported Minecraft versions. Check the exact '+esc(info.gameVersion)+' section on the official downloads page and choose its matching release.</p><a class="secondary" href="'+esc(info.downloadsUrl)+'" target="_blank" rel="noopener noreferrer">OPEN OFFICIAL OPTIFINE DOWNLOADS ↗</a><p class="subnote">'+esc(info.note)+'</p><span class="coming">AUTOMATIC INSTALL · NOT YET IMPLEMENTED</span></article><article class="panel"><h3>Compatibility rules</h3><p>OptiFine is not a Fabric loader. Keep it in its own clean Vanilla-derived instance. Forge compatibility depends on the exact OptiFine/Forge pair listed by the OptiFine release.</p></article>';
+  return;
+ }
  work.innerHTML='<div class="section-head"><div><span class="eyebrow">VERSION-SPECIFIC FPS ENGINE</span><h3>Performance toolkit</h3></div><span class="coming">'+esc(selectedVersion)+' · '+esc(selectedLoader)+'</span></div><p class="subnote">VYRE checks Modrinth for releases matching this exact Minecraft version and loader. Select compatible mods; required dependencies are resolved before a plan is prepared.</p><div class="hero-actions"><button class="secondary" id="refresh-performance">CHECK COMPATIBILITY</button><button class="secondary" id="remove-managed-performance">REMOVE VYRE-MANAGED MODS</button><span class="save-state" id="performance-status">Checking Modrinth…</span></div><div class="hero-actions performance-profiles" id="performance-profiles"><span class="save-state">QUICK PROFILES</span></div><div class="result-grid" id="performance-results"><article class="panel">Checking exact version compatibility…</article></div><article class="panel notice-panel" id="performance-plan" hidden></article>';
  work.insertAdjacentHTML('beforeend',`<article class="panel notice-panel" id="curseforge-performance"><span class="eyebrow">CURSEFORGE LEGACY CATALOG</span><h3>Find older optimization mods</h3><p class="subnote">Search CurseForge using the selected Minecraft version and loader. Files install only when CurseForge provides an exact version match, HTTPS download URL, exact size and SHA-1 checksum.</p><div class="searchbar"><input id="legacy-cf-query" placeholder="FoamFix, BetterFPS, Patcher…"><button class="secondary" id="legacy-cf-search" ${CURSEFORGE_PROXY_CONFIGURED?'':'disabled'}>SEARCH CURSEFORGE</button></div><div class="release-list" id="legacy-cf-results">${CURSEFORGE_PROXY_CONFIGURED?'Search for a legacy optimization mod.':'CurseForge Worker is not configured.'}</div></article>`);
  const legacySearch=document.querySelector('#legacy-cf-search'),legacyQuery=document.querySelector('#legacy-cf-query'),legacyResults=document.querySelector('#legacy-cf-results');
