@@ -72,6 +72,7 @@ export async function installPerformanceMods({instanceDirectory,files,fetchImpl=
   const names=new Set();
   for(const entry of files){validate(entry);if(names.has(entry.filename))throw new Error('Duplicate mod filename: '+entry.filename);names.add(entry.filename)}
   const mods=path.join(root,'mods');try{const info=await lstat(mods);if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Mods directory is unsafe')}catch(error){if(error.code!=='ENOENT')throw error;await mkdir(mods)}
+  const receipt=await readReceipt(mods);
   const stage=await mkdtemp(path.join(os.tmpdir(),'vyre-mods-'));
   const installed=[];
   try{
@@ -81,6 +82,9 @@ export async function installPerformanceMods({instanceDirectory,files,fetchImpl=
       try{await lstat(target);throw new Error('A mod with this filename already exists: '+entry.filename)}catch(error){if(error.code!=='ENOENT')throw error}
     }
     for(const entry of files){const target=path.join(mods,entry.filename);await rename(path.join(stage,entry.filename),target);installed.push(target)}
+    const managed=new Map(receipt.files.map(item=>[item.filename,item]));
+    for(const entry of files)managed.set(entry.filename,{filename:entry.filename,size:entry.size,sha512:entry.sha512.toLowerCase(),projectId:entry.projectId||null,versionId:entry.versionId||null,gameVersion:entry.gameVersion||null,loader:entry.loader||null});
+    await writeReceipt(mods,{schema:1,files:[...managed.values()]});
     return {instanceDirectory:root,modsDirectory:mods,installed:installed.length,files:files.map(x=>({filename:x.filename,size:x.size,verified:true}))};
   }catch(error){for(const target of installed)await rm(target,{force:true});throw error}
   finally{await rm(stage,{recursive:true,force:true})}
