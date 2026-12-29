@@ -25,12 +25,12 @@ export async function getNativeCapabilities() {
   return { available: true, update: typeof bridge.checkForUpdates === 'function' && typeof bridge.downloadAndInstallUpdate === 'function', ...capabilities };
 }
 
-export async function installWithNativeHost(plan) {
+export async function installJavaRuntimeWithNativeHost(runtimePlan, files) {\n  const bridge = getNativeBridge();\n  if (!bridge || typeof bridge.installJavaRuntime !== 'function') {\n    throw new Error('Native Java runtime installer is not connected. A native VYRE app build is required.');\n  }\n  if (!runtimePlan?.component || !Array.isArray(files) || files.length === 0) {\n    throw new Error('A valid Java runtime plan and file list are required');\n  }\n  return bridge.installJavaRuntime({ runtimePlan, files });\n}\n\nexport async function installWithNativeHost(plan) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.installMinecraft !== 'function') {
     throw new Error('Native installer is not connected. Open VYRE in its Android, Windows or Linux app build.');
   }
-  return bridge.installMinecraft(plan);
+  return bridge.installMinecraft(plan), installJavaRuntime({ runtimePlan, files });
 }
 
 export async function launchWithNativeHost(options) {
