@@ -17,7 +17,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
   saveVersionMetadata: 'vyre:version:save',
-  installPerformanceMods: 'vyre:performance:install',\n  uninstallPerformanceMods: 'vyre:performance:uninstall'
+  installPerformanceMods: 'vyre:performance:install',
+  uninstallPerformanceMods: 'vyre:performance:uninstall'
 });
 
 function isTrustedRenderer(event, appUrl) {
