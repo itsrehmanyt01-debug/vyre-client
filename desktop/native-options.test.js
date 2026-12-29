@@ -9,13 +9,13 @@ test("applies only selected options and preserves unrelated existing settings", 
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-options-"));
   try {
     await writeFile(path.join(root, "options.txt"), "sound:0.5\nkey_key.attack:key.mouse.left\nrenderDistance:16\ncustomSetting:keep\n");
-    const result = await applyVanillaPerformanceProfile({ instanceDirectory: root, settings: { renderDistance: "4", clouds: "off" } });
+    const result = await applyVanillaPerformanceProfile({ instanceDirectory: root, settings: { renderDistance: "4", renderClouds: "false" } });
     const content = await readFile(path.join(root, "options.txt"), "utf8");
     assert.equal(result.updated, 2);
     assert.match(content, /renderDistance:4/);
     assert.match(content, /customSetting:keep/);
     assert.match(content, /key_key\.attack:key\.mouse\.left/);
-    assert.match(content, /clouds:off/);
+    assert.match(content, /renderClouds:false/);
     assert.doesNotMatch(content, /renderDistance:16/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
