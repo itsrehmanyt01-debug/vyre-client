@@ -8,7 +8,7 @@ function requireHttpsUrl(value, label) {
 }
 
 function validateVersion(value, label) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 100 || /[\\/\\s]/.test(value)) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 100 || /[\/\s\\]/.test(value)) {
     throw new Error(`Invalid ${label}`);
   }
   return value;
