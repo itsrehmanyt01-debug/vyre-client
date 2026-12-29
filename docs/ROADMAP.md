@@ -38,3 +38,13 @@ These are recommendations, not bundled third-party binaries. The launcher should
 ## Current repository status
 
 The current code is an early UI and API-foundation prototype. It is not yet a complete launcher and does not yet install or launch Minecraft. Every platform integration requires implementation and real-device testing.
+
+## Native process host contract (current milestone)
+
+The web layer now prepares a validated, shell-free Java process request and exposes native bridge methods to start, stop and inspect a Minecraft process. The host contract is:
+
+- `startMinecraftProcess({ executable, args, cwd, environment, shell: false, captureStdout, captureStderr })` returns a stable `processId`.
+- `stopMinecraftProcess({ processId })` requests graceful termination; the host should escalate only after a bounded grace period.
+- `getMinecraftProcessStatus({ processId })` returns running/exited state and exit code when available.
+- Native hosts must stream stdout/stderr as structured events, avoid shell invocation, validate all paths again on the native side, and enforce per-platform permissions.
+- Android, Windows and Linux each still need a real native implementation, process-event transport, Java runtime integration, packaging and device testing. The browser preview cannot launch Minecraft.
