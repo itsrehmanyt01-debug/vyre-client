@@ -7,6 +7,8 @@ on:
 jobs:
   web-build:
     runs-on: ubuntu-latest
+    env:
+      VITE_CURSEFORGE_PROXY: ${{ vars.VITE_CURSEFORGE_PROXY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
