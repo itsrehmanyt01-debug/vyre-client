@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan, verifyJavaRuntimeSha1, fetchJavaRuntimeFilesManifest } from './java-runtime.js';
+import { createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan, verifyJavaRuntimeSha1, fetchJavaRuntimeFilesManifest, downloadVerifiedJavaRuntimeFile } from './java-runtime.js';
 import { webcrypto } from 'node:crypto';
 
 const hash = 'a'.repeat(40);
@@ -73,4 +73,36 @@ test('fetches and validates the signed runtime file manifest before planning', a
   });
   assert.equal(plan[0].path, 'bin/java');
   assert.equal(plan[0].executable, true);
+});
+
+
+test('downloads a Java runtime file only after exact size and SHA-1 verification', async () => {
+  const bytes = new TextEncoder().encode('hello');
+  const progress = [];
+  const result = await downloadVerifiedJavaRuntimeFile({
+    type: 'file', path: 'bin/java', url: 'https://example.test/java',
+    sha1: 'aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d', size: 5, executable: true
+  }, {
+    cryptoProvider: webcrypto,
+    fetchImpl: async () => ({ ok: true, headers: { get: () => '5' }, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) }),
+    onProgress: value => progress.push(value)
+  });
+  assert.equal(result.path, 'bin/java');
+  assert.equal(result.verified, true);
+  assert.equal(result.executable, true);
+  assert.equal(result.bytes.byteLength, 5);
+  assert.equal(progress[0].verified, true);
+});
+
+test('rejects Java runtime downloads with wrong size or checksum', async () => {
+  const bytes = new TextEncoder().encode('hello');
+  const file = { type: 'file', path: 'bin/java', url: 'https://example.test/java', sha1: 'aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d', size: 5 };
+  await assert.rejects(() => downloadVerifiedJavaRuntimeFile({ ...file, size: 6 }, {
+    cryptoProvider: webcrypto,
+    fetchImpl: async () => ({ ok: true, headers: { get: () => null }, arrayBuffer: async () => bytes.buffer })
+  }), /size mismatch/);
+  await assert.rejects(() => downloadVerifiedJavaRuntimeFile({ ...file, sha1: hash }, {
+    cryptoProvider: webcrypto,
+    fetchImpl: async () => ({ ok: true, headers: { get: () => null }, arrayBuffer: async () => bytes.buffer })
+  }), /SHA-1 verification failed/);
 });
