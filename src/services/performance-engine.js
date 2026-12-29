@@ -1,6 +1,6 @@
 const SHA512 = /^[a-f0-9]{128}$/i;
 function safeFile(file, projectName) {
-  if (!file || typeof file.url !== 'string' || !/^https:\/\//i.test(file.url) || typeof file.filename !== 'string' || !file.filename || file.filename.includes('\\\\') || file.filename.startsWith('/') || file.filename.split('/').includes('..') || !SHA512.test(file.hashes?.sha512 || '') || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error('Modrinth returned an unsafe or unverifiable file for ' + projectName);
+  if (!file || typeof file.url !== 'string' || !/^https:\/\//i.test(file.url) || typeof file.filename !== 'string' || !file.filename || file.filename !== file.filename.split(/[\\/]/).pop() || file.filename.startsWith('.') || /[\\/:\\0]/.test(file.filename) || !SHA512.test(file.hashes?.sha512 || '') || !Number.isSafeInteger(file.size) || file.size <= 0) throw new Error('Modrinth returned an unsafe or unverifiable file for ' + projectName);
   return {filename:file.filename,url:file.url,sha512:file.hashes.sha512.toLowerCase(),size:file.size};
 }
 export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion}={}) {
@@ -9,7 +9,7 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
   if (!['fabric','quilt','forge','neoforge'].includes(normalizedLoader)) throw new Error('Performance mods are not available for this loader');
   if (!Array.isArray(selectedProjects) || !selectedProjects.length) throw new Error('Select at least one performance mod');
   if (typeof getProjectVersions!=='function' || typeof getVersion!=='function') throw new Error('Modrinth version resolvers are required');
-  const resolved=new Map(), visiting=new Set();
+  const resolved=new Map(), visiting=new Set(), incompatibleProjects=new Set();
   const addVersion=async(version,projectName)=>{
     if(!version || typeof version.id!=='string' || !Array.isArray(version.files)) throw new Error('Invalid Modrinth version metadata for '+projectName);
     if(resolved.has(version.id)) return;
@@ -34,7 +34,7 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
     if(!exact) throw new Error(project.name+' has no release for '+gameVersion+' / '+normalizedLoader);
     await addVersion(exact,project.name);
   }
-  const files=[...resolved.values()], names=new Set();
+  for(const item of resolved.values())if(incompatibleProjects.has(item.projectId))throw new Error('Selected performance mods declare an incompatible dependency: '+item.name);\n  const files=[...resolved.values()], names=new Set();
   for(const file of files){if(names.has(file.filename)) throw new Error('Two selected mods use the same filename: '+file.filename);names.add(file.filename);}
   return {gameVersion,loader:normalizedLoader,files,totalBytes:files.reduce((n,f)=>n+f.size,0),projectCount:files.length,requiresConfirmation:true,verifiedBy:'Modrinth SHA-512 metadata'};
 }
