@@ -5,7 +5,9 @@ const OS_NAMES = { windows: 'windows', win32: 'windows', linux: 'linux', darwin:
 function targetPlatform(platform = {}) {
   const os = OS_NAMES[String(platform.os || '').toLowerCase()];
   if (!os) throw new Error('A supported target OS is required to build Minecraft launch arguments');
-  return { ...platform, os };
+  const arch = String(platform.arch || 'x64').toLowerCase();
+  if (!['x64', 'x86', 'arm64'].includes(arch)) throw new Error('Unsupported target architecture');
+  return { ...platform, os, arch };
 }
 
 function safeToken(value, name) {
