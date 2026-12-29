@@ -25,7 +25,7 @@ export function getVanillaPerformanceProfile(gameVersion, profile) {
   if (!source) throw new Error("Unknown Vanilla performance profile");
   const settings = { ...source };
   if (!legacy && (major > 1 || (major === 1 && minor >= 18))) {
-    settings.simulationDistance = profile === "balanced" ? "6" : "4";
+    settings.simulationDistance = profile === "balanced" ? "6" : "5";
   }
   if (major === 1 && minor >= 21 && (minor > 21 || (minor === 21 && patch >= 11))) {
     delete settings.graphicsMode;
