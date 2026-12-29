@@ -1,0 +1,40 @@
+const SHA512 = /^[a-f0-9]{128}$/i;
+function safeFile(file, projectName) {
+  if (!file || typeof file.url !== 'string' || !/^https:\/\//i.test(file.url) || typeof file.filename !== 'string' || !file.filename || file.filename.includes('\\\\') || file.filename.startsWith('/') || file.filename.split('/').includes('..') || !SHA512.test(file.hashes?.sha512 || '') || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error('Modrinth returned an unsafe or unverifiable file for ' + projectName);
+  return {filename:file.filename,url:file.url,sha512:file.hashes.sha512.toLowerCase(),size:file.size};
+}
+export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion}={}) {
+  if (!/^\\d+\\.\\d+(?:\\.\\d+)?$/.test(String(gameVersion || ''))) throw new Error('A stable Minecraft game version is required');
+  const normalizedLoader=String(loader || '').toLowerCase();
+  if (!['fabric','quilt','forge','neoforge'].includes(normalizedLoader)) throw new Error('Performance mods are not available for this loader');
+  if (!Array.isArray(selectedProjects) || !selectedProjects.length) throw new Error('Select at least one performance mod');
+  if (typeof getProjectVersions!=='function' || typeof getVersion!=='function') throw new Error('Modrinth version resolvers are required');
+  const resolved=new Map(), visiting=new Set();
+  const addVersion=async(version,projectName)=>{
+    if(!version || typeof version.id!=='string' || !Array.isArray(version.files)) throw new Error('Invalid Modrinth version metadata for '+projectName);
+    if(resolved.has(version.id)) return;
+    if(visiting.has(version.id)) throw new Error('Circular required dependency detected');
+    visiting.add(version.id);
+    for(const dep of version.dependencies||[]){
+      if(dep.dependency_type!=='required') continue;
+      let required;
+      if(dep.version_id) required=await getVersion(dep.version_id);
+      else if(dep.project_id){const matches=await getProjectVersions(dep.project_id,{gameVersion,loaders:[normalizedLoader]});required=matches?.find(v=>v.game_versions?.includes(gameVersion)&&v.loaders?.includes(normalizedLoader));}
+      if(!required) throw new Error('A required dependency is unavailable for '+projectName);
+      await addVersion(required,dep.project_id||dep.version_id);
+    }
+    visiting.delete(version.id);
+    const file=safeFile(version.files.find(f=>f.primary)||version.files[0],projectName);
+    resolved.set(version.id,{projectId:version.project_id,versionId:version.id,name:projectName,gameVersion,loader:normalizedLoader,...file});
+  };
+  for(const project of selectedProjects){
+    if(!project || typeof project.slug!=='string') throw new Error('Invalid performance project selection');
+    const versions=await getProjectVersions(project.slug,{gameVersion,loaders:[normalizedLoader]});
+    const exact=(versions||[]).find(v=>v.game_versions?.includes(gameVersion)&&v.loaders?.includes(normalizedLoader));
+    if(!exact) throw new Error(project.name+' has no release for '+gameVersion+' / '+normalizedLoader);
+    await addVersion(exact,project.name);
+  }
+  const files=[...resolved.values()], names=new Set();
+  for(const file of files){if(names.has(file.filename)) throw new Error('Two selected mods use the same filename: '+file.filename);names.add(file.filename);}
+  return {gameVersion,loader:normalizedLoader,files,totalBytes:files.reduce((n,f)=>n+f.size,0),projectCount:files.length,requiresConfirmation:true,verifiedBy:'Modrinth SHA-512 metadata'};
+}
