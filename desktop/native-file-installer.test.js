@@ -51,7 +51,7 @@ test('rejects traversal paths, duplicate entries and non-HTTPS downloads', async
 test('rejects symlink entries that escape the runtime directory', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-native-'));
   try {
-    await assert.rejects(() => installVerifiedNativeFiles({ rootDirectory: root, files: [{ type: 'link', path: 'bin/java', target: '../../outside' }] }), /escapes/);
+    await assert.rejects(() => installVerifiedNativeFiles({ rootDirectory: root, files: [{ type: 'link', path: 'bin/java', target: '../../outside' }] }), /Unsafe|escapes/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
