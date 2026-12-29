@@ -11,7 +11,7 @@ function createIpcMock() {
   };
 }
 
-test('registers only explicit process, runtime and capability IPC handlers', async () => {
+test('registers only explicit process, runtime, game files and capability IPC handlers', async () => {
   const ipcMain = createIpcMock();
   const calls = [];
   const processManager = {
@@ -20,7 +20,8 @@ test('registers only explicit process, runtime and capability IPC handlers', asy
     status: payload => ({ processId: payload, state: 'running' })
   };
   const dispose = registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', processManager, platform: 'linux', userDataPath: '/home/test/.config/vyre',
-    installRuntimeFiles: async options => { calls.push(['runtime', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; }
+    installRuntimeFiles: async options => { calls.push(['runtime', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; },
+    installGameFiles: async options => { calls.push(['game-files', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; }
   });
   assert.deepEqual([...ipcMain.handlers.keys()], Object.values(VYRE_IPC_CHANNELS));
   const event = { senderFrame: { url: 'file:///app/index.html' } };
@@ -28,6 +29,7 @@ test('registers only explicit process, runtime and capability IPC handlers', asy
   assert.equal(caps.platform, 'linux');
   assert.equal(caps.processManagement, true);
   assert.equal(caps.javaRuntime, true);
+  assert.equal(caps.gameFiles, true);
   assert.deepEqual(await ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { args: ['-version'] }), { processId: 'p-1', state: 'running' });
   const runtimeResult = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.installJavaRuntime)(event, {
     runtimePlan: { component: 'java-runtime-gamma', version: '17.0.8+7', majorVersion: 17 },
@@ -36,6 +38,12 @@ test('registers only explicit process, runtime and capability IPC handlers', asy
   assert.equal(runtimeResult.javaExecutable, '/home/test/.config/vyre/runtimes/java-runtime-gamma/17.0.8+7/bin/java');
   assert.equal(calls[0][0], 'start');
   assert.equal(calls[1][0], 'runtime');
+  const gameResult = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.installGameFiles)(event, {
+    instanceId: 'survival', gameVersion: '1.21.4',
+    files: [{ type: 'file', path: 'versions/1.21.4/client.jar' }]
+  });
+  assert.equal(gameResult.rootDirectory, '/home/test/.config/vyre/instances/survival');
+  assert.equal(calls[2][0], 'game-files');
   dispose();
   assert.equal(ipcMain.handlers.size, 0);
 });
@@ -64,4 +72,19 @@ test('rejects runtime path traversal and malformed runtime plans', async () => {
 test('requires an app URL and IPC handler API', () => {
   assert.throws(() => registerVyreIpc({ ipcMain: {}, appUrl: 'file:///app/index.html' }), /IPC/);
   assert.throws(() => registerVyreIpc({ ipcMain: createIpcMock(), appUrl: '' }), /origin/);
+});
+
+test('rejects unsafe Minecraft game files installation requests', async () => {
+  const ipcMain = createIpcMock();
+  registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test' });
+  const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.installGameFiles);
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  await assert.rejects(handler(event, {
+    instanceId: '../escape', gameVersion: '1.21.4',
+    files: [{ type: 'file', path: 'client.jar' }]
+  }), /Invalid Minecraft game files/);
+  await assert.rejects(handler(event, {
+    instanceId: 'ok', gameVersion: '1.21.4',
+    files: [{ type: 'directory', path: 'client.jar' }]
+  }), /Invalid Minecraft game files/);
 });
