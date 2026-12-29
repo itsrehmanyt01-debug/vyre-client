@@ -69,7 +69,7 @@ test('adds the correct native classifier for the target platform', () => {
   const plan = createVanillaInstallPlan({
     id: '1.20.1', downloads: { client },
     libraries: [{
-      name: 'org.example:natives:1', natives: { windows: 'natives-windows-\${arch}' },
+      name: 'org.example:natives:1', natives: { windows: 'natives-windows-${arch}' },
       downloads: { classifiers: { 'natives-windows-64': { path: 'org/example/natives-windows.jar', url: 'https://example.test/native.jar', sha1: sha } } }
     }]
   }, { os: 'windows', arch: 'x64' });
@@ -80,8 +80,8 @@ test('adds the correct native classifier for the target platform', () => {
 test('builds content-addressed asset download URLs', () => {
   const hash = 'abcdef0123456789abcdef0123456789abcdef01';
   const [asset] = createAssetObjectPlan({ objects: { 'minecraft/sounds/test.ogg': { hash, size: 99 } } });
-  assert.equal(asset.path, \`assets/objects/ab/\${hash}\`);
-  assert.equal(asset.url, \`https://resources.download.minecraft.net/ab/\${hash}\`);
+  assert.equal(asset.path, `assets/objects/ab/${hash}`);
+  assert.equal(asset.url, `https://resources.download.minecraft.net/ab/${hash}`);
   assert.equal(asset.size, 99);
 });
 
