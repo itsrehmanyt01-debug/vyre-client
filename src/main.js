@@ -78,3 +78,9 @@ async function settings(){
  install.onclick=async()=>{if(!pending)return;install.disabled=true;status.textContent='Preparing verified update…';try{const result=await installNativeUpdate({manifest:pending,platform:(await getNativeCapabilities()).platform});status.textContent=result?.restartRequired?'Update ready. Restart VYRE to finish.':'Update installer accepted the package.';}catch(e){status.textContent=e.message;}finally{install.disabled=false;}};
 }
 function performance(){const list=getSuggestedMods({version:version.value,loader:loader.value.toLowerCase()});work.innerHTML=`<div class="section-head"><div><span class="eyebrow">COMPATIBILITY SUGGESTIONS</span><h3>Performance toolkit</h3></div><span class="coming">${esc(version.value)} · ${esc(loader.value)}</span></div><div class="result-grid">${list.map(m=>`<article class="result-card"><span class="project-type">SUGGESTED</span><h4>${esc(m.name||m.slug||'Performance mod')}</h4><p>${esc(m.description||m.reason||'Performance component')}</p><small>Recommendation only — installation is not enabled yet.</small></article>`).join('')||'<article class="panel">No preset for this profile. Try Fabric, Quilt, Forge or NeoForge on a supported version.</article>'}</div><p class="subnote">Recommendations are not auto-installed. Confirm compatibility and dependencies first.</p>`}
+
+// Quiet startup check: native builds can surface the update through the same feed.
+// The browser preview only announces metadata; it cannot install application packages.
+checkForUpdate().then(({ available, manifest }) => {
+  if (available) note(`VYRE ${manifest.version} update available — open Settings.`);
+}).catch(() => {});
