@@ -6,10 +6,11 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const SHA512=/^[a-f0-9]{128}$/i;
+const HASH_PATTERNS={sha512:/^[a-f0-9]{128}$/i,sha1:/^[a-f0-9]{40}$/i};
+function getHash(entry){const algorithm=entry?.hashAlgorithm||'sha512';const value=entry?.hash||entry?.sha512;return {algorithm,value,pattern:HASH_PATTERNS[algorithm]};}
 const RECEIPT='.vyre-managed-mods.json';
-async function hashFile(file) {
-  const hash=createHash('sha512');
+async function hashFile(file,algorithm='sha512') {
+  const hash=createHash(algorithm);
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest('hex');
 }
@@ -19,12 +20,15 @@ async function readReceipt(mods) {
     const info=await lstat(file);
     if(info.isSymbolicLink()||!info.isFile()) throw new Error('Managed-mod receipt is unsafe');
     const data=JSON.parse(await readFile(file,'utf8'));
-    if(data?.schema!==1||!Array.isArray(data.files)) throw new Error('Managed-mod receipt is invalid');
+    if(![1,2].includes(data?.schema)||!Array.isArray(data.files)) throw new Error('Managed-mod receipt is invalid');
     for(const item of data.files) {
-      if(typeof item.filename!=='string'||!SHA512.test(item.sha512||'')||!Number.isSafeInteger(item.size)||item.size<=0)
+      const algorithm=item.hashAlgorithm||(data.schema===1?'sha512':null);
+      const value=item.hash||(data.schema===1?item.sha512:null);
+      if(typeof item.filename!=='string'||!HASH_PATTERNS[algorithm]?.test(value||'')||!Number.isSafeInteger(item.size)||item.size<=0)
         throw new Error('Managed-mod receipt entry is invalid');
+      item.hashAlgorithm=algorithm;item.hash=value;
     }
-    return data;
+    return {schema:2,files:data.files};
   } catch(error) {
     if(error.code==='ENOENT') return {schema:1,files:[]};
     throw error;
@@ -43,10 +47,11 @@ async function writeReceipt(mods,receipt) {
   await rename(temp,target);
 }
 function validate(entry){
+  const {algorithm,value,pattern}=getHash(entry);
   if(!entry||typeof entry.filename!=='string'||!entry.filename||entry.filename==='.'||entry.filename==='..'||
     /[\\/\\\\:\\0]/.test(entry.filename)||entry.filename.startsWith('.')||
     typeof entry.url!=='string'||!entry.url.toLowerCase().startsWith('https://')||
-    !SHA512.test(entry.sha512||'')||!Number.isSafeInteger(entry.size)||entry.size<=0)
+    !pattern?.test(value||'')||!Number.isSafeInteger(entry.size)||entry.size<=0)
     throw new Error('Invalid or unverifiable performance mod entry');
   const url=new URL(entry.url);
   if(url.username||url.password) throw new Error('Mod download URL credentials are not allowed');
@@ -56,12 +61,13 @@ async function download(entry,destination,{fetchImpl,signal}){
   const response=await fetchImpl(entry.url,{signal,redirect:'follow'});
   if(!response.ok||!(response.url||entry.url).toLowerCase().startsWith('https://')||!response.body)
     throw new Error('Performance mod download failed: '+entry.filename);
-  const hash=createHash('sha512');let bytes=0;
+  const {algorithm,value}=getHash(entry);
+  const hash=createHash(algorithm);let bytes=0;
   const meter=new Transform({transform(chunk,encoding,callback){bytes+=chunk.length;if(bytes>entry.size)return callback(new Error('Mod download exceeded expected size: '+entry.filename));hash.update(chunk);callback(null,chunk)}});
   try{
     await pipeline(Readable.fromWeb(response.body),meter,createWriteStream(destination,{flags:'wx'}),{signal});
     if(bytes!==entry.size)throw new Error('Mod download size mismatch: '+entry.filename);
-    if(hash.digest('hex')!==entry.sha512.toLowerCase())throw new Error('Mod SHA-512 verification failed: '+entry.filename);
+    if(hash.digest('hex')!==value.toLowerCase())throw new Error('Mod '+algorithm.toUpperCase()+' verification failed: '+entry.filename);
   }catch(error){await rm(destination,{force:true});throw error}
 }
 export async function installPerformanceMods({instanceDirectory,files,fetchImpl=fetch,signal}={}){
@@ -83,8 +89,8 @@ export async function installPerformanceMods({instanceDirectory,files,fetchImpl=
     }
     for(const entry of files){const target=path.join(mods,entry.filename);await rename(path.join(stage,entry.filename),target);installed.push(target)}
     const managed=new Map(receipt.files.map(item=>[item.filename,item]));
-    for(const entry of files)managed.set(entry.filename,{filename:entry.filename,size:entry.size,sha512:entry.sha512.toLowerCase(),projectId:entry.projectId||null,versionId:entry.versionId||null,gameVersion:entry.gameVersion||null,loader:entry.loader||null});
-    await writeReceipt(mods,{schema:1,files:[...managed.values()]});
+    for(const entry of files)managed.set(entry.filename,{filename:entry.filename,size:entry.size,hashAlgorithm:entry.hashAlgorithm||'sha512',hash:(entry.hash||entry.sha512).toLowerCase(),projectId:entry.projectId||null,versionId:entry.versionId||null,gameVersion:entry.gameVersion||null,loader:entry.loader||null});
+    await writeReceipt(mods,{schema:2,files:[...managed.values()]});
     return {instanceDirectory:root,modsDirectory:mods,installed:installed.length,files:files.map(x=>({filename:x.filename,size:x.size,verified:true}))};
   }catch(error){for(const target of installed)await rm(target,{force:true});throw error}
   finally{await rm(stage,{recursive:true,force:true})}
@@ -105,10 +111,10 @@ export async function uninstallManagedPerformanceMods({instanceDirectory}={}) {
     try{
       if(path.basename(item.filename)!==item.filename||item.filename.startsWith('.'))throw new Error('Unsafe receipt filename');
       const info=await lstat(target);
-      if(info.isSymbolicLink()||!info.isFile()||info.size!==item.size||await hashFile(target)!==item.sha512){skipped.push(item.filename);remaining.push(item);continue;}
+      if(info.isSymbolicLink()||!info.isFile()||info.size!==item.size||await hashFile(target,item.hashAlgorithm)!==item.hash){skipped.push(item.filename);remaining.push(item);continue;}
       await rm(target);removed.push(item.filename);
     }catch(error){if(error.code==='ENOENT')continue;throw error}
   }
-  await writeReceipt(mods,{schema:1,files:remaining});
+  await writeReceipt(mods,{schema:2,files:remaining});
   return {removed:removed.length,skipped:skipped.length,removedFiles:removed,skippedFiles:skipped};
 }
