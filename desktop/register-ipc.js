@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile, access } from 'node:fs/promises';
 import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
@@ -12,7 +14,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installJavaRuntime: 'vyre:runtime:install',
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
-  saveVersionMetadata: 'vyre:version:save'
+  saveVersionMetadata: 'vyre:version:save',
+  getLaunchContext: 'vyre:launch:context'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -65,9 +68,38 @@ export function registerVyreIpc({
   };
 
   handle(VYRE_IPC_CHANNELS.capabilities, () => ({
-    available: true, platform, install: false, launch: false, update: false,
+    available: true, platform, install: false, launch: true, update: false,
     javaRuntime: true, gameFiles: true, processManagement: true
   }));
+  handle(VYRE_IPC_CHANNELS.getLaunchContext, async payload => {
+    const instanceId = payload?.instanceId;
+    const versionId = payload?.versionId;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        typeof versionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(versionId) ||
+        versionId === '.' || versionId === '..') {
+      throw new Error('Invalid Minecraft launch context request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    const versionDirectory = pathApi.join(instanceDirectory, 'versions', versionId);
+    const metadataPath = pathApi.join(versionDirectory, versionId + '.json');
+    const clientJar = pathApi.join(versionDirectory, versionId + '.jar');
+    const librariesDirectory = pathApi.join(instanceDirectory, 'libraries');
+    const assetsDirectory = pathApi.join(instanceDirectory, 'assets');
+    const nativesDirectory = pathApi.join(instanceDirectory, 'natives', versionId);
+    const metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
+    if (metadata?.id !== versionId || typeof metadata.mainClass !== 'string') {
+      throw new Error('Saved Minecraft version metadata is invalid');
+    }
+    await access(clientJar);
+    const offlineUuidBytes = createHash('md5').update('OfflinePlayer:' + String(payload.playerName || ''), 'utf8').digest();
+    offlineUuidBytes[6] = (offlineUuidBytes[6] & 0x0f) | 0x30;
+    offlineUuidBytes[8] = (offlineUuidBytes[8] & 0x3f) | 0x80;
+    const hex = offlineUuidBytes.toString('hex');
+    const uuid = hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+    return { metadata, instanceId, versionId, gameDirectory: instanceDirectory, assetsDirectory, nativesDirectory, clientJar, librariesDirectory, cwd: instanceDirectory, uuid };
+  });
   handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
   handle(VYRE_IPC_CHANNELS.status, payload => processManager.status(payload?.processId));
