@@ -48,3 +48,9 @@ The web layer now prepares a validated, shell-free Java process request and expo
 - `getMinecraftProcessStatus({ processId })` returns running/exited state and exit code when available.
 - Native hosts must stream stdout/stderr as structured events, avoid shell invocation, validate all paths again on the native side, and enforce per-platform permissions.
 - Android, Windows and Linux each still need a real native implementation, process-event transport, Java runtime integration, packaging and device testing. The browser preview cannot launch Minecraft.
+
+## Desktop Java process manager prototype
+
+A Node-side desktop host module now exists at `desktop/native-process-manager.js`. It validates absolute Java executable and instance paths, permits only Java executable names, starts with an argument array and `shell: false`, captures stdout/stderr events, tracks exit status, and supports graceful termination with a bounded forced-stop fallback. Its tests use a fake child process, so CI verifies lifecycle logic without launching a real game.
+
+**Integration status:** this module is not yet wired into an Electron/Tauri desktop shell, and it has not been exercised with a real Java runtime or Minecraft installation. Android still needs a separate native implementation (for example, a platform-specific Kotlin service/bridge). This milestone is the tested desktop process-manager core, not a distributable launcher or proof that Minecraft can already be played.
