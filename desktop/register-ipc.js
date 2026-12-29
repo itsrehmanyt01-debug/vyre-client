@@ -9,7 +9,13 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
 
 function isTrustedRenderer(event, appUrl) {
   const frameUrl = event?.senderFrame?.url || event?.sender?.getURL?.() || '';
-  if (appUrl.startsWith('file:')) {\n    try { return new URL(frameUrl).pathname === new URL(appUrl).pathname; } catch { return false; }\n  }
+  if (appUrl.startsWith('file:')) {
+    try {
+      return new URL(frameUrl).pathname === new URL(appUrl).pathname;
+    } catch {
+      return false;
+    }
+  }
   try {
     const expected = new URL(appUrl);
     const actual = new URL(frameUrl);
@@ -38,8 +44,13 @@ export function registerVyreIpc({ ipcMain, appUrl, processManager = createMinecr
   };
 
   handle(VYRE_IPC_CHANNELS.capabilities, () => ({
-    available: true, platform, install: false, launch: false, update: false,
-    javaRuntime: false, processManagement: true
+    available: true,
+    platform,
+    install: false,
+    launch: false,
+    update: false,
+    javaRuntime: false,
+    processManagement: true
   }));
   handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
