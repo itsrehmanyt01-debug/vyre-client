@@ -8,6 +8,7 @@ import { installPerformanceMods, uninstallManagedPerformanceMods } from './nativ
 
 const bytes = Buffer.from('verified mod bytes');
 const sha512 = createHash('sha512').update(bytes).digest('hex');
+const sha1 = createHash('sha1').update(bytes).digest('hex');
 function response(body = bytes) {
   return new Response(body, { status: 200, headers: { 'content-length': String(body.length) } });
 }
@@ -95,6 +96,26 @@ test('does not delete a managed mod if its contents were changed after install',
     assert.equal(result.removed, 0);
     assert.equal(result.skipped, 1);
     assert.equal(await readFile(path.join(root, 'mods', 'sodium.jar'), 'utf8'), 'user changed this file');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('installs and safely uninstalls a SHA-1 verified CurseForge mod', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-mod-test-'));
+  try {
+    const result = await installPerformanceMods({
+      instanceDirectory: root,
+      files: [{ filename: 'foamfix.jar', url: 'https://edge.forgecdn.net/foamfix.jar', hashAlgorithm: 'sha1', hash: sha1, size: bytes.length, source: 'curseforge' }],
+      fetchImpl: async () => response()
+    });
+    assert.equal(result.installed, 1);
+    assert.deepEqual(await readFile(path.join(root, 'mods', 'foamfix.jar')), bytes);
+    const receipt = JSON.parse(await readFile(path.join(root, 'mods', '.vyre-managed-mods.json'), 'utf8'));
+    assert.equal(receipt.schema, 2);
+    assert.equal(receipt.files[0].hashAlgorithm, 'sha1');
+    const removed = await uninstallManagedPerformanceMods({ instanceDirectory: root });
+    assert.equal(removed.removed, 1);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
