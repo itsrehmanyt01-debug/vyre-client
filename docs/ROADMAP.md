@@ -79,3 +79,12 @@ This milestone is an installer foundation, not yet a complete Minecraft install 
 The version selector can now prepare a complete vanilla instance file plan: it fetches the official version manifest and selected metadata, resolves `inheritsFrom` parents, downloads the asset index, verifies its SHA-1 before parsing, and combines client JAR, libraries, asset-index JSON and content-addressed asset objects. The desktop version page calls the dedicated game-files IPC installer and reports verified file count/bytes.
 
 This remains a vanilla file-install foundation. The installed files have not yet been validated by launching a real game. Java runtime selection/provisioning is not automatically chained, native archive extraction and version JSON persistence remain outstanding, loader installers are not implemented, and Android has no native host. The desktop packages still need real Windows/Linux end-to-end gameplay testing.
+
+
+## Native archive extraction and version metadata milestone
+
+The desktop host now derives platform-specific native classifier archives from resolved Mojang metadata, respects Mojang OS/architecture rules, and extracts only regular ZIP files (stored or deflated). The extractor rejects traversal, absolute paths, backslash paths, duplicate entries, symlinks/special files, encrypted/multi-disk/ZIP64 archives, malformed central directories, and entries that fail size/CRC checks. Mojang META-INF exclusions are applied before extraction.
+
+The Electron IPC surface exposes only two additional operations: extract native libraries into an instance/version-scoped directory, and atomically save the resolved version JSON beside the client JAR. Metadata identifiers and payload size are bounded; symlinked metadata directories are rejected. The version install UI now invokes download, native extraction and metadata persistence in sequence.
+
+This is still an installation foundation, not proof of playable Minecraft. Runtime selection/provisioning is not yet chained into the UI, launch configuration is not yet assembled from the installed instance, process output is not connected to the UI, loader installers are absent, Android native support is absent, and real Windows/Linux game launch testing remains outstanding. CI tests use generated ZIP fixtures and temporary files rather than actual Mojang libraries or a real game session.
