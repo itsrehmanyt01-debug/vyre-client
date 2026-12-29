@@ -54,3 +54,44 @@ export function createJavaRuntimeInstallPlan(runtimeManifest, javaVersion, platf
     note: 'The native installer must fetch the runtime manifest, verify its SHA-1, download each listed file, verify hashes and apply executable permissions.'
   };
 }
+
+
+function safeRuntimePath(value) {
+  if (typeof value !== 'string' || !value || value.startsWith('/') || value.includes('\\\\') ||
+      value.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error('Unsafe Java runtime file path');
+  }
+  return value;
+}
+
+export function createJavaRuntimeFilesPlan(runtimeFiles) {
+  if (!runtimeFiles || typeof runtimeFiles !== 'object' || Array.isArray(runtimeFiles)) {
+    throw new Error('Invalid Java runtime file manifest');
+  }
+  const entries = [];
+  for (const [rawPath, entry] of Object.entries(runtimeFiles)) {
+    const path = safeRuntimePath(rawPath);
+    if (!entry || !['file', 'directory', 'link'].includes(entry.type)) {
+      throw new Error(`Invalid Java runtime entry type: ${path}`);
+    }
+    if (entry.type === 'directory') {
+      entries.push({ path, type: 'directory' });
+      continue;
+    }
+    if (entry.type === 'link') {
+      const target = safeRuntimePath(entry.target);
+      entries.push({ path, type: 'link', target });
+      continue;
+    }
+    const download = entry.downloads?.raw;
+    if (!download || !/^https:\/\//i.test(download.url || '') ||
+        !validSha1(download.sha1) || !Number.isSafeInteger(download.size) || download.size < 0) {
+      throw new Error(`Invalid Java runtime download metadata: ${path}`);
+    }
+    entries.push({
+      path, type: 'file', url: download.url, sha1: download.sha1.toLowerCase(),
+      size: download.size, executable: entry.executable === true
+    });
+  }
+  return entries;
+}
