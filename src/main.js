@@ -61,12 +61,12 @@ async function versions(){
        const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'}});
        status.textContent=`Verified asset index. Installing ${prepared.installPlan.fileCount} files (${(prepared.installPlan.totalBytes/1048576).toFixed(1)} MB)…`;
        const result=await installGameFilesWithNativeHost(prepared.installPlan);
-       status.textContent=\`Verified \${result.installed} files. Extracting native libraries…\`;
+       status.textContent='Verified '+result.installed+' files. Extracting native libraries…';
        const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
        const nativeResult=await extractNativeLibrariesWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,archives:nativePlan.archives});
-       status.textContent=\`Native extraction complete (\${nativeResult.extracted} files). Saving version metadata…\`;
+       status.textContent='Native extraction complete ('+nativeResult.extracted+' files). Saving version metadata…';
        const metadataResult=await saveVersionMetadataWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,metadata:prepared.metadata});
-       status.textContent=\`Install prepared: \${result.installed} verified downloads, \${nativeResult.extracted} native files, metadata saved (\${metadataResult.path}). Java provisioning and actual game launch are still separate.\`;
+       status.textContent='Install prepared: '+result.installed+' verified downloads, '+nativeResult.extracted+' native files, metadata saved ('+metadataResult.path+'). Java provisioning and actual game launch are still separate.';
      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
     }catch(e){detail.innerHTML=`<article class="panel error-panel">${esc(e.message)}</article>`}
    });
