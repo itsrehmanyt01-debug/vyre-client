@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVanillaInstallPlan } from './mojang.js';
+import { createVanillaInstallPlan, createAssetObjectPlan, isMojangLibraryAllowed } from './mojang.js';
 
 const sha = 'a'.repeat(40);
 const client = { url: 'https://example.test/client.jar', sha1: sha, size: 123 };
@@ -54,9 +54,6 @@ test('rejects duplicate output paths', () => {
   }), /Duplicate Minecraft install path/);
 });
 
-
-
-import { createAssetObjectPlan, isMojangLibraryAllowed } from './mojang.js';
 
 test('selects libraries using Mojang OS allow/disallow rules', () => {
   const platform = { os: 'windows', arch: 'x64' };
