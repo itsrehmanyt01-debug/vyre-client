@@ -72,3 +72,10 @@ The Electron host now exposes `installJavaRuntime({ runtimePlan, files })` throu
 The web layer can now combine a vanilla client/library install plan with a parsed asset index into a single instance-scoped file plan. Every entry must have an HTTPS URL, exact byte size and SHA-1; duplicate and traversal paths are rejected. The Electron preload exposes only a dedicated game-files installation method. Main-process IPC validates the instance/version identifiers and installs into the managed per-user `instances/<id>` directory using the same streamed, temporary-file, size/hash-verified native installer used for Java runtimes.
 
 This milestone is an installer foundation, not yet a complete Minecraft install flow: a caller still needs to fetch and verify the asset index, resolve inherited version metadata, persist the version JSON and libraries metadata, extract native archives safely, and connect the installed files to the launch config. No actual Minecraft client has been launched in CI. Android has no corresponding native installer yet.
+
+
+## Verified metadata and asset-index preparation
+
+The version selector can now prepare a complete vanilla instance file plan: it fetches the official version manifest and selected metadata, resolves `inheritsFrom` parents, downloads the asset index, verifies its SHA-1 before parsing, and combines client JAR, libraries, asset-index JSON and content-addressed asset objects. The desktop version page calls the dedicated game-files IPC installer and reports verified file count/bytes.
+
+This remains a vanilla file-install foundation. The installed files have not yet been validated by launching a real game. Java runtime selection/provisioning is not automatically chained, native archive extraction and version JSON persistence remain outstanding, loader installers are not implemented, and Android has no native host. The desktop packages still need real Windows/Linux end-to-end gameplay testing.
