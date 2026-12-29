@@ -16,6 +16,7 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
     if(visiting.has(version.id)) throw new Error('Circular required dependency detected');
     visiting.add(version.id);
     for(const dep of version.dependencies||[]){
+      if(dep.dependency_type==='incompatible' && dep.project_id){incompatibleProjects.add(dep.project_id);continue;}
       if(dep.dependency_type!=='required') continue;
       let required;
       if(dep.version_id) required=await getVersion(dep.version_id);
