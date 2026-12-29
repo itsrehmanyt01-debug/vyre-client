@@ -21,8 +21,9 @@ export function getVanillaPerformanceProfile(gameVersion, profile) {
   const parts = String(gameVersion).split(".").map(Number);
   const [major, minor, patch = 0] = parts;
   const legacy = isLegacyOptionsVersion(gameVersion);
-  const settings = { ...(legacy ? PROFILES.legacy : PROFILES.modern)[profile] };
-  if (!settings) throw new Error("Unknown Vanilla performance profile");
+  const source = (legacy ? PROFILES.legacy : PROFILES.modern)[profile];
+  if (!source) throw new Error("Unknown Vanilla performance profile");
+  const settings = { ...source };
   if (!legacy && (major > 1 || (major === 1 && minor >= 18))) {
     settings.simulationDistance = profile === "balanced" ? "6" : "4";
   }
