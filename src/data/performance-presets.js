@@ -1,30 +1,34 @@
-// Curated starter catalog. Availability is resolved against Modrinth at install time;
-// never blindly install a project across incompatible Minecraft versions/loaders.
+// Curated recommendations are never assumed compatible: Modrinth is queried for the exact version + loader.
 export const PERFORMANCE_PRESETS = {
   fabric: [
-    { slug: 'sodium', name: 'Sodium', purpose: 'Rendering optimization', required: true, loaders: ['fabric', 'quilt'] },
-    { slug: 'lithium', name: 'Lithium', purpose: 'Game logic optimization', required: false, loaders: ['fabric', 'quilt'] },
-    { slug: 'ferrite-core', name: 'FerriteCore', purpose: 'Memory usage reduction', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'immediatelyfast', name: 'ImmediatelyFast', purpose: 'Immediate rendering optimizations', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'entityculling', name: 'Entity Culling', purpose: 'Skip hidden entity rendering', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'modernfix', name: 'ModernFix', purpose: 'Performance and memory improvements', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'indium', name: 'Indium', purpose: 'Rendering API compatibility for supported Sodium generations', required: false, loaders: ['fabric'] }
+    ['sodium','Sodium','Rendering optimization',true], ['lithium','Lithium','Game logic and tick optimization'],
+    ['ferrite-core','FerriteCore','Memory usage reduction'], ['immediatelyfast','ImmediatelyFast','Immediate-mode rendering optimization'],
+    ['entityculling','Entity Culling','Skip hidden entity rendering'], ['modernfix','ModernFix','Performance, memory and loading improvements'],
+    ['moreculling','More Culling','Cull faces and block entities that cannot be seen'], ['noisium','Noisium','World-generation performance'],
+    ['krypton','Krypton','Network stack optimization'], ['enhanced-block-entities','Enhanced Block Entities','Block-entity rendering optimization'],
+    ['c2me-fabric','C2ME','Parallel chunk generation and loading'], ['dynamic-fps','Dynamic FPS','Reduce resource use while unfocused']
+  ],
+  quilt: [
+    ['sodium','Sodium','Rendering optimization',true], ['lithium','Lithium','Game logic and tick optimization'],
+    ['ferrite-core','FerriteCore','Memory usage reduction'], ['immediatelyfast','ImmediatelyFast','Immediate-mode rendering optimization'],
+    ['entityculling','Entity Culling','Skip hidden entity rendering'], ['modernfix','ModernFix','Performance, memory and loading improvements'],
+    ['moreculling','More Culling','Cull faces and block entities that cannot be seen'], ['noisium','Noisium','World-generation performance'],
+    ['krypton','Krypton','Network stack optimization'], ['c2me-fabric','C2ME','Parallel chunk generation and loading']
   ],
   forge: [
-    { slug: 'embeddium', name: 'Embeddium', purpose: 'Rendering optimization', required: true, loaders: ['forge', 'neoforge'] },
-    { slug: 'ferrite-core', name: 'FerriteCore', purpose: 'Memory usage reduction', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'entityculling', name: 'Entity Culling', purpose: 'Skip hidden entity rendering', required: false, loaders: ['fabric', 'forge', 'neoforge'] },
-    { slug: 'modernfix', name: 'ModernFix', purpose: 'Performance and memory improvements', required: false, loaders: ['fabric', 'forge', 'neoforge'] }
+    ['embeddium','Embeddium','Rendering optimization',true], ['ferrite-core','FerriteCore','Memory usage reduction'],
+    ['immediatelyfast','ImmediatelyFast','Immediate-mode rendering optimization'], ['entityculling','Entity Culling','Skip hidden entity rendering'],
+    ['modernfix','ModernFix','Performance, memory and loading improvements'], ['clumps','Clumps','Combine XP orbs to reduce entity load'],
+    ['dynamic-fps','Dynamic FPS','Reduce resource use while unfocused']
   ],
-  legacy189: [
-    { slug: 'optifine', name: 'OptiFine', purpose: 'Legacy 1.8.9 graphics optimization', required: false, loaders: ['vanilla'] }
+  neoforge: [
+    ['embeddium','Embeddium','Rendering optimization',true], ['ferrite-core','FerriteCore','Memory usage reduction'],
+    ['immediatelyfast','ImmediatelyFast','Immediate-mode rendering optimization'], ['entityculling','Entity Culling','Skip hidden entity rendering'],
+    ['modernfix','ModernFix','Performance, memory and loading improvements'], ['clumps','Clumps','Combine XP orbs to reduce entity load'],
+    ['dynamic-fps','Dynamic FPS','Reduce resource use while unfocused']
   ]
 };
-
 export function getSuggestedMods({ version, loader }) {
-  const major = String(version);
-  if (major === '1.8.9') return PERFORMANCE_PRESETS.legacy189;
-  if (loader === 'fabric' || loader === 'quilt') return PERFORMANCE_PRESETS.fabric;
-  if (loader === 'forge' || loader === 'neoforge') return PERFORMANCE_PRESETS.forge;
-  return [];
+  const key = String(loader || '').toLowerCase();
+  return (PERFORMANCE_PRESETS[key] || []).map(([slug,name,purpose,required=false]) => ({slug,name,purpose,required,loaders:[key],gameVersion:String(version)}));
 }
