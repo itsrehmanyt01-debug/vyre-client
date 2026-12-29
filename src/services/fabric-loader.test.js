@@ -103,7 +103,7 @@ test('resolves Fabric library SHA-1 and exact size from Maven metadata', async (
   });
   assert.equal(calls.length, 2);
   assert.equal(calls.find(call => call.method === 'HEAD').url, validated.libraries[0].url);
-  assert.match(calls.find(call => call.method === 'GET').url, /\\.jar\\.sha1$/);
+  assert.match(calls.find(call => call.method === 'GET').url, /\.jar\.sha1$/);
   assert.equal(hydrated.libraries[0].sha1, 'b'.repeat(40));
   assert.equal(hydrated.libraries[0].size, 12345);
   assert.equal(createFabricLibraryDownloadPlan(hydrated)[0].size, 12345);
