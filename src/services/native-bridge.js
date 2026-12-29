@@ -45,12 +45,16 @@ export async function installWithNativeHost(plan) {
   return bridge.installMinecraft(plan);
 }
 
-export async function launchWithNativeHost(options) {
+export async function getMinecraftLaunchContext(instanceId, versionId, playerName) {
   const bridge = getNativeBridge();
-  if (!bridge || typeof bridge.launchMinecraft !== 'function') {
-    throw new Error('Java launch is not available in the browser preview. A native VYRE build is required.');
+  if (!bridge || typeof bridge.getMinecraftLaunchContext !== 'function') {
+    throw new Error('Minecraft launch context is available only in the native desktop build.');
   }
-  return bridge.launchMinecraft(options);
+  return bridge.getMinecraftLaunchContext({ instanceId, versionId, playerName });
+}
+
+export async function launchWithNativeHost(launchConfig, options = {}) {
+  return startMinecraftProcess(launchConfig, options);
 }
 
 export async function checkNativeUpdate({ manifestUrl, currentVersion }) {
