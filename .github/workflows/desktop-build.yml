@@ -3,6 +3,8 @@ name: VYRE desktop packages
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+  push:
     tags:
       - 'v*'
 
@@ -28,13 +30,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run tests
         run: npm test
-      - name: Build web assets
-        run: npm run build
       - name: Package desktop app
         run: ${{ matrix.command }}
       - name: Upload desktop artifacts
