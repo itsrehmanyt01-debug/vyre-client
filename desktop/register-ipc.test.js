@@ -31,7 +31,8 @@ test('registers only explicit process, runtime, game files and capability IPC ha
   assert.equal(caps.javaRuntime, true);
   assert.equal(caps.gameFiles, true);
   assert.equal(caps.launch, true);
-  assert.deepEqual(await ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { args: ['-version'] }), { processId: 'p-1', state: 'running' });
+  assert.deepEqual(await ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { executable: '/home/test/.config/vyre/runtimes/java-runtime-gamma/17/bin/java', cwd: '/home/test/.config/vyre/instances/default', args: ['-version'], shell: false }), { processId: 'p-1', state: 'running' });
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { executable: '/tmp/java', cwd: '/tmp', args: ['-version'], shell: false }), /VYRE-managed/);
   const runtimeResult = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.installJavaRuntime)(event, {
     runtimePlan: { component: 'java-runtime-gamma', version: '17.0.8+7', majorVersion: 17 },
     files: [{ type: 'directory', path: 'bin' }]
