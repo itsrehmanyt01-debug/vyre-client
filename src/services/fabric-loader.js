@@ -42,7 +42,7 @@ export function validateFabricProfile(profile, gameVersion, loaderVersion) {
     throw new Error('Fabric profile ID does not match the selected loader and game version');
   }
   if (typeof profile.mainClass !== 'string' ||
-      !/^net\\.fabricmc\\.loader\\.(?:impl\\.launch\\.knot\\.KnotClient|launch\\.knot\\.KnotClient)$/.test(profile.mainClass)) {
+      !/^net\.fabricmc\.loader\.(?:impl\.launch\.knot\.KnotClient|launch\.knot\.KnotClient)$/.test(profile.mainClass)) {
     throw new Error('Fabric profile contains an unsupported client main class');
   }
   if (!Array.isArray(profile.libraries)) throw new Error('Fabric profile library list is missing');
@@ -56,7 +56,7 @@ export function validateFabricProfile(profile, gameVersion, loaderVersion) {
     const base = requireHttpsUrl(library.url || 'https://maven.fabricmc.net/', 'Fabric Maven');
     if (base.username || base.password) throw new Error('Fabric Maven URL cannot contain credentials');
     const [group, artifact, version] = parts;
-    const path = `${group.replace(/\\./g, '/')}/${artifact}/${version}/${artifact}-${version}.jar`;
+    const path = `${group.replace(/\./g, '/')}/${artifact}/${version}/${artifact}-${version}.jar`;
     const sha1 = typeof library.sha1 === 'string' && /^[a-f0-9]{40}$/i.test(library.sha1) ? library.sha1.toLowerCase() : null;
     const size = Number.isSafeInteger(library.size) && library.size >= 0 ? library.size : null;
     return { coordinate: library.name, url: new URL(path, base.href.endsWith('/') ? base : `${base.href}/`).href, path: `libraries/${path}`, sha1, size };
