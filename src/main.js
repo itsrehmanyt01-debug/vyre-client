@@ -5,7 +5,8 @@ import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } fro
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
+import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan } from './services/java-runtime.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 const app=document.querySelector('#app');
@@ -53,7 +54,7 @@ async function versions(){
      const caps=await getNativeCapabilities();
      detail.innerHTML=`<article class="panel install-preview"><div class="section-head"><div><span class="eyebrow">VERSION SELECTED</span><h3>Minecraft ${esc(b.dataset.v)}</h3></div><span class="coming">${caps.available?esc(caps.platform):'BROWSER PREVIEW'}</span></div>
       <p>Prepare official version metadata, inherited libraries and a SHA-1 verified asset index. The full file plan is generated when installation starts.</p>
-      <p class="subnote">The desktop installer downloads client, libraries and asset objects into an isolated instance folder. Java provisioning, native archive extraction and launching remain separate steps.</p>
+      <p class="subnote">The desktop installer downloads client, libraries and asset objects into an isolated instance folder. Java runtime provisioning is automatic when Mojang metadata declares a runtime; game launching is the next integration step.</p>
       <button class="primary" id="install-version" ${caps.gameFiles?'':'disabled'}>INSTALL ${caps.gameFiles?'WITH VYRE':'(SUPPORTED DESKTOP BUILD REQUIRED)'}</button><div class="release-list" id="install-status"></div></article>`;
      $('#install-version').onclick=async()=>{const button=$('#install-version'),status=$('#install-status');button.disabled=true;status.textContent='Fetching Mojang metadata and verifying the asset index…';try{
        const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
@@ -66,7 +67,14 @@ async function versions(){
        const nativeResult=await extractNativeLibrariesWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,archives:nativePlan.archives});
        status.textContent='Native extraction complete ('+nativeResult.extracted+' files). Saving version metadata…';
        const metadataResult=await saveVersionMetadataWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,metadata:prepared.metadata});
-       status.textContent='Install prepared: '+result.installed+' verified downloads, '+nativeResult.extracted+' native files, metadata saved ('+metadataResult.path+'). Java provisioning and actual game launch are still separate.';
+       if(!prepared.metadata.javaVersion?.component) throw new Error('This version does not declare a Mojang-managed Java runtime. Java 8 setup for legacy versions will be added separately.');
+       status.textContent='Version files and native libraries are ready. Fetching the required Java runtime…';
+       const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
+       const runtimePlan=createJavaRuntimeInstallPlan(runtimeManifest,prepared.metadata.javaVersion,{os:platform,arch:'x64'});
+       status.textContent='Installing Java '+runtimePlan.majorVersion+' runtime ('+runtimePlan.version+')…';
+       const runtimeResult=await provisionJavaRuntime(runtimePlan);
+       set('vyre-java-'+b.dataset.v,runtimeResult.javaExecutable);
+       status.textContent='Install ready: '+result.installed+' verified game files, '+nativeResult.extracted+' native files, version metadata saved, Java '+runtimePlan.majorVersion+' installed. Game launch integration is the next milestone.';
      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
     }catch(e){detail.innerHTML=`<article class="panel error-panel">${esc(e.message)}</article>`}
    });
