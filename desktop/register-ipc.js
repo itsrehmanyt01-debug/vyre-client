@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
+import { extractNativeArchive } from './native-archive.js';
+import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
@@ -8,7 +10,9 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   stop: 'vyre:process:stop',
   status: 'vyre:process:status',
   installJavaRuntime: 'vyre:runtime:install',
-  installGameFiles: 'vyre:game-files:install'
+  installGameFiles: 'vyre:game-files:install',
+  extractNatives: 'vyre:natives:extract',
+  saveVersionMetadata: 'vyre:version:save'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -44,7 +48,8 @@ function validateRuntimeRequest(payload) {
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
-  installGameFiles = installVerifiedNativeFiles
+  installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
+  saveVersion = saveMinecraftVersionMetadata
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
@@ -97,6 +102,44 @@ export function registerVyreIpc({
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     const result = await installGameFiles({ rootDirectory: instanceDirectory, files: payload.files });
     return { ...result, instanceId, gameVersion, rootDirectory: instanceDirectory };
+  });
+
+
+  handle(VYRE_IPC_CHANNELS.extractNatives, async payload => {
+    const instanceId = payload?.instanceId;
+    const versionId = payload?.versionId;
+    const archives = payload?.archives;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        typeof versionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(versionId) ||
+        versionId === '.' || versionId === '..' ||
+        !Array.isArray(archives) || archives.length > 2000 ||
+        archives.some(item => typeof item?.path !== 'string' || item.path.startsWith('/') ||
+          item.path.includes('\\') || item.path.split('/').some(part => !part || part === '.' || part === '..') ||
+          !Array.isArray(item.excludes || []) || (item.excludes || []).some(value => typeof value !== 'string'))) {
+      throw new Error('Invalid Minecraft native extraction request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    const outputDirectory = pathApi.join(instanceDirectory, 'natives', versionId);
+    const results = [];
+    for (const archive of archives) {
+      const archivePath = pathApi.join(instanceDirectory, ...archive.path.split('/'));
+      results.push(await extractArchive({ archivePath, outputDirectory, excludes: archive.excludes || [] }));
+    }
+    return { instanceId, versionId, outputDirectory, archives: results.length, extracted: results.reduce((sum, item) => sum + item.extracted, 0) };
+  });
+
+  handle(VYRE_IPC_CHANNELS.saveVersionMetadata, async payload => {
+    const instanceId = payload?.instanceId;
+    const versionId = payload?.versionId;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..') {
+      throw new Error('Invalid Minecraft metadata save request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return saveVersion({ instanceDirectory, versionId, metadata: payload.metadata });
   });
 
   return () => {
