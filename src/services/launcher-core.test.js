@@ -46,6 +46,7 @@ test('rejects insecure download URLs and malformed hashes', () => {
 test('rejects duplicate output paths', () => {
   assert.throws(() => createVanillaInstallPlan({
     id: '1.20.1',
-    downloads: { client, client_mappings: { ...client } }
+    downloads: { client },
+    libraries: [{ downloads: { artifact: { path: 'versions/1.20.1/1.20.1.jar', url: client.url, sha1: sha } } }]
   }), /Duplicate Minecraft install path/);
 });
