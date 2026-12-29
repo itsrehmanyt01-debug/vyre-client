@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan, verifyJavaRuntimeSha1, fetchJavaRuntimeFilesManifest, downloadVerifiedJavaRuntimeFile } from './java-runtime.js';
+import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan, verifyJavaRuntimeSha1, fetchJavaRuntimeFilesManifest, downloadVerifiedJavaRuntimeFile } from './java-runtime.js';
 import { webcrypto } from 'node:crypto';
 
 const hash = 'a'.repeat(40);
@@ -105,4 +105,23 @@ test('rejects Java runtime downloads with wrong size or checksum', async () => {
     cryptoProvider: webcrypto,
     fetchImpl: async () => ({ ok: true, headers: { get: () => null }, arrayBuffer: async () => bytes.buffer })
   }), /SHA-1 verification failed/);
+});
+
+
+test('fetches the platform-specific Mojang Java runtime manifest over HTTPS', async () => {
+  let requested = '';
+  const result = await getJavaRuntimeManifest({ os: 'linux', arch: 'arm64' }, {
+    fetchImpl: async url => {
+      requested = url;
+      return { ok: true, url, json: async () => ({ 'java-runtime-gamma': [] }) };
+    }
+  });
+  assert.equal(requested, 'https://piston-meta.mojang.com/v1/products/java-runtime/linux/arm64/all.json');
+  assert.ok(result['java-runtime-gamma']);
+});
+
+test('rejects insecure Java runtime manifest redirects', async () => {
+  await assert.rejects(() => getJavaRuntimeManifest({ os: 'windows', arch: 'x64' }, {
+    fetchImpl: async url => ({ ok: true, url: 'http://bad.example/runtime.json', json: async () => ({}) })
+  }), /insecure URL/);
 });
