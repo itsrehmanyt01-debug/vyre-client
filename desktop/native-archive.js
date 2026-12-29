@@ -29,14 +29,7 @@ function safeArchivePath(value) {
     throw new Error('Unsafe path in native archive');
   }
   return normalized;
-}function findEndRecord(buffer) {
-  const min = Math.max(0, buffer.length - 22 - 65535);
-  for (let i = buffer.length - 22; i >= min; i--) {
-    if (buffer.readUInt32LE(i) === 0x06054b50) return i;
-  }
-  throw new Error('Native archive has no ZIP end record');
 }
-
 async function ensureDirectory(root, directory) {
   const relative = path.relative(root, directory);
   let current = root;
