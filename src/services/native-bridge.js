@@ -69,7 +69,7 @@ export async function installNativeUpdate({ manifest, platform }) {
 }
 
 
-import { createNativeProcessRequest, validateNativeProcessId } from './native-process.js';
+import { createNativeProcessRequest, validateNativeProcessId } from './native-process.js';\nimport { fetchJavaRuntimeFilesManifest } from './java-runtime.js';
 
 /** Start Minecraft through the native host without invoking a shell. */
 export async function startMinecraftProcess(launchConfig, options = {}) {
@@ -99,4 +99,17 @@ export async function getMinecraftProcessStatus(processId) {
     throw new Error('Native Minecraft process status is not connected in this build.');
   }
   return bridge.getMinecraftProcessStatus({ processId: validateNativeProcessId(processId) });
+}
+
+
+/** Fetch and verify Mojang's runtime file manifest, then provision it in the native desktop host. */
+export async function provisionJavaRuntime(runtimePlan, options = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.installJavaRuntime !== 'function') {
+    throw new Error('Native Java runtime installer is not connected. A native VYRE app build is required.');
+  }
+  const files = await fetchJavaRuntimeFilesManifest(runtimePlan, options);
+  if (!files.length) throw new Error('The selected Java runtime manifest contains no installable files');
+  const result = await installJavaRuntimeWithNativeHost(runtimePlan, files);
+  return { ...result, filesPlanned: files.length };
 }
