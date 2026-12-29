@@ -120,7 +120,7 @@ export function createMinecraftLaunchConfig(metadata, options = {}) {
   const legacyGameArgs = metadata.minecraftArguments
     ? tokenizeLegacyArguments(metadata.minecraftArguments).flatMap(arg => expandArgumentValue(arg, placeholders))
     : [];
-  const gameArgs = metadata.arguments?.game ? modernGameArgs : legacyGameArgs;
+  const gameArgs = metadata.arguments?.game ? [...legacyGameArgs, ...modernGameArgs] : legacyGameArgs;
   const jvmArgs = resolveArgumentList(metadata.arguments?.jvm, platform, features, placeholders);
   const hasClasspathArgument = jvmArgs.some((argument, index) =>
     (argument === '-cp' || argument === '-classpath') && index < jvmArgs.length - 1
