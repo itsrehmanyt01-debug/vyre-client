@@ -1,0 +1,35 @@
+appId: com.vyre.client
+productName: VYRE CLIENT
+asar: true
+directories:
+  output: release
+files:
+  - dist/**/*
+  - desktop/**/*
+  - package.json
+  - node_modules/**/*
+  - '!**/*.test.js'
+  - '!**/test/**'
+  - '!**/tests/**'
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: VYRE-CLIENT-${version}-Windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+linux:
+  category: Game
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: VYRE-CLIENT-${version}-Linux-${arch}.${ext}
