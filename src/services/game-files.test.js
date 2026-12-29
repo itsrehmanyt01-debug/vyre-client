@@ -52,4 +52,9 @@ test('rejects unsafe instance identifiers, paths and duplicate destinations', ()
     installPlan: { gameVersion: '1.20.1', downloads: [download('../escape')] },
     assetIndex: { objects: {} }
   }), /Unsafe/);
+  assert.throws(() => createGameFilesInstallPlan({
+    instanceId: 'ok', metadata: base.metadata,
+    installPlan: { gameVersion: '1.20.1', downloads: [download(String.raw`folder\\escape`)] },
+    assetIndex: { objects: {} }
+  }), /Unsafe/);
 });
