@@ -2,9 +2,9 @@ import path from "node:path";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 
 const ALLOWED_KEYS = new Set([
-  "renderDistance", "simulationDistance", "fancyGraphics", "graphics", "ao", "clouds",
+  "renderDistance", "simulationDistance", "fancyGraphics", "graphicsMode", "ao", "renderClouds",
   "particles", "biomeBlendRadius", "mipmapLevels", "entityShadows", "entityDistanceScaling",
-  "maxFps", "vsync"
+  "maxFps", "enableVsync"
 ]);
 const VALUE = /^[A-Za-z0-9._-]{1,32}$/;
 export async function applyVanillaPerformanceProfile({ instanceDirectory, settings } = {}) {
