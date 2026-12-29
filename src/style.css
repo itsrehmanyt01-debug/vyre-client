@@ -104,3 +104,5 @@ footer{border-color:rgba(174,145,255,.13)}
 @media(max-width:520px){.process-head{align-items:flex-start;flex-direction:column}.process-head .secondary{width:100%}.process-log{max-height:220px}}
 
 .performance-card{display:flex;flex-direction:column;gap:8px}.performance-card small{color:#9c91ad;font-size:10px;line-height:1.5}.performance-select{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px;color:#cfc3df;font-size:11px}.performance-select input{accent-color:#a78bfa;width:15px;height:15px}.performance-card .project-type{align-self:flex-start}
+
+.performance-profiles{flex-wrap:wrap;gap:8px;margin:15px 0 4px}.performance-profiles .save-state{margin-right:6px}.profile-preset-btn{padding:9px 12px;font-size:9px}.performance-profiles .profile-preset-btn:hover{border-color:rgba(98,232,255,.55)}
