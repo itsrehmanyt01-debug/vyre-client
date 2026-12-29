@@ -47,6 +47,9 @@ test('rejects duplicate output paths', () => {
   assert.throws(() => createVanillaInstallPlan({
     id: '1.20.1',
     downloads: { client },
-    libraries: [{ downloads: { artifact: { path: 'versions/1.20.1/1.20.1.jar', url: client.url, sha1: sha } } }]
+    libraries: [
+      { downloads: { artifact: { path: 'org/example/repeated.jar', url: client.url, sha1: sha } } },
+      { downloads: { artifact: { path: 'org/example/repeated.jar', url: client.url, sha1: sha } } }
+    ]
   }), /Duplicate Minecraft install path/);
 });
