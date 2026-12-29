@@ -1,13 +1,7 @@
 /**
  * Contract for the future Android / Windows / Linux native host.
- * A native updater must verify signed/checksummed artifacts and preserve user data.
- *
- * Expected update API:
- * checkForUpdates({ manifestUrl, currentVersion }): Promise<UpdateCheck>
- * downloadAndInstallUpdate({ manifest, platform }): Promise<{ installed: boolean, restartRequired: boolean }>
- *
- * Android hosts must hand APK installation to the OS package installer (user approval
- * may be required). Desktop hosts may apply a verified update and restart the app.
+ * Native hosts must validate paths, verify hashes, extract archives safely,
+ * preserve user data and request OS approval where required.
  */
 export function getNativeBridge() {
   if (typeof window === 'undefined') return null;
@@ -19,18 +13,34 @@ export function getNativeBridge() {
 export async function getNativeCapabilities() {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.getCapabilities !== 'function') {
-    return { available: false, platform: 'browser', install: false, launch: false, update: false };
+    return { available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false };
   }
   const capabilities = await bridge.getCapabilities();
-  return { available: true, update: typeof bridge.checkForUpdates === 'function' && typeof bridge.downloadAndInstallUpdate === 'function', ...capabilities };
+  return {
+    available: true,
+    update: typeof bridge.checkForUpdates === 'function' && typeof bridge.downloadAndInstallUpdate === 'function',
+    javaRuntime: typeof bridge.installJavaRuntime === 'function',
+    ...capabilities
+  };
 }
 
-export async function installJavaRuntimeWithNativeHost(runtimePlan, files) {\n  const bridge = getNativeBridge();\n  if (!bridge || typeof bridge.installJavaRuntime !== 'function') {\n    throw new Error('Native Java runtime installer is not connected. A native VYRE app build is required.');\n  }\n  if (!runtimePlan?.component || !Array.isArray(files) || files.length === 0) {\n    throw new Error('A valid Java runtime plan and file list are required');\n  }\n  return bridge.installJavaRuntime({ runtimePlan, files });\n}\n\nexport async function installWithNativeHost(plan) {
+export async function installJavaRuntimeWithNativeHost(runtimePlan, files) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.installJavaRuntime !== 'function') {
+    throw new Error('Native Java runtime installer is not connected. A native VYRE app build is required.');
+  }
+  if (!runtimePlan?.component || !Array.isArray(files) || files.length === 0) {
+    throw new Error('A valid Java runtime plan and file list are required');
+  }
+  return bridge.installJavaRuntime({ runtimePlan, files });
+}
+
+export async function installWithNativeHost(plan) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.installMinecraft !== 'function') {
     throw new Error('Native installer is not connected. Open VYRE in its Android, Windows or Linux app build.');
   }
-  return bridge.installMinecraft(plan), installJavaRuntime({ runtimePlan, files });
+  return bridge.installMinecraft(plan);
 }
 
 export async function launchWithNativeHost(options) {
