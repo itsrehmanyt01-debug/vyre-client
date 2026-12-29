@@ -192,3 +192,16 @@ export async function uninstallPerformanceModsWithNativeHost({instanceId}={}) {
   if (typeof instanceId !== 'string' || !instanceId) throw new Error('A valid instance is required');
   return bridge.uninstallPerformanceMods({ instanceId });
 }
+
+
+/** Apply a version-aware Vanilla options profile to a managed desktop instance. */
+export async function applyVanillaPerformanceWithNativeHost({ instanceId, settings } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.applyVanillaPerformance !== 'function') {
+    throw new Error('Vanilla performance settings are available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !instanceId || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new Error('A valid instance and Vanilla settings profile are required');
+  }
+  return bridge.applyVanillaPerformance({ instanceId, settings });
+}
