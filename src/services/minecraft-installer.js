@@ -1,4 +1,5 @@
-import { createVanillaInstallPlan, createGameFilesInstallPlan } from './mojang.js';
+import { createVanillaInstallPlan } from './mojang.js';
+import { createGameFilesInstallPlan } from './game-files.js';
 import { resolveMinecraftVersion } from './version-resolver.js';
 
 export const MINECRAFT_VERSION_MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
