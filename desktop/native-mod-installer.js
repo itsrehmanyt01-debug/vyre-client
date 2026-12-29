@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const SHA512=/^[a-f0-9]{128}$/i;
+const SHA512=/^[a-f0-9]{128}$/i;\nconst RECEIPT='.vyre-managed-mods.json';\nasync function hashFile(file){const hash=createHash('sha512');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex')}\nasync function readReceipt(mods){const file=path.join(mods,RECEIPT);try{const info=await lstat(file);if(info.isSymbolicLink()||!info.isFile())throw new Error('Managed-mod receipt is unsafe');const data=JSON.parse(await readFile(file,'utf8'));if(data?.schema!==1||!Array.isArray(data.files))throw new Error('Managed-mod receipt is invalid');for(const item of data.files)if(typeof item.filename!=='string'||!SHA512.test(item.sha512||'')||!Number.isSafeInteger(item.size)||item.size<=0)throw new Error('Managed-mod receipt entry is invalid');return data}catch(error){if(error.code==='ENOENT')return {schema:1,files:[]};throw error}}\nasync function writeReceipt(mods,receipt){const target=path.join(mods,RECEIPT);try{const info=await lstat(target);if(info.isSymbolicLink()||!info.isFile())throw new Error('Managed-mod receipt is unsafe')}catch(error){if(error.code!=='ENOENT')throw error}const temp=path.join(mods,RECEIPT+'.'+process.pid+'.tmp');await writeFile(temp,JSON.stringify(receipt,null,2)+'\\n',{flag:'wx',mode:0o600});await rename(temp,target)}
 function validate(entry){
   if(!entry||typeof entry.filename!=='string'||!entry.filename||entry.filename==='.'||entry.filename==='..'||
     /[\\/\\\\:\\0]/.test(entry.filename)||entry.filename.startsWith('.')||
@@ -49,4 +49,27 @@ export async function installPerformanceMods({instanceDirectory,files,fetchImpl=
     return {instanceDirectory:root,modsDirectory:mods,installed:installed.length,files:files.map(x=>({filename:x.filename,size:x.size,verified:true}))};
   }catch(error){for(const target of installed)await rm(target,{force:true});throw error}
   finally{await rm(stage,{recursive:true,force:true})}
+}
+
+
+/** Remove only unchanged files recorded in VYRE's ownership receipt. */
+export async function uninstallManagedPerformanceMods({instanceDirectory}={}) {
+  if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)) throw new Error('A managed instance directory is required');
+  const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
+  if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory()) throw new Error('Minecraft instance must be a real directory');
+  const mods=path.join(root,'mods');
+  let modsInfo;try{modsInfo=await lstat(mods)}catch(error){if(error.code==='ENOENT')return {removed:0,skipped:0};throw error}
+  if(modsInfo.isSymbolicLink()||!modsInfo.isDirectory()) throw new Error('Mods directory is unsafe');
+  const receipt=await readReceipt(mods),remaining=[],removed=[],skipped=[];
+  for(const item of receipt.files){
+    const target=path.join(mods,item.filename);
+    try{
+      if(path.basename(item.filename)!==item.filename||item.filename.startsWith('.'))throw new Error('Unsafe receipt filename');
+      const info=await lstat(target);
+      if(info.isSymbolicLink()||!info.isFile()||info.size!==item.size||await hashFile(target)!==item.sha512){skipped.push(item.filename);remaining.push(item);continue;}
+      await rm(target);removed.push(item.filename);
+    }catch(error){if(error.code==='ENOENT')continue;throw error}
+  }
+  await writeReceipt(mods,{schema:1,files:remaining});
+  return {removed:removed.length,skipped:skipped.length,removedFiles:removed,skippedFiles:skipped};
 }
