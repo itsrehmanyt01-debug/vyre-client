@@ -119,3 +119,19 @@ test('routes safe native extraction and metadata persistence requests', async ()
     instanceId: 'survival', versionId: '1.20.4', archives: [{ path: '../escape.jar' }]
   }), /Invalid Minecraft native extraction/);
 });
+
+
+test('routes bounded performance mod installs only into a managed instance', async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    installMods: async request => { calls.push(request); return { installed: request.files.length }; }
+  });
+  const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.installPerformanceMods);
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const result = await handler(event, { instanceId: 'default', files: [{ filename: 'sodium.jar', url: 'https://cdn.modrinth.com/sodium.jar', sha512: 'a'.repeat(128), size: 10 }] });
+  assert.equal(result.installed, 1);
+  assert.equal(calls[0].instanceDirectory, '/tmp/vyre-test/instances/default');
+  await assert.rejects(handler(event, { instanceId: '../escape', files: [{ filename: 'x.jar' }] }), /Invalid performance mod/);
+  await assert.rejects(handler(event, { instanceId: 'default', files: [] }), /Invalid performance mod/);
+});
