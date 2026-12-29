@@ -151,3 +151,21 @@ test('routes managed performance mod removal only to the selected managed instan
   assert.equal(calls[0].instanceDirectory, '/tmp/vyre-test/instances/default');
   await assert.rejects(handler(event, { instanceId: '../escape' }), /Invalid managed performance mod removal/);
 });
+
+test("routes Vanilla performance settings only to the selected managed instance", async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: "file:///app/index.html", userDataPath: "/tmp/vyre-test",
+    applyVanillaOptions: async request => { calls.push(request); return { saved: true, updated: Object.keys(request.settings).length }; }
+  });
+  const event = { senderFrame: { url: "file:///app/index.html" } };
+  const result = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyVanillaPerformance)(event, {
+    instanceId: "default", settings: { renderDistance: "4", clouds: "off" }
+  });
+  assert.deepEqual(result, { saved: true, updated: 2 });
+  assert.equal(calls[0].instanceDirectory, "/tmp/vyre-test/instances/default");
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyVanillaPerformance)(event, {
+    instanceId: "../escape", settings: { renderDistance: "4" }
+  }), /Invalid Vanilla performance profile/);
+});
