@@ -20,7 +20,7 @@ export function getVanillaPerformanceProfile(gameVersion, profile) {
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ""))) throw new Error("A stable Minecraft version is required");
   const parts = String(gameVersion).split(".").map(Number);
   const [major, minor, patch = 0] = parts;
-  const legacy = LEGACY.test(gameVersion);
+  const legacy = isLegacyOptionsVersion(gameVersion);
   const settings = { ...(legacy ? PROFILES.legacy : PROFILES.modern)[profile] };
   if (!settings) throw new Error("Unknown Vanilla performance profile");
   if (!legacy && (major > 1 || (major === 1 && minor >= 18))) {
