@@ -1,0 +1,40 @@
+# VYRE CLIENT — Product Roadmap
+
+VYRE targets Minecraft Java from 1.8.9 through the latest release, with a separate compatibility path for legacy versions.
+
+## Product requirements
+
+- Minecraft version manifest: release, snapshot, old alpha/beta where technically supported; 1.8.9 and current releases.
+- Loader profiles: Vanilla, Fabric, Forge, NeoForge, Quilt and OptiFine where the game version supports them.
+- Modrinth-first discovery: mods, modpacks, resource packs, shader packs and datapacks; CurseForge provider can be added when an API key and terms-compliant integration are supplied.
+- One-click installation with version/loader compatibility filtering, required dependency resolution, optional dependency prompts, SHA-512 verification, safe filenames and rollback.
+- Accounts: Microsoft OAuth with PKCE/device flow as permitted by Microsoft; local/offline profiles for legitimate offline use; Ely.by auth only through its documented supported authentication flow. Never collect passwords directly.
+- Profiles, custom skin/cape management, per-instance folders, import/export and backups.
+- Cross-platform targets: Android, Windows and Linux, with platform-specific Java runtime provisioning and process launch adapters.
+- Low-end performance profiles and clear memory/graphics controls. No guaranteed FPS claims; results depend on device, game version, render distance, drivers and mods.
+
+## Built-in performance recommendations
+
+Fabric/Quilt: Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix and compatibility add-ons only when their version metadata confirms support.
+
+Forge/NeoForge: Embeddium and compatible memory/rendering optimizers such as FerriteCore, Entity Culling and ModernFix, only when supported by the exact target version.
+
+Legacy 1.8.9: a distinct legacy profile; OptiFine is optional and must be installed only for supported builds. Modern Sodium is not a 1.8.9 mod.
+
+These are recommendations, not bundled third-party binaries. The launcher should query Modrinth, show the selected versions and dependencies, then ask for confirmation before downloading/installing. Never silently install incompatible or untrusted files.
+
+## Engineering milestones
+
+1. Responsive UI and persistent local settings.
+2. Modrinth search, project detail and version filtering.
+3. Instance model, manifests and safe download/cache layer.
+4. Loader installers and dependency graph.
+5. Java runtime manager and native launch process.
+6. Microsoft/Ely.by auth adapters and local profiles.
+7. Skin/cape and instance asset management.
+8. Modpacks, resource packs, shader packs and import/export.
+9. Android/Windows/Linux packaging, signing and device testing.
+
+## Current repository status
+
+The current code is an early UI and API-foundation prototype. It is not yet a complete launcher and does not yet install or launch Minecraft. Every platform integration requires implementation and real-device testing.
