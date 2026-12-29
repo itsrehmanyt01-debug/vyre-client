@@ -125,3 +125,25 @@ export async function fetchJavaRuntimeFilesManifest(runtimePlan, { signal, fetch
   }
   return createJavaRuntimeFilesPlan(manifest.files);
 }
+
+
+export async function downloadVerifiedJavaRuntimeFile(file, {
+  signal, fetchImpl = fetch, cryptoProvider = globalThis.crypto, onProgress
+} = {}) {
+  if (!file || file.type !== 'file' || !/^https:\/\//i.test(file.url || '') ||
+      !validSha1(file.sha1) || !Number.isSafeInteger(file.size) || file.size < 0) {
+    throw new Error('Invalid Java runtime file download request');
+  }
+  safeRuntimePath(file.path);
+  const response = await fetchImpl(file.url, { signal });
+  if (!response.ok) throw new Error(`Java runtime download failed for ${file.path} (${response.status})`);
+  const declaredLength = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > 0 && declaredLength !== file.size) {
+    throw new Error(`Java runtime file size mismatch for ${file.path}`);
+  }
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== file.size) throw new Error(`Java runtime file size mismatch for ${file.path}`);
+  await verifyJavaRuntimeSha1(bytes, file.sha1, cryptoProvider);
+  onProgress?.({ path: file.path, downloaded: bytes.byteLength, total: file.size, verified: true });
+  return { path: file.path, bytes, executable: file.executable === true, verified: true };
+}
