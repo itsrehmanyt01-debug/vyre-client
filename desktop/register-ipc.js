@@ -42,7 +42,7 @@ function validateRuntimeRequest(payload) {
 /** Register the narrow Electron IPC surface. The renderer never receives Node APIs. */
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
-  platform = process.platform, userDataPath
+  platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
@@ -70,7 +70,7 @@ export function registerVyreIpc({
     }
     const plan = validateRuntimeRequest(payload);
     const runtimeDirectory = path.join(userDataPath, 'runtimes', plan.component, plan.version);
-    const result = await installVerifiedNativeFiles({ rootDirectory: runtimeDirectory, files: payload.files });
+    const result = await installRuntimeFiles({ rootDirectory: runtimeDirectory, files: payload.files });
     return {
       ...result,
       component: plan.component,
