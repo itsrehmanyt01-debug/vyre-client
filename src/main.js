@@ -1,6 +1,7 @@
 import './style.css';
-import { searchProjects, getProjectVersions } from './services/modrinth.js';
+import { searchProjects, getProjectVersions, getVersion as getModrinthVersion } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
+import { resolvePerformanceInstallPlan } from './services/performance-engine.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
@@ -124,8 +125,30 @@ async function settings(){
   }catch(e){status.textContent=e.message;}finally{check.disabled=false;check.textContent='CHECK FOR UPDATES';}};
  install.onclick=async()=>{if(!pending)return;install.disabled=true;status.textContent='Preparing verified update…';try{const result=await installNativeUpdate({manifest:pending,platform:(await getNativeCapabilities()).platform});status.textContent=result?.restartRequired?'Update ready. Restart VYRE to finish.':'Update installer accepted the package.';}catch(e){status.textContent=e.message;}finally{install.disabled=false;}};
 }
-function performance(){const list=getSuggestedMods({version:version.value,loader:loader.value.toLowerCase()});work.innerHTML=`<div class="section-head"><div><span class="eyebrow">COMPATIBILITY SUGGESTIONS</span><h3>Performance toolkit</h3></div><span class="coming">${esc(version.value)} · ${esc(loader.value)}</span></div><div class="result-grid">${list.map(m=>`<article class="result-card"><span class="project-type">SUGGESTED</span><h4>${esc(m.name||m.slug||'Performance mod')}</h4><p>${esc(m.description||m.reason||'Performance component')}</p><small>Recommendation only — installation is not enabled yet.</small></article>`).join('')||'<article class="panel">No preset for this profile. Try Fabric, Quilt, Forge or NeoForge on a supported version.</article>'}</div><p class="subnote">Recommendations are not auto-installed. Confirm compatibility and dependencies first.</p>`}
-
+async function performance(){
+ const selectedVersion=version.value,selectedLoader=loader.value.toLowerCase();
+ const presets=getSuggestedMods({version:selectedVersion,loader:selectedLoader});
+ work.innerHTML='<div class="section-head"><div><span class="eyebrow">VERSION-SPECIFIC FPS ENGINE</span><h3>Performance toolkit</h3></div><span class="coming">'+esc(selectedVersion)+' · '+esc(selectedLoader)+'</span></div><p class="subnote">VYRE checks Modrinth for releases matching this exact Minecraft version and loader. Select compatible mods; required dependencies are resolved before a plan is prepared.</p><div class="hero-actions"><button class="secondary" id="refresh-performance">CHECK COMPATIBILITY</button><span class="save-state" id="performance-status">Checking Modrinth…</span></div><div class="result-grid" id="performance-results"><article class="panel">Checking exact version compatibility…</article></div><article class="panel notice-panel" id="performance-plan" hidden></article>';
+ const results=document.querySelector('#performance-results'),status=document.querySelector('#performance-status'),planPanel=document.querySelector('#performance-plan');
+ const check=async()=>{
+  status.textContent='Checking '+presets.length+' curated projects…';results.innerHTML='<article class="panel">Querying Modrinth for exact compatible releases…</article>';planPanel.hidden=true;
+  if(!presets.length){results.innerHTML='<article class="panel">No curated profile for this loader yet. Vanilla and OptiFine use a separate legacy compatibility track.</article>';status.textContent='No profile available';return;}
+  const checks=await Promise.all(presets.map(async mod=>{try{const releases=await getProjectVersions(mod.slug,{gameVersion:selectedVersion,loaders:[selectedLoader]});const match=(releases||[]).find(v=>v.game_versions?.includes(selectedVersion)&&v.loaders?.includes(selectedLoader));return {...mod,release:match||null}}catch(error){return {...mod,error:error.message,release:null}}}));
+  const available=checks.filter(x=>x.release);
+  results.innerHTML=checks.map((mod,index)=>'<article class="result-card performance-card"><span class="project-type">'+(mod.release?'EXACT MATCH':mod.error?'LOOKUP ERROR':'NOT AVAILABLE')+'</span><h4>'+esc(mod.name)+'</h4><p>'+esc(mod.purpose)+'</p><small>'+(mod.release?esc(mod.release.name||mod.release.version_number)+' · '+esc(mod.release.version_type||'release'):'No exact '+esc(selectedVersion)+' / '+esc(selectedLoader)+' release found.')+'</small>'+(mod.release?'<label class="performance-select"><input type="checkbox" class="performance-choice" data-index="'+index+'" '+(mod.required?'checked':'')+'> Select for optimization '+(mod.required?'(recommended)':'')+'</label>':'')+'</article>').join('')||'<article class="panel">No compatible mods found.</article>';
+  results.querySelectorAll('.performance-choice').forEach(input=>input.addEventListener('change',()=>{planPanel.hidden=true;}));
+  status.textContent=available.length+' of '+checks.length+' projects have exact compatible releases';
+  const prepare=document.createElement('button');prepare.className='primary';prepare.id='prepare-performance-plan';prepare.textContent='PREPARE SELECTED MODS';prepare.disabled=!available.length;
+  const actionRow=document.createElement('div');actionRow.className='hero-actions';actionRow.append(prepare);results.after(actionRow);
+  prepare.onclick=async()=>{prepare.disabled=true;prepare.textContent='RESOLVING DEPENDENCIES…';planPanel.hidden=false;planPanel.textContent='Resolving required dependencies and validating SHA-512 metadata…';try{
+    const selected=[...results.querySelectorAll('.performance-choice:checked')].map(input=>available[Number(input.dataset.index)]).filter(Boolean);
+    const resolved=await resolvePerformanceInstallPlan({gameVersion:selectedVersion,loader:selectedLoader,selectedProjects:selected,getProjectVersions,getVersion:getModrinthVersion});
+    planPanel.innerHTML='<span class="eyebrow">VERIFIED INSTALL PLAN</span><h3>'+resolved.projectCount+' files · '+(resolved.totalBytes/1048576).toFixed(2)+' MB</h3><p>'+resolved.files.map(file=>esc(file.name)+' — '+esc(file.filename)).join('<br>')+'</p><p class="subnote">Every file has an HTTPS URL, exact byte size and SHA-512 hash. This milestone prepares the plan only; native mod downloading, installation and rollback are not connected yet.</p>';
+   }catch(error){planPanel.textContent=error.message;}finally{prepare.disabled=false;prepare.textContent='PREPARE SELECTED MODS';}};
+ };
+ document.querySelector('#refresh-performance').onclick=()=>{document.querySelector('#prepare-performance-plan')?.parentElement.remove();check().catch(e=>status.textContent=e.message);};
+ try{await check();}catch(error){status.textContent=error.message;results.innerHTML='<article class="panel error-panel">'+esc(error.message)+'</article>';}
+}
 
 function readProfiles(){try{return JSON.parse(get('vyre-profiles','[]'))}catch{return []}}
 function writeProfiles(profiles,activeId){set('vyre-profiles',JSON.stringify(profiles));if(activeId)set('vyre-active-profile',activeId)}
