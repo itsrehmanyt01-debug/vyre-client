@@ -105,9 +105,13 @@ export function createMinecraftLaunchConfig(metadata, options = {}) {
     version_type: options.versionType || metadata.type || 'release',
     natives_directory: nativesDirectory,
     launcher_name: options.launcherName || 'VYRE',
-    launcher_version: options.launcherVersion || '0.1.0'
+    launcher_version: options.launcherVersion || '0.1.0',
+    library_directory: librariesDirectory,
+    classpath: classpath,
+    classpath_separator: separator,
+    auth_session: options.accessToken,
+    user_properties: JSON.stringify(options.userProperties ?? {})
   };
-  if (options.userProperties !== undefined) placeholders.user_properties = JSON.stringify(options.userProperties);
   if (options.resolutionWidth) placeholders.resolution_width = String(options.resolutionWidth);
   if (options.resolutionHeight) placeholders.resolution_height = String(options.resolutionHeight);
 
@@ -118,11 +122,13 @@ export function createMinecraftLaunchConfig(metadata, options = {}) {
     : [];
   const gameArgs = metadata.arguments?.game ? modernGameArgs : legacyGameArgs;
   const jvmArgs = resolveArgumentList(metadata.arguments?.jvm, platform, features, placeholders);
+  const hasClasspathArgument = jvmArgs.some((argument, index) =>
+    (argument === '-cp' || argument === '-classpath') && index < jvmArgs.length - 1
+  );
   const args = [
     ...jvmArgs,
     `-Djava.library.path=${nativesDirectory}`,
-    '-cp',
-    classpath,
+    ...(hasClasspathArgument ? [] : ['-cp', classpath]),
     safeToken(metadata.mainClass, 'mainClass'),
     ...gameArgs
   ];
