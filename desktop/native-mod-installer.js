@@ -67,7 +67,7 @@ async function download(entry,destination,{fetchImpl,signal}){
   try{
     await pipeline(Readable.fromWeb(response.body),meter,createWriteStream(destination,{flags:'wx'}),{signal});
     if(bytes!==entry.size)throw new Error('Mod download size mismatch: '+entry.filename);
-    if(hash.digest('hex')!==value.toLowerCase())throw new Error('Mod '+algorithm.toUpperCase()+' verification failed: '+entry.filename);
+    if(hash.digest('hex')!==value.toLowerCase())throw new Error('Mod '+(algorithm==='sha512'?'SHA-512':'SHA-1')+' verification failed: '+entry.filename);
   }catch(error){await rm(destination,{force:true});throw error}
 }
 export async function installPerformanceMods({instanceDirectory,files,fetchImpl=fetch,signal}={}){
