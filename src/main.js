@@ -1,6 +1,7 @@
 import './style.css';
 import { searchProjects, getProjectVersions, getVersion as getModrinthVersion } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
+import { getPerformanceProfileSlugs, PERFORMANCE_PROFILE_LABELS } from './data/performance-profiles.js';
 import { resolvePerformanceInstallPlan } from './services/performance-engine.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
@@ -128,7 +129,7 @@ async function settings(){
 async function performance(){
  const selectedVersion=version.value,selectedLoader=loader.value.toLowerCase();
  const presets=getSuggestedMods({version:selectedVersion,loader:selectedLoader});
- work.innerHTML='<div class="section-head"><div><span class="eyebrow">VERSION-SPECIFIC FPS ENGINE</span><h3>Performance toolkit</h3></div><span class="coming">'+esc(selectedVersion)+' · '+esc(selectedLoader)+'</span></div><p class="subnote">VYRE checks Modrinth for releases matching this exact Minecraft version and loader. Select compatible mods; required dependencies are resolved before a plan is prepared.</p><div class="hero-actions"><button class="secondary" id="refresh-performance">CHECK COMPATIBILITY</button><button class="secondary" id="remove-managed-performance">REMOVE VYRE-MANAGED MODS</button><span class="save-state" id="performance-status">Checking Modrinth…</span></div><div class="result-grid" id="performance-results"><article class="panel">Checking exact version compatibility…</article></div><article class="panel notice-panel" id="performance-plan" hidden></article>';
+ work.innerHTML='<div class="section-head"><div><span class="eyebrow">VERSION-SPECIFIC FPS ENGINE</span><h3>Performance toolkit</h3></div><span class="coming">'+esc(selectedVersion)+' · '+esc(selectedLoader)+'</span></div><p class="subnote">VYRE checks Modrinth for releases matching this exact Minecraft version and loader. Select compatible mods; required dependencies are resolved before a plan is prepared.</p><div class="hero-actions"><button class="secondary" id="refresh-performance">CHECK COMPATIBILITY</button><button class="secondary" id="remove-managed-performance">REMOVE VYRE-MANAGED MODS</button><span class="save-state" id="performance-status">Checking Modrinth…</span></div><div class="hero-actions performance-profiles" id="performance-profiles"><span class="save-state">QUICK PROFILES</span></div><div class="result-grid" id="performance-results"><article class="panel">Checking exact version compatibility…</article></div><article class="panel notice-panel" id="performance-plan" hidden></article>';
  const results=document.querySelector('#performance-results'),status=document.querySelector('#performance-status'),planPanel=document.querySelector('#performance-plan');
  const removeManaged=document.querySelector('#remove-managed-performance');
  removeManaged.onclick=async()=>{if(!globalThis.confirm('Remove only unchanged performance mods installed and recorded by VYRE? Your other mods will be kept.'))return;removeManaged.disabled=true;removeManaged.textContent='CHECKING MANAGED MODS…';try{const result=await uninstallPerformanceModsWithNativeHost({instanceId:'default'});removeManaged.textContent='REMOVED '+result.removed+' · KEPT '+result.skipped;if(result.skipped)note(result.skipped+' modified managed mod(s) were preserved.');else note('Removed '+result.removed+' VYRE-managed performance mods.')}catch(error){removeManaged.disabled=false;removeManaged.textContent='REMOVE VYRE-MANAGED MODS';status.textContent=error.message;}};
@@ -140,6 +141,19 @@ async function performance(){
   const available=checks.filter(x=>x.release);
   results.innerHTML=checks.map((mod,index)=>'<article class="result-card performance-card"><span class="project-type">'+(mod.release?'EXACT MATCH':mod.error?'LOOKUP ERROR':'NOT AVAILABLE')+'</span><h4>'+esc(mod.name)+'</h4><p>'+esc(mod.purpose)+'</p><small>'+(mod.release?esc(mod.release.name||mod.release.version_number)+' · '+esc(mod.release.version_type||'release'):'No exact '+esc(selectedVersion)+' / '+esc(selectedLoader)+' release found.')+'</small>'+(mod.release?'<label class="performance-select"><input type="checkbox" class="performance-choice" data-index="'+index+'" '+(mod.required?'checked':'')+'> Select for optimization '+(mod.required?'(recommended)':'')+'</label>':'')+'</article>').join('')||'<article class="panel">No compatible mods found.</article>';
   results.querySelectorAll('.performance-choice').forEach(input=>input.addEventListener('change',()=>{planPanel.hidden=true;}));
+
+  const profileBar=document.querySelector('#performance-profiles');
+  profileBar.querySelectorAll('.profile-preset-btn').forEach(button=>button.remove());
+  for(const profile of PERFORMANCE_PROFILE_LABELS){
+   const button=document.createElement('button');button.className='secondary profile-preset-btn';button.type='button';button.textContent=profile.label;
+   button.addEventListener('click',()=>{
+    const wanted=new Set(getPerformanceProfileSlugs(selectedLoader,profile.id));
+    results.querySelectorAll('.performance-choice').forEach(input=>{const item=checks[Number(input.dataset.index)];input.checked=Boolean(item?.release&&wanted.has(item.slug));});
+    planPanel.hidden=true;
+    status.textContent=profile.label+' profile selected · '+results.querySelectorAll('.performance-choice:checked').length+' compatible mods selected. Review before installing.';
+   });
+   profileBar.append(button);
+  }
   status.textContent=available.length+' of '+checks.length+' projects have exact compatible releases';
   const prepare=document.createElement('button');prepare.className='primary';prepare.id='prepare-performance-plan';prepare.textContent='PREPARE SELECTED MODS';prepare.disabled=!available.length;
   const actionRow=document.createElement('div');actionRow.className='hero-actions';actionRow.append(prepare);results.after(actionRow);
