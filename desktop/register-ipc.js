@@ -5,7 +5,7 @@ import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
-import { installPerformanceMods } from './native-mod-installer.js';
+import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
@@ -17,7 +17,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
   saveVersionMetadata: 'vyre:version:save',
-  installPerformanceMods: 'vyre:performance:install'
+  installPerformanceMods: 'vyre:performance:install',\n  uninstallPerformanceMods: 'vyre:performance:uninstall'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -54,7 +54,7 @@ export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
-  saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods
+  saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
@@ -170,6 +170,17 @@ export function registerVyreIpc({
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     return installMods({ instanceDirectory, files: payload.files });
+  });
+
+  handle(VYRE_IPC_CHANNELS.uninstallPerformanceMods, async payload => {
+    const instanceId = payload?.instanceId;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..') {
+      throw new Error('Invalid managed performance mod removal request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return uninstallMods({ instanceDirectory });
   });
 
   handle(VYRE_IPC_CHANNELS.extractNatives, async payload => {
