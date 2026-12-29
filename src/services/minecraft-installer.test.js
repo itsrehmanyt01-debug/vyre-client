@@ -22,7 +22,7 @@ test('prepares a complete verified vanilla instance plan from official metadata'
   const metadata = {
     id: '1.21.4',
     downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
-    assetIndex: { id: '19', url: 'https://meta.test/assets.json', sha1: assetSha },
+    assetIndex: { id: '19', url: 'https://meta.test/assets.json', sha1: assetSha, size: assetBytes.length },
     libraries: []
   };
   const calls = [];
@@ -67,5 +67,5 @@ test('rejects missing versions and insecure metadata endpoints', async () => {
   await assert.rejects(() => prepareMinecraftInstallPlan({ version: '9.9', instanceId: 'x', fetchImpl }), /not found/);
   await assert.rejects(() => prepareMinecraftInstallPlan({
     version: '1.0', instanceId: 'x', fetchImpl: async () => response('http://bad.test', { versions: [{ id: '1.0', url: 'http://bad.test/version' }] })
-  }), /HTTPS/);
+  }), /HTTPS|insecure URL/);
 });
