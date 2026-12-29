@@ -21,16 +21,15 @@ function crc32(buffer) {
 }
 
 function safeArchivePath(value) {
-  if (typeof value !== 'string' || !value || value.includes('\\\\') || value.startsWith('/') || /^[a-z]:/i.test(value)) {
+  if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') || /^[a-z]:/i.test(value)) {
     throw new Error('Unsafe path in native archive');
   }
-  const normalized = value.replace(/\\/$/, '');
+  const normalized = value.replace(/\/$/, '');
   if (!normalized || normalized.split('/').some(part => !part || part === '..' || part === '.')) {
     throw new Error('Unsafe path in native archive');
   }
   return normalized;
-}
-function findEndRecord(buffer) {
+}function findEndRecord(buffer) {
   const min = Math.max(0, buffer.length - 22 - 65535);
   for (let i = buffer.length - 22; i >= min; i--) {
     if (buffer.readUInt32LE(i) === 0x06054b50) return i;
