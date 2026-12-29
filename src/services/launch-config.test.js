@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMinecraftLaunchConfig } from './launch-config.js';
+
+const base = {
+  id: '1.20.4', type: 'release', mainClass: 'net.minecraft.client.main.Main',
+  assetIndex: { id: '12' },
+  libraries: [
+    { name: 'common', downloads: { artifact: { path: 'org/example/common.jar' } } },
+    { name: 'windows-only', rules: [{ action: 'allow', os: { name: 'windows' } }], downloads: { artifact: { path: 'org/example/win.jar' } } }
+  ],
+  arguments: {
+    jvm: ['-Xmx2G', { rules: [{ action: 'allow', os: { name: 'windows' } }], value: '-Dwin=true' }],
+    game: ['--username', '${auth_player_name}', { rules: [{ action: 'allow', features: { demo: true } }], value: '--demo' }]
+  }
+};
+
+const options = {
+  platform: { os: 'windows', arch: 'x64' },
+  gameDirectory: 'C:/Games/.minecraft', assetsDirectory: 'C:/Games/.minecraft/assets',
+  nativesDirectory: 'C:/Games/.minecraft/natives', clientJar: 'C:/Games/.minecraft/client.jar',
+  librariesDirectory: 'C:/Games/.minecraft/libraries', javaExecutable: 'C:/Java/bin/java.exe',
+  playerName: 'Player', uuid: '00000000-0000-0000-0000-000000000000',
+  accessToken: 'token-value'
+};
+
+test('builds Windows classpath and expands modern launch arguments', () => {
+  const result = createMinecraftLaunchConfig(base, { ...options, features: { demo: true } });
+  assert.match(result.classpath, /common.jar;.*win.jar;.*client.jar/);
+  assert.deepEqual(result.gameArgs, ['--username', 'Player', '--demo']);
+  assert.deepEqual(result.jvmArgs, ['-Xmx2G', '-Dwin=true']);
+  assert.equal(result.args.at(-4), 'net.minecraft.client.main.Main');
+  assert.equal(result.javaExecutable, options.javaExecutable);
+});
+
+test('uses platform library rules and POSIX classpath separator', () => {
+  const result = createMinecraftLaunchConfig(base, { ...options, platform: { os: 'linux', arch: 'x64' } });
+  assert.match(result.classpath, /common.jar:.*client.jar/);
+  assert.doesNotMatch(result.classpath, /win.jar/);
+  assert.deepEqual(result.gameArgs, ['--username', 'Player']);
+});
+
+test('supports legacy minecraftArguments metadata', () => {
+  const legacy = { id: '1.8.9', mainClass: 'net.minecraft.client.main.Main', minecraftArguments: '--username "${auth_player_name}" --gameDir "${game_directory}"' };
+  const result = createMinecraftLaunchConfig(legacy, options);
+  assert.deepEqual(result.gameArgs, ['--username', 'Player', '--gameDir', options.gameDirectory]);
+});
+
+test('rejects missing launch inputs and unsafe library paths', () => {
+  assert.throws(() => createMinecraftLaunchConfig(base, { ...options, accessToken: '' }), /accessToken/);
+  const unsafe = { ...base, libraries: [{ downloads: { artifact: { path: '../escape.jar' } } }] };
+  assert.throws(() => createMinecraftLaunchConfig(unsafe, options), /Unsafe Minecraft library path/);
+});
+
+test('does not invoke shell and returns a structured argument vector', () => {
+  const result = createMinecraftLaunchConfig(base, options);
+  assert.ok(Array.isArray(result.args));
+  assert.equal(result.args.includes('&&'), false);
+  assert.ok(result.args.includes('-cp'));
+});
