@@ -13,13 +13,14 @@ export function getNativeBridge() {
 export async function getNativeCapabilities() {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.getCapabilities !== 'function') {
-    return { available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false, processManagement: false };
+    return { available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false, gameFiles: false, processManagement: false };
   }
   const capabilities = await bridge.getCapabilities();
   return {
     available: true,
     update: typeof bridge.checkForUpdates === 'function' && typeof bridge.downloadAndInstallUpdate === 'function',
     javaRuntime: typeof bridge.installJavaRuntime === 'function',
+    gameFiles: typeof bridge.installGameFiles === 'function',
     processManagement: typeof bridge.startMinecraftProcess === 'function' && typeof bridge.stopMinecraftProcess === 'function' && typeof bridge.getMinecraftProcessStatus === 'function',
     ...capabilities
   };
@@ -113,4 +114,21 @@ export async function provisionJavaRuntime(runtimePlan, options = {}) {
   if (!files.length) throw new Error('The selected Java runtime manifest contains no installable files');
   const result = await installJavaRuntimeWithNativeHost(runtimePlan, files);
   return { ...result, filesPlanned: files.length };
+}
+
+/** Install verified client, library and asset files into a named desktop instance. */
+export async function installGameFilesWithNativeHost(plan) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.installGameFiles !== 'function') {
+    throw new Error('Native game files installer is not connected. A supported VYRE desktop build is required.');
+  }
+  if (!plan || typeof plan.instanceId !== 'string' || typeof plan.gameVersion !== 'string' ||
+      !Array.isArray(plan.files) || plan.files.length === 0) {
+    throw new Error('A valid Minecraft game files plan is required');
+  }
+  return bridge.installGameFiles({
+    instanceId: plan.instanceId,
+    gameVersion: plan.gameVersion,
+    files: plan.files
+  });
 }
