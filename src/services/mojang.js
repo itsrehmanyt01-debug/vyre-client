@@ -78,16 +78,16 @@ export function createVanillaInstallPlan(metadata, targetPlatform) {
   const files = [];
   const add = (path, download, kind = 'file') => {
     if (!download) return;
-    if (!validDownload(download)) throw new Error(\`Invalid or insecure download metadata for \${path}\`);
+    if (!validDownload(download)) throw new Error(`Invalid or insecure download metadata for ${path}`);
     files.push({
       path: safePath(path), url: download.url, sha1: download.sha1.toLowerCase(),
       size: Number.isSafeInteger(download.size) && download.size >= 0 ? download.size : null, kind
     });
   };
 
-  add(\`versions/\${safePath(metadata.id)}/\${safePath(metadata.id)}.jar\`, metadata.downloads.client, 'client');
-  if (metadata.downloads.client_mappings) add(\`versions/\${safePath(metadata.id)}/\${safePath(metadata.id)}.json\`, metadata.downloads.client_mappings, 'mappings');
-  if (metadata.assetIndex?.url && metadata.assetIndex?.sha1) add(\`assets/indexes/\${safePath(metadata.assetIndex.id)}.json\`, metadata.assetIndex, 'asset-index');
+  add(`versions/${safePath(metadata.id)}/${safePath(metadata.id)}.jar`, metadata.downloads.client, 'client');
+  if (metadata.downloads.client_mappings) add(`versions/${safePath(metadata.id)}/${safePath(metadata.id)}.json`, metadata.downloads.client_mappings, 'mappings');
+  if (metadata.assetIndex?.url && metadata.assetIndex?.sha1) add(`assets/indexes/${safePath(metadata.assetIndex.id)}.json`, metadata.assetIndex, 'asset-index');
 
   const selectedPlatform = targetPlatform ? platformInfo(targetPlatform) : null;
   const libraries = [];
@@ -96,22 +96,22 @@ export function createVanillaInstallPlan(metadata, targetPlatform) {
     if (!library || (selectedPlatform && !isMojangLibraryAllowed(library, selectedPlatform))) continue;
     const artifact = library.downloads?.artifact;
     if (artifact?.path) {
-      add(\`libraries/\${artifact.path}\`, artifact, 'library');
-      libraries.push(\`libraries/\${safePath(artifact.path)}\`);
+      add(`libraries/${artifact.path}`, artifact, 'library');
+      libraries.push(`libraries/${safePath(artifact.path)}`);
     }
     if (selectedPlatform && library.natives?.[selectedPlatform.os]) {
       const classifierName = library.natives[selectedPlatform.os].replace(/\$\{arch\}/g, selectedPlatform.nativeArch);
       const nativeArtifact = library.downloads?.classifiers?.[classifierName];
       if (nativeArtifact?.path) {
-        add(\`libraries/\${nativeArtifact.path}\`, nativeArtifact, 'native-library');
-        nativeLibraries.push(\`libraries/\${safePath(nativeArtifact.path)}\`);
-      } else throw new Error(\`Missing native classifier \${classifierName} for \${library.name || 'library'}\`);
+        add(`libraries/${nativeArtifact.path}`, nativeArtifact, 'native-library');
+        nativeLibraries.push(`libraries/${safePath(nativeArtifact.path)}`);
+      } else throw new Error(`Missing native classifier ${classifierName} for ${library.name || 'library'}`);
     }
   }
 
   const unique = new Map();
   for (const file of files) {
-    if (unique.has(file.path)) throw new Error(\`Duplicate Minecraft install path: \${file.path}\`);
+    if (unique.has(file.path)) throw new Error(`Duplicate Minecraft install path: ${file.path}`);
     unique.set(file.path, file);
   }
   return {
@@ -132,11 +132,11 @@ export function createAssetObjectPlan(assetIndex) {
   const objects = [];
   for (const [name, item] of Object.entries(assetIndex.objects)) {
     if (!item || typeof item.hash !== 'string' || !/^[a-f0-9]{40}$/i.test(item.hash) ||
-        !Number.isSafeInteger(item.size) || item.size < 0) throw new Error(\`Invalid Minecraft asset metadata: \${name}\`);
+        !Number.isSafeInteger(item.size) || item.size < 0) throw new Error(`Invalid Minecraft asset metadata: ${name}`);
     const hash = item.hash.toLowerCase();
     objects.push({
-      name, path: \`assets/objects/\${hash.slice(0, 2)}/\${hash}\`,
-      url: \`https://resources.download.minecraft.net/\${hash.slice(0, 2)}/\${hash}\`,
+      name, path: `assets/objects/${hash.slice(0, 2)}/${hash}`,
+      url: `https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`,
       sha1: hash, size: item.size, kind: 'asset'
     });
   }
