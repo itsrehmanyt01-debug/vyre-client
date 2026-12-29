@@ -132,3 +132,8 @@ The desktop native host now downloads selected Modrinth files into the instance 
 The desktop installer now records an ownership receipt for files VYRE successfully installs. The removal action checks the receipt and re-hashes each file before deleting it; user-added mods are never enumerated for deletion, and modified/replaced managed files are preserved and reported. The receipt is updated atomically after installs/removals. IPC exposes only an instance-ID-scoped removal operation through the trusted preload bridge.
 
 The performance resolver now rejects unsafe filenames and Modrinth-declared incompatible project pairs in addition to exact game-version/loader checks, required dependency resolution, duplicate filename checks and SHA-512 metadata validation. CI uses temporary directories and mocked downloads; it does not establish real-world mod interoperability or actual gameplay. This ownership system applies to the desktop native host; Android support remains unimplemented.
+
+
+## Loader-specific performance profiles
+
+Added three selection presets to the Performance page: Balanced, Max FPS and Low Memory. The profile maps differ by loader: Fabric/Quilt use Sodium, while Forge/NeoForge use Embeddium; the preset does not force an incompatible renderer across loaders. A preset only selects projects already returned as exact matches for the chosen Minecraft version and loader. The normal dependency resolver, incompatibility checks, user confirmation, download size/hash verification and managed-mod ownership receipt still apply. These are curated starting points, not guaranteed FPS gains; users can adjust selections before installation. Vanilla/OptiFine and legacy versions are not covered by these loader profiles yet.
