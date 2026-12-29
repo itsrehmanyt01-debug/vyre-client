@@ -132,3 +132,29 @@ export async function installGameFilesWithNativeHost(plan) {
     files: plan.files
   });
 }
+
+
+/** Extract native classifier archives into an isolated per-version directory. */
+export async function extractNativeLibrariesWithNativeHost({ instanceId, versionId, archives } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.extractNativeLibraries !== 'function') {
+    throw new Error('Native library extraction is not connected in this desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof versionId !== 'string' || !Array.isArray(archives)) {
+    throw new Error('A valid instance, version and native archive list are required');
+  }
+  if (!archives.length) return { instanceId, versionId, archives: 0, extracted: 0 };
+  return bridge.extractNativeLibraries({ instanceId, versionId, archives });
+}
+
+/** Save resolved version metadata beside the installed client JAR. */
+export async function saveVersionMetadataWithNativeHost({ instanceId, versionId, metadata } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.saveMinecraftVersionMetadata !== 'function') {
+    throw new Error('Version metadata persistence is not connected in this desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof versionId !== 'string' || metadata?.id !== versionId) {
+    throw new Error('A matching instance and resolved Minecraft metadata are required');
+  }
+  return bridge.saveMinecraftVersionMetadata({ instanceId, versionId, metadata });
+}
