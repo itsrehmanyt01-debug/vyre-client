@@ -30,6 +30,14 @@ function safeArchivePath(value) {
   }
   return normalized;
 }
+function findEndRecord(buffer) {
+  const minimum = Math.max(0, buffer.length - 22 - 65535);
+  for (let index = buffer.length - 22; index >= minimum; index--) {
+    if (buffer.readUInt32LE(index) === 0x06054b50) return index;
+  }
+  throw new Error('Native archive has no ZIP end record');
+}
+
 async function ensureDirectory(root, directory) {
   const relative = path.relative(root, directory);
   let current = root;
