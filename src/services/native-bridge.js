@@ -181,3 +181,14 @@ export async function installPerformanceModsWithNativeHost({ instanceId, files }
   }
   return bridge.installPerformanceMods({ instanceId, files });
 }
+
+
+/** Remove only unchanged performance mods recorded in the native ownership receipt. */
+export async function uninstallPerformanceModsWithNativeHost({instanceId}={}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.uninstallPerformanceMods !== 'function') {
+    throw new Error('Managed performance mod removal is available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !instanceId) throw new Error('A valid instance is required');
+  return bridge.uninstallPerformanceMods({ instanceId });
+}
