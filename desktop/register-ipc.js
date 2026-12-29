@@ -1,10 +1,13 @@
+import path from 'node:path';
 import { createMinecraftProcessManager } from './native-process-manager.js';
+import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
   start: 'vyre:process:start',
   stop: 'vyre:process:stop',
-  status: 'vyre:process:status'
+  status: 'vyre:process:status',
+  installJavaRuntime: 'vyre:runtime:install'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -25,11 +28,22 @@ function isTrustedRenderer(event, appUrl) {
   }
 }
 
-/**
- * Register the narrow Electron IPC surface. Call only from Electron's main process.
- * The renderer never receives Node APIs or a generic IPC primitive.
- */
-export function registerVyreIpc({ ipcMain, appUrl, processManager = createMinecraftProcessManager(), platform = process.platform }) {
+function validateRuntimeRequest(payload) {
+  const plan = payload?.runtimePlan;
+  if (!plan || typeof plan.component !== 'string' || !/^java-runtime-[a-z]+$/.test(plan.component) ||
+      typeof plan.version !== 'string' || !/^[A-Za-z0-9._+-]{1,128}$/.test(plan.version) ||
+      !Number.isInteger(plan.majorVersion) || plan.majorVersion < 8 || plan.majorVersion > 99 ||
+      !Array.isArray(payload.files) || payload.files.length === 0 || payload.files.length > 20000) {
+    throw new Error('Invalid Java runtime installation request');
+  }
+  return plan;
+}
+
+/** Register the narrow Electron IPC surface. The renderer never receives Node APIs. */
+export function registerVyreIpc({
+  ipcMain, appUrl, processManager = createMinecraftProcessManager(),
+  platform = process.platform, userDataPath
+}) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
   }
@@ -44,17 +58,26 @@ export function registerVyreIpc({ ipcMain, appUrl, processManager = createMinecr
   };
 
   handle(VYRE_IPC_CHANNELS.capabilities, () => ({
-    available: true,
-    platform,
-    install: false,
-    launch: false,
-    update: false,
-    javaRuntime: false,
-    processManagement: true
+    available: true, platform, install: false, launch: false, update: false,
+    javaRuntime: true, processManagement: true
   }));
   handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
   handle(VYRE_IPC_CHANNELS.status, payload => processManager.status(payload?.processId));
+  handle(VYRE_IPC_CHANNELS.installJavaRuntime, async payload => {
+    if (typeof userDataPath !== 'string' || !path.isAbsolute(userDataPath)) {
+      throw new Error('VYRE user data directory is unavailable');
+    }
+    const plan = validateRuntimeRequest(payload);
+    const runtimeDirectory = path.join(userDataPath, 'runtimes', plan.component, plan.version);
+    const result = await installVerifiedNativeFiles({ rootDirectory: runtimeDirectory, files: payload.files });
+    return {
+      ...result,
+      component: plan.component,
+      majorVersion: plan.majorVersion,
+      javaExecutable: resolveJavaExecutable(runtimeDirectory, platform)
+    };
+  });
 
   return () => {
     for (const channel of handlers.keys()) ipcMain.removeHandler?.(channel);
