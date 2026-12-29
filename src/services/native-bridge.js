@@ -13,13 +13,14 @@ export function getNativeBridge() {
 export async function getNativeCapabilities() {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.getCapabilities !== 'function') {
-    return { available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false };
+    return { available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false, processManagement: false };
   }
   const capabilities = await bridge.getCapabilities();
   return {
     available: true,
     update: typeof bridge.checkForUpdates === 'function' && typeof bridge.downloadAndInstallUpdate === 'function',
     javaRuntime: typeof bridge.installJavaRuntime === 'function',
+    processManagement: typeof bridge.startMinecraftProcess === 'function' && typeof bridge.stopMinecraftProcess === 'function' && typeof bridge.getMinecraftProcessStatus === 'function',
     ...capabilities
   };
 }
