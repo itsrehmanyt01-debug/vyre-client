@@ -101,7 +101,22 @@ export function registerVyreIpc({
     const uuid = hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
     return { metadata, instanceId, versionId, gameDirectory: instanceDirectory, assetsDirectory, nativesDirectory, clientJar, librariesDirectory, cwd: instanceDirectory, uuid };
   });
-  handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
+  handle(VYRE_IPC_CHANNELS.start, request => {
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof request?.executable !== 'string' || typeof request?.cwd !== 'string') {
+      throw new Error('Invalid managed Minecraft process request');
+    }
+    const runtimeRoot = pathApi.join(userDataPath, 'runtimes');
+    const instancesRoot = pathApi.join(userDataPath, 'instances');
+    const isWithin = (root, target) => {
+      const relative = pathApi.relative(root, target);
+      return relative !== '' && relative !== '..' && !relative.startsWith('..' + pathApi.sep) && !pathApi.isAbsolute(relative);
+    };
+    if (!isWithin(runtimeRoot, request.executable) || !isWithin(instancesRoot, request.cwd)) {
+      throw new Error('Minecraft may launch only from a VYRE-managed Java runtime and instance directory');
+    }
+    return processManager.start(request);
+  });
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
   handle(VYRE_IPC_CHANNELS.status, payload => processManager.status(payload?.processId));
   const pathApi = platform === 'win32' ? path.win32 : path.posix;
