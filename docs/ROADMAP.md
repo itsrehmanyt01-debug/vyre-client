@@ -88,3 +88,12 @@ The desktop host now derives platform-specific native classifier archives from r
 The Electron IPC surface exposes only two additional operations: extract native libraries into an instance/version-scoped directory, and atomically save the resolved version JSON beside the client JAR. Metadata identifiers and payload size are bounded; symlinked metadata directories are rejected. The version install UI now invokes download, native extraction and metadata persistence in sequence.
 
 This is still an installation foundation, not proof of playable Minecraft. Runtime selection/provisioning is not yet chained into the UI, launch configuration is not yet assembled from the installed instance, process output is not connected to the UI, loader installers are absent, Android native support is absent, and real Windows/Linux game launch testing remains outstanding. CI tests use generated ZIP fixtures and temporary files rather than actual Mojang libraries or a real game session.
+
+
+## Automatic Java runtime provisioning milestone
+
+The version install flow now reads Mojang's platform-specific Java runtime manifest, selects the runtime component declared by resolved Minecraft metadata, verifies the runtime file manifest SHA-1, downloads each runtime file with exact size and SHA-1 checks, and installs files through the desktop host with executable permissions. The installed Java executable path is saved locally per Minecraft version for the upcoming launch integration.
+
+The runtime manifest request validates HTTPS redirects. CI tests cover platform URL selection, insecure redirects, component/version selection, manifest hashing, file metadata and verified download behavior.
+
+Limitations: legacy versions without a Mojang-declared runtime (including older Java 8-era releases) still need a separate Java 8 strategy. Java runtime installation is wired into the desktop version install flow, but the process manager is not yet connected to a complete game launch configuration. Microsoft authentication, loader installation, Android native runtime support and real end-to-end gameplay remain outstanding.
