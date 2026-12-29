@@ -1,14 +1,14 @@
-const LEGACY = /^1\.(?:8\.9|9(?:\.4)?|10(?:\.2)?|11(?:\.2)?|12(?:\.2)?)$/;
+const LEGACY = /^1\.(?:8\.9|9(?:\.4)?|10(?:\.2)?|11(?:\.2)?|12(?:\.2)?|13(?:\.2)?|14(?:\.4)?|15(?:\.2)?)$/;
 const PROFILES = {
   legacy: {
-    balanced: { renderDistance: "8", fancyGraphics: "false", ao: "false", clouds: "false", particles: "1", mipmapLevels: "0", entityShadows: "false", maxFps: "120", vsync: "false" },
-    maxFps: { renderDistance: "4", fancyGraphics: "false", ao: "false", clouds: "false", particles: "0", mipmapLevels: "0", entityShadows: "false", maxFps: "120", vsync: "false" },
-    lowMemory: { renderDistance: "4", fancyGraphics: "false", ao: "false", clouds: "false", particles: "0", mipmapLevels: "0", entityShadows: "false", maxFps: "60", vsync: "false" }
+    balanced: { renderDistance: "8", fancyGraphics: "false", ao: "0", renderClouds: "false", particles: "1", mipmapLevels: "0", entityShadows: "false", maxFps: "120", enableVsync: "false" },
+    maxFps: { renderDistance: "4", fancyGraphics: "false", ao: "0", renderClouds: "false", particles: "2", mipmapLevels: "0", entityShadows: "false", maxFps: "120", enableVsync: "false" },
+    lowMemory: { renderDistance: "4", fancyGraphics: "false", ao: "0", renderClouds: "false", particles: "2", mipmapLevels: "0", entityShadows: "false", maxFps: "60", enableVsync: "false" }
   },
   modern: {
-    balanced: { renderDistance: "8", simulationDistance: "6", graphics: "fast", ao: "false", clouds: "off", particles: "decreased", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", maxFps: "120", vsync: "false" },
-    maxFps: { renderDistance: "4", simulationDistance: "4", graphics: "fast", ao: "false", clouds: "off", particles: "minimal", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", entityDistanceScaling: "0.5", maxFps: "120", vsync: "false" },
-    lowMemory: { renderDistance: "4", simulationDistance: "4", graphics: "fast", ao: "false", clouds: "off", particles: "minimal", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", entityDistanceScaling: "0.5", maxFps: "60", vsync: "false" }
+    balanced: { renderDistance: "8", graphicsMode: "0", ao: "false", renderClouds: "false", particles: "1", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", maxFps: "120", enableVsync: "false" },
+    maxFps: { renderDistance: "4", graphicsMode: "0", ao: "false", renderClouds: "false", particles: "2", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", entityDistanceScaling: "0.5", maxFps: "120", enableVsync: "false" },
+    lowMemory: { renderDistance: "4", graphicsMode: "0", ao: "false", renderClouds: "false", particles: "2", biomeBlendRadius: "0", mipmapLevels: "0", entityShadows: "false", entityDistanceScaling: "0.5", maxFps: "60", enableVsync: "false" }
   }
 };
 export const VANILLA_PROFILE_LABELS = [
@@ -18,9 +18,18 @@ export const VANILLA_PROFILE_LABELS = [
 ];
 export function getVanillaPerformanceProfile(gameVersion, profile) {
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ""))) throw new Error("A stable Minecraft version is required");
-  const settings = (LEGACY.test(gameVersion) ? PROFILES.legacy : PROFILES.modern)[profile];
+  const parts = String(gameVersion).split(".").map(Number);
+  const [major, minor, patch = 0] = parts;
+  const legacy = LEGACY.test(gameVersion);
+  const settings = { ...(legacy ? PROFILES.legacy : PROFILES.modern)[profile] };
   if (!settings) throw new Error("Unknown Vanilla performance profile");
-  return { gameVersion, profile, settings: { ...settings }, format: LEGACY.test(gameVersion) ? "legacy-options" : "modern-options" };
+  if (!legacy && (major > 1 || (major === 1 && minor >= 18))) {
+    settings.simulationDistance = profile === "balanced" ? "6" : "4";
+  }
+  if (major === 1 && minor >= 21 && (minor > 21 || (minor === 21 && patch >= 11))) {
+    delete settings.graphicsMode;
+  }
+  return { gameVersion, profile, settings, format: legacy ? "legacy-options" : "modern-options" };
 }
 export function getOptiFineInstallInfo(gameVersion) {
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ""))) throw new Error("A stable Minecraft version is required");
