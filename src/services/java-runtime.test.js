@@ -125,3 +125,23 @@ test('rejects insecure Java runtime manifest redirects', async () => {
     fetchImpl: async url => ({ ok: true, url: 'http://bad.example/runtime.json', json: async () => ({}) })
   }), /insecure URL/);
 });
+
+
+test('selects a Mojang Java 8 runtime for legacy Minecraft versions without javaVersion metadata', async () => {
+  const { createJavaRuntimeInstallPlanForMajor } = await import('./java-runtime.js');
+  const manifest = {
+    'java-runtime-gamma': [{ version: { name: '1.8.0_382' }, manifest: { url: 'https://example.test/java8.json', sha1: hash } }],
+    'java-runtime-delta': [{ version: { name: '17.0.8' }, manifest: { url: 'https://example.test/java17.json', sha1: hash } }]
+  };
+  const plan = createJavaRuntimeInstallPlanForMajor(manifest, 8, { os: 'linux', arch: 'x64' });
+  assert.equal(plan.majorVersion, 8);
+  assert.equal(plan.component, 'java-runtime-gamma');
+  assert.equal(plan.version, '1.8.0_382');
+});
+
+test('rejects legacy Java runtime manifests without a matching major version', async () => {
+  const { createJavaRuntimeInstallPlanForMajor } = await import('./java-runtime.js');
+  assert.throws(() => createJavaRuntimeInstallPlanForMajor({
+    'java-runtime-delta': [{ version: { name: '17.0.8' }, manifest: { url: 'https://example.test/java17.json', sha1: hash } }]
+  }, 8, { os: 'linux', arch: 'x64' }), /does not publish a matching Java 8 runtime/);
+});
