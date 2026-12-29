@@ -15,4 +15,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npm run build
+      - name: Run launcher core tests
+        run: npm test
+      - name: Build web preview
+        run: npm run build
