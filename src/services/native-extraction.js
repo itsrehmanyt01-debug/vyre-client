@@ -24,11 +24,14 @@ export function createNativeExtractionPlan(metadata, target = {}) {
     archives.push({
       path: `libraries/${artifact.path}`,
       excludes: (library.extract?.exclude || ['META-INF']).map(value => {
-        if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') ||
-            value.split('/').some(part => !part || part === '.' || part === '..')) {
+        if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/')) {
           throw new Error('Unsafe native archive exclusion path');
         }
-        return value;
+        const normalized = value.replace(/\\/$/, '');
+        if (!normalized || normalized.split('/').some(part => !part || part === '.' || part === '..')) {
+          throw new Error('Unsafe native archive exclusion path');
+        }
+        return normalized;
       })
     });
   }
