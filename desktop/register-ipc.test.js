@@ -88,3 +88,31 @@ test('rejects unsafe Minecraft game files installation requests', async () => {
     files: [{ type: 'directory', path: 'client.jar' }]
   }), /Invalid Minecraft game files/);
 });
+
+
+test('routes safe native extraction and metadata persistence requests', async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    extractArchive: async request => { calls.push(['extract', request]); return { extracted: 2 }; },
+    saveVersion: async request => { calls.push(['save', request]); return { saved: true, path: 'versions/1.20.4/1.20.4.json' }; }
+  });
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const extract = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.extractNatives)(event, {
+    instanceId: 'survival', versionId: '1.20.4',
+    archives: [{ path: 'libraries/org/example/native.jar', excludes: ['META-INF'] }]
+  });
+  assert.equal(extract.extracted, 2);
+  assert.equal(calls[0][1].archivePath, '/tmp/vyre-test/instances/survival/libraries/org/example/native.jar');
+  assert.equal(calls[0][1].outputDirectory, '/tmp/vyre-test/instances/survival/natives/1.20.4');
+  const saved = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.saveVersionMetadata)(event, {
+    instanceId: 'survival', versionId: '1.20.4',
+    metadata: { id: '1.20.4', mainClass: 'Main' }
+  });
+  assert.equal(saved.saved, true);
+  assert.equal(calls[1][1].metadata.id, '1.20.4');
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.extractNatives)(event, {
+    instanceId: 'survival', versionId: '1.20.4', archives: [{ path: '../escape.jar' }]
+  }), /Invalid Minecraft native extraction/);
+});
