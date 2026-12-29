@@ -109,3 +109,45 @@ export function createFabricLibraryDownloadPlan(profile) {
     kind: 'fabric-library'
   }));
 }
+
+/**
+ * Resolve Maven integrity metadata from the artifact repository itself.
+ * Fabric's launcher profile often omits byte sizes and checksums; this
+ * obtains the conventional .sha1 sidecar and HEAD content-length. Any
+ * redirect away from the artifact's origin, malformed checksum, or absent
+ * length fails closed rather than creating an unverified install entry.
+ */
+export async function resolveFabricLibraryIntegrity(profile, { fetchImpl = fetch, signal } = {}) {
+  if (!profile || !Array.isArray(profile.libraries) || !profile.libraries.length) {
+    throw new Error('A validated Fabric profile with libraries is required');
+  }
+  const libraries = [];
+  for (const item of profile.libraries) {
+    const artifactUrl = requireHttpsUrl(item.url, 'Fabric library');
+    if (artifactUrl.username || artifactUrl.password || artifactUrl.search || artifactUrl.hash) {
+      throw new Error('Fabric library URL contains unsupported URL components');
+    }
+    const checksumUrl = new URL(`${artifactUrl.pathname}.sha1`, artifactUrl.origin);
+    const [head, checksum] = await Promise.all([
+      fetchImpl(artifactUrl.href, { method: 'HEAD', signal }),
+      fetchImpl(checksumUrl.href, { signal, headers: { Accept: 'text/plain' } })
+    ]);
+    for (const [response, label] of [[head, 'Fabric artifact'], [checksum, 'Fabric checksum']]) {
+      if (!response.ok) throw new Error(`${label} integrity request failed (${response.status})`);
+      if (response.url && requireHttpsUrl(response.url, label).origin !== artifactUrl.origin) {
+        throw new Error(`${label} redirected to an unexpected origin`);
+      }
+    }
+    const sizeHeader = head.headers?.get?.('content-length');
+    const size = sizeHeader && /^\\d+$/.test(sizeHeader) ? Number(sizeHeader) : NaN;
+    if (!Number.isSafeInteger(size) || size < 0) {
+      throw new Error(`Fabric artifact is missing an exact content length: ${item.path}`);
+    }
+    const checksumText = await checksum.text();
+    const match = checksumText.trim().match(/^([a-f0-9]{40})(?:\\s+\\*?[^\\s]+)?$/i);
+    if (!match) throw new Error(`Fabric artifact has an invalid SHA-1 sidecar: ${item.path}`);
+    libraries.push({ ...item, size, sha1: match[1].toLowerCase() });
+  }
+  return { ...profile, libraries, hasCompleteIntegrityMetadata: true };
+}
+
