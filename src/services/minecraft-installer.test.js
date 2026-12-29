@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { prepareMinecraftInstallPlan, MINECRAFT_VERSION_MANIFEST_URL } from './minecraft-installer.js';
+import { validateFabricProfile } from './fabric-loader.js';
 
 const digest = value => createHash('sha1').update(value).digest('hex');
 
@@ -68,4 +69,50 @@ test('rejects missing versions and insecure metadata endpoints', async () => {
   await assert.rejects(() => prepareMinecraftInstallPlan({
     version: '1.0', instanceId: 'x', fetchImpl: async () => response('http://bad.test', { versions: [{ id: '1.0', url: 'http://bad.test/version' }] })
   }), /HTTPS|insecure URL/);
+});
+
+
+test('includes verified Fabric libraries and Fabric main class in the instance install plan', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const metadata = {
+    id: '1.20.1',
+    mainClass: 'net.minecraft.client.main.Main',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: [],
+    arguments: { game: ['--vanilla'], jvm: [] }
+  };
+  const fabricProfile = validateFabricProfile({
+    id: 'fabric-loader-0.16.10-1.20.1',
+    inheritsFrom: '1.20.1',
+    mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+    libraries: [{
+      name: 'net.fabricmc:fabric-loader:0.16.10',
+      url: 'https://maven.fabricmc.net/',
+      sha1: 'a'.repeat(40), size: 123
+    }],
+    arguments: { game: ['--fabric'], jvm: ['-Dfabric=true'] }
+  }, '1.20.1', '0.16.10');
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.20.1', url: 'https://meta.test/1.20.1.json' }]
+    });
+    if (url === 'https://meta.test/1.20.1.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  const result = await prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'fabric-world', platform: { os: 'linux', arch: 'x64' },
+    fabricProfile, fetchImpl
+  });
+  assert.equal(result.metadata.mainClass, fabricProfile.mainClass);
+  assert.equal(result.metadata.libraries.length, 1);
+  assert.equal(result.installPlan.files.some(file =>
+    file.path === 'libraries/net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar' &&
+    file.sha1 === 'a'.repeat(40) && file.size === 123
+  ), true);
+  assert.deepEqual(result.metadata.arguments.game, ['--vanilla', '--fabric']);
+  assert.deepEqual(result.metadata.arguments.jvm, ['-Dfabric=true']);
+  assert.equal(result.verified.fabricLibraries, true);
 });
