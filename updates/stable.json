@@ -1,0 +1,12 @@
+{
+  "channel": "stable",
+  "version": "0.1.0",
+  "publishedAt": "2026-12-29T00:00:00Z",
+  "minimumSupportedVersion": "0.1.0",
+  "notes": "Initial VYRE stable update feed. Platform installers will be published with native app releases.",
+  "platforms": {
+    "android": null,
+    "windows-x64": null,
+    "linux-x64": null
+  }
+}
