@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getFabricLoaderVersions, getFabricInstallMetadata,
-  validateFabricProfile, createFabricLibraryDownloadPlan, resolveFabricLibraryIntegrity
+  validateFabricProfile, createFabricLibraryDownloadPlan, resolveFabricLibraryIntegrity,
+  applyFabricProfileToMinecraftMetadata
 } from './fabric-loader.js';
 
 const profile = (overrides = {}) => ({
@@ -126,4 +127,34 @@ test('fails closed for missing size, invalid checksum or cross-origin redirects'
     ok: true, url: 'https://evil.example/artifact', headers: { get: () => '10' }, text: async () => 'd'.repeat(40)
   });
   await assert.rejects(() => resolveFabricLibraryIntegrity(validated, { fetchImpl: redirected }), /unexpected origin/);
+});
+
+
+test('merges verified Fabric libraries and launch metadata into Mojang metadata', () => {
+  const validated = validateFabricProfile(profile({
+    arguments: { game: ['--fabric-test'], jvm: ['-Dfabric.test=true'] }
+  }), '1.20.1', '0.16.10');
+  const metadata = {
+    id: '1.20.1',
+    mainClass: 'net.minecraft.client.main.Main',
+    libraries: [{ name: 'org.example:base:1.0', downloads: { artifact: {
+      path: 'org/example/base/1.0/base-1.0.jar',
+      url: 'https://repo.example/base.jar', sha1: 'c'.repeat(40), size: 42
+    } } }],
+    arguments: { game: ['--vanilla-test'], jvm: ['-Dvanilla.test=true'] }
+  };
+  const merged = applyFabricProfileToMinecraftMetadata(metadata, validated);
+  assert.equal(merged.mainClass, validated.mainClass);
+  assert.equal(merged.libraries.length, 2);
+  assert.equal(merged.libraries[1].downloads.artifact.path,
+    'net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar');
+  assert.equal(merged.libraries[1].downloads.artifact.sha1, 'a'.repeat(40));
+  assert.deepEqual(merged.arguments.game, ['--vanilla-test', '--fabric-test']);
+  assert.deepEqual(merged.arguments.jvm, ['-Dvanilla.test=true', '-Dfabric.test=true']);
+  assert.throws(() => applyFabricProfileToMinecraftMetadata(metadata, {
+    ...validated, libraries: [{ ...validated.libraries[0], size: null }]
+  }), /integrity metadata is incomplete/);
+  assert.throws(() => applyFabricProfileToMinecraftMetadata(metadata, {
+    ...validated, inheritsFrom: '1.19.4'
+  }), /matching resolved Minecraft version/);
 });
