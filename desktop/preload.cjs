@@ -4,7 +4,8 @@ const bridge = Object.freeze({
   getCapabilities: () => ipcRenderer.invoke('vyre:capabilities'),
   startMinecraftProcess: request => ipcRenderer.invoke('vyre:process:start', request),
   stopMinecraftProcess: payload => ipcRenderer.invoke('vyre:process:stop', payload),
-  getMinecraftProcessStatus: payload => ipcRenderer.invoke('vyre:process:status', payload)
+  getMinecraftProcessStatus: payload => ipcRenderer.invoke('vyre:process:status', payload),
+  installJavaRuntime: payload => ipcRenderer.invoke('vyre:runtime:install', payload)
 });
 
 // Expose only explicit VYRE operations; never expose ipcRenderer or Node globals.
