@@ -40,5 +40,5 @@ test("OptiFine points only to the official downloads page and never claims auto-
 test("modern 1.21.11+ avoids the replaced graphicsMode option key", () => {
   const plan = getVanillaPerformanceProfile("1.21.11", "maxFps");
   assert.equal("graphicsMode" in plan.settings, false);
-  assert.equal(plan.settings.simulationDistance, "4");
+  assert.equal(plan.settings.simulationDistance, "5");
 });
