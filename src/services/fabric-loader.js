@@ -144,7 +144,7 @@ export async function resolveFabricLibraryIntegrity(profile, { fetchImpl = fetch
       throw new Error(`Fabric artifact is missing an exact content length: ${item.path}`);
     }
     const checksumText = await checksum.text();
-    const match = checksumText.trim().match(/^([a-f0-9]{40})(?:\s+\\*?[^\s]+)?$/i);
+    const match = checksumText.trim().match(/^([a-f0-9]{40})(?:\s+\*?[^\s]+)?$/i);
     if (!match) throw new Error(`Fabric artifact has an invalid SHA-1 sidecar: ${item.path}`);
     libraries.push({ ...item, size, sha1: match[1].toLowerCase() });
   }
