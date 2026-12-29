@@ -95,3 +95,33 @@ export function createJavaRuntimeFilesPlan(runtimeFiles) {
   }
   return entries;
 }
+
+
+export async function verifyJavaRuntimeSha1(data, expectedSha1, cryptoProvider = globalThis.crypto) {
+  if (!validSha1(expectedSha1) || !cryptoProvider?.subtle?.digest) {
+    throw new Error('SHA-1 verification is unavailable or the expected hash is invalid');
+  }
+  const bytes = data instanceof ArrayBuffer ? data : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  const digest = await cryptoProvider.subtle.digest('SHA-1', bytes);
+  const actual = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+  if (actual !== expectedSha1.toLowerCase()) throw new Error('Java runtime SHA-1 verification failed');
+  return true;
+}
+
+export async function fetchJavaRuntimeFilesManifest(runtimePlan, { signal, fetchImpl = fetch, cryptoProvider = globalThis.crypto } = {}) {
+  if (!runtimePlan?.manifest?.url || !/^https:\/\//i.test(runtimePlan.manifest.url) ||
+      !validSha1(runtimePlan.manifest.sha1)) {
+    throw new Error('Invalid Java runtime manifest download plan');
+  }
+  const response = await fetchImpl(runtimePlan.manifest.url, { headers: { Accept: 'application/json' }, signal });
+  if (!response.ok) throw new Error(`Java runtime file manifest request failed (${response.status})`);
+  const bytes = await response.arrayBuffer();
+  await verifyJavaRuntimeSha1(bytes, runtimePlan.manifest.sha1, cryptoProvider);
+  let manifest;
+  try { manifest = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error('Java runtime file manifest is not valid JSON'); }
+  if (!manifest?.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
+    throw new Error('Java runtime file manifest has no valid files map');
+  }
+  return createJavaRuntimeFilesPlan(manifest.files);
+}
