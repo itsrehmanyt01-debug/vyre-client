@@ -30,5 +30,9 @@ export const PERFORMANCE_PRESETS = {
 };
 export function getSuggestedMods({ version, loader }) {
   const key = String(loader || '').toLowerCase();
-  return (PERFORMANCE_PRESETS[key] || []).map(([slug,name,purpose,required=false]) => ({slug,name,purpose,required,loaders:[key],gameVersion:String(version)}));
+  const legacy = /^1\.(?:8\.9|10\.2|11\.2|12\.2)$/.test(String(version || ''));
+  const selected = legacy && key === 'forge'
+    ? [['foamfix','FoamFix','Legacy memory optimization for Forge',true]]
+    : (PERFORMANCE_PRESETS[key] || []);
+  return selected.map(([slug,name,purpose,required=false]) => ({slug,name,purpose,required,loaders:[key],gameVersion:String(version)}));
 }
