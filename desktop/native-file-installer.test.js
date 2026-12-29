@@ -57,5 +57,5 @@ test('rejects symlink entries that escape the runtime directory', async () => {
 
 test('resolves platform Java executable paths', () => {
   assert.equal(resolveJavaExecutable('/opt/vyre/runtime', 'linux'), '/opt/vyre/runtime/bin/java');
-  assert.equal(resolveJavaExecutable('C:\VYRE\runtime', 'win32'), 'C:\VYRE\runtime\bin\java.exe');
+  assert.equal(resolveJavaExecutable(String.raw`C:\VYRE\runtime`, 'win32'), String.raw`C:\VYRE\runtime\bin\java.exe`);
 });
