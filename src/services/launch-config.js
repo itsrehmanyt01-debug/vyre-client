@@ -96,7 +96,7 @@ export function createMinecraftLaunchConfig(metadata, options = {}) {
     version_name: metadata.id,
     game_directory: gameDirectory,
     assets_root: assetsDirectory,
-    assets_index_name: safeToken(metadata.assetIndex?.id || options.assetIndex, 'assetIndex'),
+    assets_index_name: metadata.assetIndex?.id || options.assetIndex || metadata.assets || 'legacy',
     auth_uuid: safeToken(options.uuid, 'uuid'),
     auth_access_token: safeToken(options.accessToken, 'accessToken'),
     clientid: options.clientId || '',
