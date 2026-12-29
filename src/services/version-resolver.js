@@ -51,8 +51,6 @@ export async function resolveMinecraftVersion(metadata, fetchParent = defaultFet
   }
 
   const visited = new Set();
-  const chain = [];
-
   async function visit(current) {
     if (!current || typeof current !== 'object' || !current.id) {
       throw new Error('Invalid parent Minecraft version metadata');
@@ -71,12 +69,10 @@ export async function resolveMinecraftVersion(metadata, fetchParent = defaultFet
         throw new Error(`Minecraft parent version not found: ${current.inheritsFrom}`);
       }
       const resolvedParent = await visit(parent);
-      chain.push(mergeVersion(resolvedParent, current));
-    } else {
-      chain.push(current);
+      return mergeVersion(resolvedParent, current);
     }
+    return current;
   }
 
-  await visit(metadata);
-  return chain[chain.length - 1];
+  return visit(metadata);
 }
