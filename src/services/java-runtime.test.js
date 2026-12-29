@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan } from './java-runtime.js';
+import { createJavaRuntimeInstallPlan, createJavaRuntimeFilesPlan, verifyJavaRuntimeSha1, fetchJavaRuntimeFilesManifest } from './java-runtime.js';
+import { webcrypto } from 'node:crypto';
 
 const hash = 'a'.repeat(40);
 
@@ -48,4 +49,28 @@ test('plans verified runtime files, directories and executable flags', () => {
 test('rejects traversal paths and invalid runtime downloads', () => {
   assert.throws(() => createJavaRuntimeFilesPlan({ '../outside': { type: 'directory' } }), /Unsafe Java runtime file path/);
   assert.throws(() => createJavaRuntimeFilesPlan({ 'bin/java': { type: 'file', downloads: { raw: { url: 'http://bad.test/java', sha1: hash, size: 10 } } } }), /Invalid Java runtime download metadata/);
+});
+
+
+test('verifies runtime manifest bytes against Mojang SHA-1', async () => {
+  const bytes = new TextEncoder().encode('hello');
+  assert.equal(await verifyJavaRuntimeSha1(bytes, 'aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d', webcrypto), true);
+  await assert.rejects(() => verifyJavaRuntimeSha1(bytes, hash, webcrypto), /SHA-1 verification failed/);
+});
+
+test('fetches and validates the signed runtime file manifest before planning', async () => {
+  const payload = JSON.stringify({ files: {
+    'bin/java': { type: 'file', executable: true, downloads: { raw: { url: 'https://example.test/java', sha1: hash, size: 64 } } }
+  }});
+  const bytes = new TextEncoder().encode(payload);
+  const digest = await webcrypto.subtle.digest('SHA-1', bytes);
+  const sha1 = [...new Uint8Array(digest)].map(v => v.toString(16).padStart(2, '0')).join('');
+  const plan = await fetchJavaRuntimeFilesManifest({
+    manifest: { url: 'https://example.test/runtime.json', sha1 }
+  }, {
+    cryptoProvider: webcrypto,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })
+  });
+  assert.equal(plan[0].path, 'bin/java');
+  assert.equal(plan[0].executable, true);
 });
