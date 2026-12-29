@@ -4,7 +4,8 @@ import { getSuggestedMods } from './data/performance-presets.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
+import { createNativeExtractionPlan } from './services/native-extraction.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 const app=document.querySelector('#app');
@@ -60,7 +61,12 @@ async function versions(){
        const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'}});
        status.textContent=`Verified asset index. Installing ${prepared.installPlan.fileCount} files (${(prepared.installPlan.totalBytes/1048576).toFixed(1)} MB)…`;
        const result=await installGameFilesWithNativeHost(prepared.installPlan);
-       status.textContent=`Verified installation complete: ${result.installed} files in instance "${result.instanceId}". Java setup and game launch are not included yet.`;
+       status.textContent=\`Verified \${result.installed} files. Extracting native libraries…\`;
+       const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
+       const nativeResult=await extractNativeLibrariesWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,archives:nativePlan.archives});
+       status.textContent=\`Native extraction complete (\${nativeResult.extracted} files). Saving version metadata…\`;
+       const metadataResult=await saveVersionMetadataWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,metadata:prepared.metadata});
+       status.textContent=\`Install prepared: \${result.installed} verified downloads, \${nativeResult.extracted} native files, metadata saved (\${metadataResult.path}). Java provisioning and actual game launch are still separate.\`;
      }catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
     }catch(e){detail.innerHTML=`<article class="panel error-panel">${esc(e.message)}</article>`}
    });
