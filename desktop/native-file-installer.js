@@ -144,8 +144,9 @@ export async function installVerifiedNativeFiles({ rootDirectory, files, fetchIm
 }
 
 export function resolveJavaExecutable(runtimeDirectory, platform = process.platform) {
-  if (typeof runtimeDirectory !== 'string' || !path.isAbsolute(runtimeDirectory)) {
+  const pathApi = platform === 'win32' ? path.win32 : path;
+  if (typeof runtimeDirectory !== 'string' || !pathApi.isAbsolute(runtimeDirectory)) {
     throw new Error('An absolute Java runtime directory is required');
   }
-  return path.join(runtimeDirectory, 'bin', platform === 'win32' ? 'java.exe' : 'java');
+  return pathApi.join(runtimeDirectory, 'bin', platform === 'win32' ? 'java.exe' : 'java');
 }
