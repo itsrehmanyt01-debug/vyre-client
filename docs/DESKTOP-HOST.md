@@ -1,25 +1,27 @@
 # VYRE desktop host integration
 
-This folder contains the Electron main-process and preload integration layer.
+This folder contains the Electron main-process, preload and native runtime integration layer.
 
 ## Security model
 
 - The renderer runs with `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true` and web security enabled.
-- The preload exposes only the explicit `window.vyreNative` capability and process lifecycle methods.
-- No generic IPC API or Node.js object is exposed to the renderer.
-- The main process accepts IPC only from the packaged app document (or the configured development origin).
+- The preload exposes only explicit `window.vyreNative` operations; no generic IPC API or Node.js object is exposed.
+- The main process accepts IPC only from the packaged app document (or configured development origin).
 - External windows are denied; HTTPS links are handed to the operating system browser.
-- Java is started with an argument vector and `shell: false`.
+- Java process execution uses an argument vector and `shell: false`.
+- Runtime files are downloaded only from HTTPS URLs, streamed to temporary files, checked for exact size and SHA-1, then atomically moved into the per-user runtime directory.
+- Runtime paths reject traversal, duplicate entries and unsafe symbolic links. Executable bits are applied to files marked executable by Mojang metadata.
 
 ## Integration files
 
 - `main.js`: Electron BrowserWindow lifecycle and navigation policy.
-- `preload.cjs`: narrow renderer bridge.
+- `preload.cjs`: narrow renderer bridge, including Java runtime installation.
 - `register-ipc.js`: allowlisted IPC handlers and renderer-origin checks.
 - `native-process-manager.js`: validated Java process lifecycle and output events.
+- `native-file-installer.js`: streaming, checksum-verified runtime file installer.
 
 ## Current limitations
 
-This is the desktop host integration source, not a packaged application. The repository does not yet pin/install Electron, configure a code-signing and packaging pipeline, or provide a real Java runtime/game installation flow. The current IPC bridge covers process start/stop/status only; Minecraft install, Java runtime provisioning, account authentication, updater integration and real game testing remain separate work. The tests use mock IPC and child processes and do not launch Minecraft.
+The desktop host can now provision the Mojang Java runtime files and start/stop a Java process through its native bridge. This is not yet a complete Minecraft installer or playable launcher. Minecraft client/libraries/assets download orchestration, safe native archive extraction, version JSON installation, loader installation, account authentication, launch-flow wiring and real game testing remain unfinished. The process manager tests use mock child processes; runtime installer tests use local fake HTTP responses.
 
-Before distributing a desktop build, pin a reviewed Electron release, add a reproducible lockfile and packaging configuration, sign Windows/Linux artifacts as appropriate, and test the complete install/launch path on clean machines.
+The Windows/Linux CI artifacts package the desktop shell and web UI only. They are not signed, and a successful package build does not mean Minecraft can already be played. Before distribution, test on clean Windows/Linux machines with a real Mojang runtime and game profile.
