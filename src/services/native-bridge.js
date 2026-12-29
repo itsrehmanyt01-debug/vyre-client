@@ -45,6 +45,12 @@ export async function installWithNativeHost(plan) {
   return bridge.installMinecraft(plan);
 }
 
+export function onMinecraftProcessEvent(callback) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.onMinecraftProcessEvent !== 'function') return () => {};
+  return bridge.onMinecraftProcessEvent(callback);
+}
+
 export async function getMinecraftLaunchContext(instanceId, versionId, playerName) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.getMinecraftLaunchContext !== 'function') {
