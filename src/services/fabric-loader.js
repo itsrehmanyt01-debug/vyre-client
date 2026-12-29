@@ -139,12 +139,12 @@ export async function resolveFabricLibraryIntegrity(profile, { fetchImpl = fetch
       }
     }
     const sizeHeader = head.headers?.get?.('content-length');
-    const size = sizeHeader && /^\\d+$/.test(sizeHeader) ? Number(sizeHeader) : NaN;
+    const size = sizeHeader && /^\d+$/.test(sizeHeader) ? Number(sizeHeader) : NaN;
     if (!Number.isSafeInteger(size) || size < 0) {
       throw new Error(`Fabric artifact is missing an exact content length: ${item.path}`);
     }
     const checksumText = await checksum.text();
-    const match = checksumText.trim().match(/^([a-f0-9]{40})(?:\\s+\\*?[^\\s]+)?$/i);
+    const match = checksumText.trim().match(/^([a-f0-9]{40})(?:\s+\\*?[^\s]+)?$/i);
     if (!match) throw new Error(`Fabric artifact has an invalid SHA-1 sidecar: ${item.path}`);
     libraries.push({ ...item, size, sha1: match[1].toLowerCase() });
   }
