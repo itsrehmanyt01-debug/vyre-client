@@ -1,4 +1,3 @@
-import { createReadStream } from 'node:fs';
 import { readFile, mkdir, lstat, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateRaw } from 'node:zlib';
