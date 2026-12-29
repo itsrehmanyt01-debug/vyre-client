@@ -2,8 +2,9 @@ import './style.css';
 import { searchProjects, getProjectVersions } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
 import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
-import { getMinecraftManifest, getMinecraftVersion, createVanillaInstallPlan } from './services/mojang.js';
-import { getNativeCapabilities, installWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
+import { getMinecraftManifest } from './services/mojang.js';
+import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, launchWithNativeHost, checkNativeUpdate, installNativeUpdate } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 const app=document.querySelector('#app');
@@ -48,12 +49,19 @@ async function versions(){
    list.querySelectorAll('.choose').forEach(b=>b.onclick=async()=>{
     version.value=b.dataset.v;saveProfile();detail.innerHTML='<article class="panel">Reading official metadata…</article>';
     try{
-     const metadata=await getMinecraftVersion(b.dataset.v,manifest),plan=createVanillaInstallPlan(metadata),caps=await getNativeCapabilities();
-     detail.innerHTML=`<article class="panel install-preview"><div class="section-head"><div><span class="eyebrow">VERSION SELECTED</span><h3>Minecraft ${esc(metadata.id)}</h3></div><span class="coming">${caps.available?esc(caps.platform):'BROWSER PREVIEW'}</span></div>
-      <p>Java requirement: <b>${plan.javaVersion??'Not specified'}</b> · Planned verified downloads: <b>${plan.downloads.length}</b></p>
-      <p class="subnote">Download metadata includes SHA-1 integrity values. Native classifiers, asset objects, inherited versions and Java launch arguments still require the platform installer.</p>
-      <button class="primary" id="install-version" ${caps.install?'':'disabled'}>INSTALL ${caps.install?'WITH VYRE':'(NATIVE APP REQUIRED)'}</button><div class="release-list" id="install-status"></div></article>`;
-     $('#install-version').onclick=async()=>{const status=$('#install-status');status.textContent='Sending install plan to native host…';try{const result=await installWithNativeHost(plan);status.textContent=result?.installed?'Installation completed by native host.':'Native host accepted the install request.'}catch(e){status.textContent=e.message}};
+     const caps=await getNativeCapabilities();
+     detail.innerHTML=`<article class="panel install-preview"><div class="section-head"><div><span class="eyebrow">VERSION SELECTED</span><h3>Minecraft ${esc(b.dataset.v)}</h3></div><span class="coming">${caps.available?esc(caps.platform):'BROWSER PREVIEW'}</span></div>
+      <p>Prepare official version metadata, inherited libraries and a SHA-1 verified asset index. The full file plan is generated when installation starts.</p>
+      <p class="subnote">The desktop installer downloads client, libraries and asset objects into an isolated instance folder. Java provisioning, native archive extraction and launching remain separate steps.</p>
+      <button class="primary" id="install-version" ${caps.gameFiles?'':'disabled'}>INSTALL ${caps.gameFiles?'WITH VYRE':'(SUPPORTED DESKTOP BUILD REQUIRED)'}</button><div class="release-list" id="install-status"></div></article>`;
+     $('#install-version').onclick=async()=>{const button=$('#install-version'),status=$('#install-status');button.disabled=true;status.textContent='Fetching Mojang metadata and verifying the asset index…';try{
+       const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
+       if(!platform)throw new Error('This native platform is not supported for game file installation.');
+       const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'}});
+       status.textContent=`Verified asset index. Installing ${prepared.installPlan.fileCount} files (${(prepared.installPlan.totalBytes/1048576).toFixed(1)} MB)…`;
+       const result=await installGameFilesWithNativeHost(prepared.installPlan);
+       status.textContent=`Verified installation complete: ${result.installed} files in instance "${result.instanceId}". Java setup and game launch are not included yet.`;
+     }catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
     }catch(e){detail.innerHTML=`<article class="panel error-panel">${esc(e.message)}</article>`}
    });
   };
