@@ -5,7 +5,7 @@ import { searchCurseForge, getCurseForgeFiles, CURSEFORGE_PROXY_CONFIGURED } fro
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
-import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan } from './services/java-runtime.js';
+import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
@@ -76,10 +76,12 @@ async function versions(){
        const nativeResult=await extractNativeLibrariesWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,archives:nativePlan.archives});
        status.textContent='Native extraction complete ('+nativeResult.extracted+' files). Saving version metadata…';
        const metadataResult=await saveVersionMetadataWithNativeHost({instanceId:prepared.installPlan.instanceId,versionId:b.dataset.v,metadata:prepared.metadata});
-       if(!prepared.metadata.javaVersion?.component) throw new Error('This version does not declare a Mojang-managed Java runtime. Java 8 setup for legacy versions will be added separately.');
-       status.textContent='Version files and native libraries are ready. Fetching the required Java runtime…';
+       const javaRequirement=prepared.metadata.javaVersion?.component?prepared.metadata.javaVersion:{majorVersion:8,legacy:true};
+       status.textContent='Version files and native libraries are ready. Fetching Java '+javaRequirement.majorVersion+' runtime…';
        const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
-       const runtimePlan=createJavaRuntimeInstallPlan(runtimeManifest,prepared.metadata.javaVersion,{os:platform,arch:'x64'});
+       const runtimePlan=javaRequirement.legacy
+         ? createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'})
+         : createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
        status.textContent='Installing Java '+runtimePlan.majorVersion+' runtime ('+runtimePlan.version+')…';
        const runtimeResult=await provisionJavaRuntime(runtimePlan);
        set('vyre-java-'+b.dataset.v,runtimeResult.javaExecutable);
