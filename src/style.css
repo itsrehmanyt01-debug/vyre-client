@@ -90,3 +90,5 @@ footer{border-color:rgba(174,145,255,.13)}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.profile-create{grid-template-columns:minmax(0,1fr) auto}.profile-list{display:grid;gap:9px}.profile-actions{display:flex;gap:7px;align-items:center}.profile-actions button{padding:8px 10px;font-size:9px}.profile-actions button:disabled{opacity:.65;cursor:default}.account-provider{margin-top:22px}@media(max-width:520px){.profile-create{grid-template-columns:1fr}.profile-create input{grid-column:auto}.profile-actions{flex-wrap:wrap}}
