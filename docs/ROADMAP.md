@@ -118,3 +118,10 @@ This is not yet a Fabric installation or launch milestone. Verified Fabric depen
 A verified Fabric profile can now be merged into resolved Mojang metadata before the normal instance install plan is built. Fabric libraries are converted to the same artifact metadata shape used by Mojang libraries, including exact Maven SHA-1 and byte-size values; Fabric's client main class and game/JVM arguments are merged into the saved launch metadata. The existing file-plan validator then checks HTTPS URLs, hashes, sizes, duplicate destinations and safe paths for the combined plan.
 
 The desktop install UI now offers Fabric alongside Vanilla. It selects the newest compatible Fabric loader returned by the official metadata API, fetches its launcher profile, resolves Maven artifact SHA-1 sidecars and exact HEAD content lengths, then passes the verified profile into the shared Minecraft install-plan pipeline. Installation remains subject to green CI and real-device end-to-end testing; native installation/launch, Fabric version metadata edge cases, and loader-specific native/runtime behavior still need validation. Forge, NeoForge, Quilt and OptiFine remain unimplemented.
+
+
+## Version-specific FPS engine milestone
+
+The Performance page queries Modrinth for every curated recommendation against the exact selected Minecraft version and loader. The catalogue includes Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix, More Culling, Noisium, Krypton, Enhanced Block Entities, C2ME, Dynamic FPS, Embeddium and Clumps where relevant. Only exact API matches are selectable. The resolver recursively includes required Modrinth dependencies and rejects non-HTTPS files, unsafe filenames, missing SHA-512 hashes, missing exact byte sizes, duplicate filenames and unsupported loaders.
+
+Current limitation: this milestone prepares a verified install plan and displays its contents; it does not yet download or install mods. Native SHA-512 verification, instance-scoped mod storage, rollback/removal and real-game compatibility testing remain next. Vanilla/OptiFine legacy support is separate; modern Fabric optimizers are never forced onto 1.8.9.
