@@ -37,7 +37,7 @@ These are recommendations, not bundled third-party binaries. The launcher should
 
 ## Current repository status
 
-The current code is an early UI and API-foundation prototype. It is not yet a complete launcher and does not yet install or launch Minecraft. Every platform integration requires implementation and real-device testing.
+The repository contains a responsive launcher UI, a desktop Electron host prototype, verified vanilla/Fabric install-plan paths, offline launch wiring, and a Modrinth-based performance-mod installer. These are partial foundations, not a complete or production-ready launcher. Real Windows/Linux gameplay, online authentication, additional loaders, Android native support, packaging/signing and device testing remain incomplete.
 
 ## Native process host contract (current milestone)
 
@@ -125,3 +125,10 @@ The desktop install UI now offers Fabric alongside Vanilla. It selects the newes
 The Performance page queries Modrinth for every curated recommendation against the exact selected Minecraft version and loader. The catalogue includes Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix, More Culling, Noisium, Krypton, Enhanced Block Entities, C2ME, Dynamic FPS, Embeddium and Clumps where relevant. Only exact API matches are selectable. The resolver recursively includes required Modrinth dependencies and rejects non-HTTPS files, unsafe filenames, missing SHA-512 hashes, missing exact byte sizes, duplicate filenames and unsupported loaders.
 
 The desktop native host now downloads selected Modrinth files into the instance `mods/` directory after re-validating HTTPS URLs, exact byte counts and SHA-512 hashes. Downloads are staged first; installation refuses filename collisions and removes files placed during a failed commit. The UI asks for confirmation before installing. Mod removal/rollback across pre-existing files, real game compatibility testing and Android native support remain outstanding. Vanilla/OptiFine legacy support is separate; modern Fabric optimizers are never forced onto 1.8.9.
+
+
+## Managed performance mod safety milestone
+
+The desktop installer now records an ownership receipt for files VYRE successfully installs. The removal action checks the receipt and re-hashes each file before deleting it; user-added mods are never enumerated for deletion, and modified/replaced managed files are preserved and reported. The receipt is updated atomically after installs/removals. IPC exposes only an instance-ID-scoped removal operation through the trusted preload bridge.
+
+The performance resolver now rejects unsafe filenames and Modrinth-declared incompatible project pairs in addition to exact game-version/loader checks, required dependency resolution, duplicate filename checks and SHA-512 metadata validation. CI uses temporary directories and mocked downloads; it does not establish real-world mod interoperability or actual gameplay. This ownership system applies to the desktop native host; Android support remains unimplemented.
