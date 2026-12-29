@@ -11,7 +11,7 @@ export function createCurseForgeInstallFile(file,{gameVersion,loader}={}){
     throw new Error('CurseForge returned an unsafe filename');
   if(!Array.isArray(file.gameVersions)||!file.gameVersions.includes(gameVersion))
     throw new Error('CurseForge file does not explicitly match Minecraft '+gameVersion);
-  if(typeof file.downloadUrl!=='string'||!/^https:\\/\\//i.test(file.downloadUrl))
+  if(typeof file.downloadUrl!=='string'||!file.downloadUrl.toLowerCase().startsWith('https://'))
     throw new Error('CurseForge has not provided a downloadable file URL for this project');
   if(!hash||typeof hash.value!=='string'||!/^[a-f0-9]{40}$/i.test(hash.value))
     throw new Error('CurseForge file is missing a valid SHA-1 checksum');
