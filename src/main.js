@@ -1,63 +1,23 @@
 import './style.css';
-
-const app = document.querySelector('#app');
-const saved = (key, fallback) => {
-  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
-};
-const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-
-app.innerHTML = `
-  <div class="shell">
-    <aside class="sidebar">
-      <a class="brand" href="#" aria-label="VYRE home"><span class="brand-mark">V</span><span>VYRE<span class="muted"> CLIENT</span></span></a>
-      <div class="nav-label">WORKSPACE</div>
-      <button class="nav active" data-page="home">◈ <span>Overview</span></button>
-      <button class="nav" data-page="versions">▦ <span>Versions</span></button>
-      <button class="nav" data-page="mods">✣ <span>Mods & packs</span></button>
-      <button class="nav" data-page="performance">⚡ <span>Performance</span></button>
-      <div class="nav-label lower">PREFERENCES</div>
-      <button class="nav" data-page="settings">⚙ <span>Settings</span></button>
-      <div class="side-bottom"><span class="status-dot"></span> Launcher shell <small>v0.1.0 · Preview</small></div>
-    </aside>
-    <main class="main">
-      <header class="topbar"><div><span class="eyebrow">MINECRAFT JAVA PLATFORM</span><h1 id="page-title">Your next world awaits.</h1></div><div class="profile"><span class="avatar">V</span><span>Local profile<small>Not signed in</small></span></div></header>
-      <section class="hero">
-        <div class="hero-content"><span class="pill"><i></i> EARLY ACCESS BUILD</span><h2>MAKE EVERY<br><em>FRAME COUNT.</em></h2><p>A focused home for your Minecraft Java setup. Choose a version, tune your profile and prepare your next session.</p><div class="hero-actions"><button class="primary" id="play-btn">▶ &nbsp; PLAY</button><button class="secondary" data-go="versions">Explore versions <span>↗</span></button></div></div>
-        <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="cube"><span></span></div><div class="art-caption">VYRE / 001</div></div>
-      </section>
-      <section class="section-head"><div><span class="eyebrow">QUICK CONFIGURATION</span><h3>Game profile</h3></div><span class="save-state">Settings save on this device</span></section>
-      <section class="config-grid">
-        <article class="panel"><label for="version">MINECRAFT VERSION</label><select id="version"><option>1.21.11</option><option>1.21.10</option><option>1.21.8</option><option>1.20.1</option><option>1.19.4</option><option>1.18.2</option><option>1.16.5</option><option>1.12.2</option><option>1.8.9</option></select><p>Version list is a starter set; live manifest support is planned.</p></article>
-        <article class="panel"><label for="loader">MOD LOADER</label><select id="loader"><option>Vanilla</option><option>Fabric</option><option>Forge</option><option>NeoForge</option><option>Quilt</option><option>OptiFine</option></select><p>Compatibility checks will be added with installer support.</p></article>
-        <article class="panel"><label for="ram">MEMORY ALLOCATION</label><div class="range-row"><strong id="ram-value">2048 MB</strong><span>512–8192 MB</span></div><input id="ram" type="range" min="512" max="8192" step="256" value="2048"><p>Preference only in this UI preview; native runtime wiring is not yet active.</p></article>
-      </section>
-      <section class="section-head"><div><span class="eyebrow">WHAT'S NEXT</span><h3>Built for your setup</h3></div></section>
-      <section class="feature-grid"><article class="feature"><b>01 / LIBRARY</b><h4>Versions & loaders</h4><p>Organize game versions and loader profiles in one place.</p></article><article class="feature"><b>02 / CONTROL</b><h4>Performance profiles</h4><p>Prepare settings for low-end and high-performance devices.</p></article><article class="feature"><b>03 / DISCOVER</b><h4>Mods & modpacks</h4><p>Planned Modrinth integration with dependency checks.</p></article></section>
-      <footer>VYRE CLIENT <span>Independent project · Not affiliated with Mojang or Microsoft</span></footer>
-    </main>
-  </div>
-  <div class="toast" id="toast" role="status"></div>
-`;
-
-const title = document.querySelector('#page-title');
-const toast = document.querySelector('#toast');
-let toastTimer;
-function notify(message) { toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2800); }
-const pages = {home:'Your next world awaits.',versions:'Choose your Minecraft version.',mods:'Build your mod setup.',performance:'Tune your performance profile.',settings:'Launcher preferences.'};
-document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => {
-  document.querySelectorAll('.nav').forEach(item => item.classList.toggle('active', item === button));
-  title.textContent = pages[button.dataset.page];
-  if (button.dataset.page !== 'home') notify('This section is planned for the next development milestone.');
-}));
-document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => document.querySelector('[data-page="versions"]').click()));
-const version = document.querySelector('#version');
-const loader = document.querySelector('#loader');
-const ram = document.querySelector('#ram');
-version.value = saved('vyre-version', version.value);
-loader.value = saved('vyre-loader', loader.value);
-ram.value = saved('vyre-ram', ram.value);
-const updateRam = () => { document.querySelector('#ram-value').textContent = Number(ram.value).toLocaleString() + ' MB'; store('vyre-ram', ram.value); };
-version.addEventListener('change', () => store('vyre-version', version.value));
-loader.addEventListener('change', () => store('vyre-loader', loader.value));
-ram.addEventListener('input', updateRam); updateRam();
-document.querySelector('#play-btn').addEventListener('click', () => notify('Game launching is not implemented yet. This preview does not download or run Minecraft.'));
+import { searchProjects, getProjectVersions } from './services/modrinth.js';
+import { getSuggestedMods } from './data/performance-presets.js';
+const app=document.querySelector('#app');
+const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+app.innerHTML=`<div class="shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">V</span><span>VYRE<span class="muted"> CLIENT</span></span></a><div class="nav-label">WORKSPACE</div><button class="nav active" data-page="home">◈ <span>Overview</span></button><button class="nav" data-page="versions">▦ <span>Versions</span></button><button class="nav" data-page="mods">✣ <span>Mods & packs</span></button><button class="nav" data-page="performance">⚡ <span>Performance</span></button><div class="nav-label lower">PREFERENCES</div><button class="nav" data-page="accounts">◎ <span>Accounts</span></button><button class="nav" data-page="cosmetics">✧ <span>Skins & capes</span></button><button class="nav" data-page="settings">⚙ <span>Settings</span></button><div class="side-bottom"><span class="status-dot"></span> Launcher shell <small>v0.2.0 · Preview</small></div></aside><main class="main"><header class="topbar"><div><span class="eyebrow">MINECRAFT JAVA PLATFORM</span><h1 id="page-title">Your next world awaits.</h1></div><div class="profile"><span class="avatar">V</span><span>Local profile<small>Offline preview</small></span></div></header><div id="home-view"><section class="hero"><div class="hero-content"><span class="pill"><i></i> EARLY ACCESS BUILD</span><h2>MAKE EVERY<br><em>FRAME COUNT.</em></h2><p>A focused home for your Minecraft Java setup. Choose a version, tune your profile and discover compatible projects.</p><div class="hero-actions"><button class="primary" id="play-btn">▶ &nbsp; PLAY</button><button class="secondary" data-go="versions">Explore versions ↗</button></div></div><div class="hero-art"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="cube"></div><div class="art-caption">VYRE / 002</div></div></section><section class="section-head"><div><span class="eyebrow">QUICK CONFIGURATION</span><h3>Game profile</h3></div><span class="save-state">Saved on this device</span></section><section class="config-grid"><article class="panel"><label>MINECRAFT VERSION</label><select id="version"><option>1.21.11</option><option>1.21.10</option><option>1.21.8</option><option>1.20.1</option><option>1.19.4</option><option>1.18.2</option><option>1.16.5</option><option>1.12.2</option><option>1.8.9</option></select><p>Profile preference; native game installation is not connected yet.</p></article><article class="panel"><label>MOD LOADER</label><select id="loader"><option>Vanilla</option><option>Fabric</option><option>Forge</option><option>NeoForge</option><option>Quilt</option><option>OptiFine</option></select><p>Used for release compatibility filtering.</p></article><article class="panel"><label>MEMORY ALLOCATION</label><div class="range-row"><strong id="ram-value">2048 MB</strong><span>512–8192 MB</span></div><input id="ram" type="range" min="512" max="8192" step="256" value="2048"><p>Saved preference; runtime allocation is not active.</p></article></section><section class="section-head"><div><span class="eyebrow">VYRE ECOSYSTEM</span><h3>One place for your setup</h3></div></section><section class="feature-grid"><article class="feature"><b>01 / LIBRARY</b><h4>Version discovery</h4><p>Official live Minecraft version manifest.</p></article><article class="feature"><b>02 / CONTROL</b><h4>Performance profiles</h4><p>Loader-aware recommendations.</p></article><article class="feature"><b>03 / DISCOVER</b><h4>Modrinth browser</h4><p>Search projects and inspect releases.</p></article></section></div><section id="workspace" class="workspace" hidden></section><footer>VYRE CLIENT <span>Independent project · Not affiliated with Mojang or Microsoft</span></footer></main></div><div class="toast" id="toast" role="status"></div>`;
+const $=s=>document.querySelector(s), title=$('#page-title'),work=$('#workspace'),home=$('#home-view'),toast=$('#toast');
+let timer;function note(s){toast.textContent=s;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2800)}
+const version=$('#version'),loader=$('#loader'),ram=$('#ram');version.value=get('vyre-version',version.value);loader.value=get('vyre-loader',loader.value);ram.value=get('vyre-ram',ram.value);
+function saveProfile(){set('vyre-version',version.value);set('vyre-loader',loader.value);set('vyre-ram',ram.value);$('#ram-value').textContent=Number(ram.value).toLocaleString()+' MB'}
+version.addEventListener('change',saveProfile);loader.addEventListener('change',saveProfile);ram.addEventListener('input',saveProfile);saveProfile();
+const titles={home:'Your next world awaits.',versions:'Choose your Minecraft version.',mods:'Discover your next mod.',performance:'Tune your performance profile.',accounts:'Manage game accounts.',cosmetics:'Make your character yours.',settings:'Launcher preferences.'};
+function go(p){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));title.textContent=titles[p];home.hidden=p!=='home';work.hidden=p==='home';work.innerHTML='';if(p==='mods')mods();if(p==='versions')versions();if(p==='performance')performance();if(p==='accounts')notice('ACCOUNT CONNECTION','Microsoft, Ely.by and offline profiles','Secure official OAuth sign-in is planned. VYRE will never ask you to paste your Microsoft password.');if(p==='cosmetics')notice('PLAYER CUSTOMIZATION','Skins & capes','Custom skin and cape management is planned; file changes are not active.');if(p==='settings')notice('PREFERENCES','Your launcher, your rules','Theme, Java runtime, download location, language and update settings are planned for the native launcher.')}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#play-btn').onclick=()=>note('Game launching is not implemented yet. This preview does not download or run Minecraft.');
+function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span class="eyebrow">${k}</span><h3>${h}</h3></div></div><article class="panel notice-panel"><p>${d}</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function mods(){work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div><div class="searchbar"><input id="q" placeholder="Search Sodium, minimap, shaders…"><select id="kind"><option>mod</option><option>modpack</option><option>shader</option><option>resourcepack</option></select><button class="primary" id="search">SEARCH</button></div><p class="subnote">Live Modrinth catalog. Select a version and loader on Overview to inspect compatible releases.</p><div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>`;
+const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
+async function run(){btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching Modrinth…</article>';try{const data=await searchProjects({query:q.value,facets:[[`project_type:${kind.value}`]],limit:18});if(!data.hits.length){results.innerHTML='<article class="panel">No results found.</article>';return}results.innerHTML=data.hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${esc(p.title.slice(0,1).toUpperCase())}</span><span class="project-type">${esc(p.project_type)}</span></div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p><div class="result-meta">↓ ${Number(p.downloads).toLocaleString()} downloads · ★ ${p.follows}</div><button class="secondary release-btn" data-id="${esc(p.project_id)}">CHECK RELEASES</button><div class="release-list" id="r-${esc(p.project_id)}"></div></article>`).join('');results.querySelectorAll('.release-btn').forEach(b=>b.onclick=async()=>{const out=$('#r-'+CSS.escape(b.dataset.id));b.disabled=true;out.textContent='Checking…';try{const releases=await getProjectVersions(b.dataset.id,{gameVersion:version.value,loaders:loader.value==='Vanilla'?[]:[loader.value.toLowerCase()]});out.innerHTML=releases.length?releases.slice(0,5).map(v=>`<div class="release-item"><b>${esc(v.name)}</b><small>${esc(v.version_number)} · ${esc((v.game_versions||[]).join(', '))}</small></div>`).join(''):'No matching release for selected profile.'}catch(e){out.textContent=e.message}finally{b.disabled=false}})}catch(e){results.innerHTML=`<article class="panel error-panel">${esc(e.message)}. Check connection.</article>`}finally{btn.disabled=false;btn.textContent='SEARCH'}}
+btn.onclick=run;q.onkeydown=e=>{if(e.key==='Enter')run()};run()}
+async function versions(){work.innerHTML='<div class="section-head"><div><span class="eyebrow">OFFICIAL MANIFEST</span><h3>Minecraft Java releases</h3></div></div><div id="vlist" class="version-list"><article class="panel">Loading Mojang version manifest…</article></div>';try{const r=await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json');if(!r.ok)throw Error();const data=await r.json();$('#vlist').innerHTML=data.versions.slice(0,60).map(v=>`<article class="version-row"><div><b>${esc(v.id)}</b><small>${esc(v.type)} · ${new Date(v.releaseTime).toLocaleDateString()}</small></div><button class="secondary choose" data-v="${esc(v.id)}">SELECT</button></article>`).join('');document.querySelectorAll('.choose').forEach(b=>b.onclick=()=>{version.value=b.dataset.v;saveProfile();note('Selected '+b.dataset.v)})}catch{$('#vlist').innerHTML='<article class="panel error-panel">Could not load official manifest. Check internet.</article>'}}
+function performance(){const list=getSuggestedMods({version:version.value,loader:loader.value.toLowerCase()});work.innerHTML=`<div class="section-head"><div><span class="eyebrow">COMPATIBILITY SUGGESTIONS</span><h3>Performance toolkit</h3></div><span class="coming">${esc(version.value)} · ${esc(loader.value)}</span></div><div class="result-grid">${list.map(m=>`<article class="result-card"><span class="project-type">SUGGESTED</span><h4>${esc(m.name||m.slug||'Performance mod')}</h4><p>${esc(m.description||m.reason||'Performance component')}</p><small>Recommendation only — installation is not enabled yet.</small></article>`).join('')||'<article class="panel">No preset for this profile. Try Fabric, Quilt, Forge or NeoForge on a supported version.</article>'}</div><p class="subnote">Recommendations are not auto-installed. Confirm compatibility and dependencies first.</p>`}
