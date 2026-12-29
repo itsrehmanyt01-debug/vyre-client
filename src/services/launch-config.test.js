@@ -59,3 +59,23 @@ test('does not invoke shell and returns a structured argument vector', () => {
   assert.ok(result.args.includes('-cp'));
   assert.equal(result.args.filter(value => value === '-cp').length, 1);
 });
+
+
+test('keeps legacy vanilla arguments when a Fabric profile adds modern arguments', () => {
+  const fabricLegacy = {
+    id: '1.8.9',
+    mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+    minecraftArguments: '--username ${auth_player_name} --gameDir "${game_directory}" --assetsDir "${assets_root}"',
+    libraries: [],
+    arguments: { game: ['--fabric'], jvm: ['-Dfabric.test=true'] }
+  };
+  const result = createMinecraftLaunchConfig(fabricLegacy, options);
+  assert.deepEqual(result.gameArgs, [
+    '--username', 'Player',
+    '--gameDir', options.gameDirectory,
+    '--assetsDir', options.assetsDirectory,
+    '--fabric'
+  ]);
+  assert.equal(result.args.includes('-Dfabric.test=true'), true);
+  assert.equal(result.mainClass, 'net.fabricmc.loader.impl.launch.knot.KnotClient');
+});
