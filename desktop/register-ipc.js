@@ -78,7 +78,8 @@ export function registerVyreIpc({
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' ||
         typeof versionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(versionId) ||
-        versionId === '.' || versionId === '..') {
+        versionId === '.' || versionId === '..' ||
+        typeof payload.playerName !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(payload.playerName)) {
       throw new Error('Invalid Minecraft launch context request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
