@@ -4,7 +4,7 @@ import { getNativeCapabilities, installJavaRuntimeWithNativeHost, installWithNat
 
 test('reports browser preview capabilities without a native host', async () => {
   assert.deepEqual(await getNativeCapabilities(), {
-    available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false,
+    available: false, platform: 'browser', install: false, launch: false, update: false, javaRuntime: false, gameFiles: false,
     processManagement: false
   });
 });
