@@ -64,12 +64,13 @@ export function registerVyreIpc({
   handle(VYRE_IPC_CHANNELS.start, request => processManager.start(request));
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
   handle(VYRE_IPC_CHANNELS.status, payload => processManager.status(payload?.processId));
+  const pathApi = platform === 'win32' ? path.win32 : path.posix;
   handle(VYRE_IPC_CHANNELS.installJavaRuntime, async payload => {
-    if (typeof userDataPath !== 'string' || !path.isAbsolute(userDataPath)) {
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath)) {
       throw new Error('VYRE user data directory is unavailable');
     }
     const plan = validateRuntimeRequest(payload);
-    const runtimeDirectory = path.join(userDataPath, 'runtimes', plan.component, plan.version);
+    const runtimeDirectory = pathApi.join(userDataPath, 'runtimes', plan.component, plan.version);
     const result = await installRuntimeFiles({ rootDirectory: runtimeDirectory, files: payload.files });
     return {
       ...result,
