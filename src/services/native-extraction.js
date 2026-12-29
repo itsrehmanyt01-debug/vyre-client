@@ -1,3 +1,4 @@
+import { isMojangLibraryAllowed } from './mojang.js';
 const OS_NAMES = { windows: 'windows', win32: 'windows', linux: 'linux', darwin: 'osx', macos: 'osx' };
 const SAFE_PATH = value => typeof value === 'string' && value && !value.startsWith('/') &&
   !value.includes('\\') && !/^[a-z]:/i.test(value) &&
@@ -15,6 +16,7 @@ export function createNativeExtractionPlan(metadata, target = {}) {
   const classifierArch = arch === 'x86' ? '32' : '64';
   const archives = [];
   for (const library of metadata.libraries) {
+    if (!isMojangLibraryAllowed(library, { os, arch })) continue;
     const nativePattern = library?.natives?.[os];
     if (!nativePattern) continue;
     const classifier = nativePattern.replace(/\$\{arch\}/g, classifierArch);
