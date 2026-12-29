@@ -1,4 +1,4 @@
-const BASE=(import.meta.env.VITE_CURSEFORGE_PROXY||'').replace(/\/$/,'');
+const BASE=(import.meta.env?.VITE_CURSEFORGE_PROXY||'').replace(/\/$/,'');
 export const CURSEFORGE_PROXY_CONFIGURED=Boolean(BASE);
 async function request(path){if(!BASE)throw new Error('CurseForge proxy URL is not configured. Deploy the Worker and set VITE_CURSEFORGE_PROXY.');const response=await fetch(BASE+path,{headers:{Accept:'application/json'}});if(!response.ok){const detail=await response.text().catch(()=> '');throw new Error('CurseForge proxy error '+response.status+': '+detail.slice(0,180));}return response.json();}
 export async function searchCurseForge({searchFilter='',classId=6,gameVersion='',pageSize=18,index=0,modLoaderType=0}={}){const p=new URLSearchParams({gameId:'432',classId:String(classId),pageSize:String(pageSize),index:String(index)});if(searchFilter)p.set('searchFilter',searchFilter);if(gameVersion)p.set('gameVersion',gameVersion);if(modLoaderType)p.set('modLoaderType',String(modLoaderType));return request('/v1/search?'+p.toString());}
