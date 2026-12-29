@@ -15,7 +15,7 @@ function validateRequest(request, platform = process.platform) {
   if (typeof request.executable !== 'string' || !isAbsoluteForPlatform(request.executable, platform)) {
     throw new Error('Java executable must be an absolute path');
   }
-  const executableName = path.basename(request.executable).toLowerCase();
+  const executableName = (platform === 'win32' ? path.win32.basename(request.executable) : path.posix.basename(request.executable)).toLowerCase();
   if (!['java', 'java.exe', 'javaw.exe'].includes(executableName)) {
     throw new Error('Only a Java runtime executable can be launched by this host');
   }
