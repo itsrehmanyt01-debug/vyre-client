@@ -20,7 +20,7 @@ export async function fetchUpdateManifest({ fetchImpl = fetch, url = UPDATE_MANI
   if (!response.ok) throw new Error(`Update check failed (HTTP ${response.status}).`);
   const manifest = await response.json();
   if (!manifest || manifest.channel !== 'stable' || typeof manifest.version !== 'string' ||
-      !/^[0-9]+\\.[0-9]+\\.[0-9]+$/.test(manifest.version) || !manifest.platforms || typeof manifest.platforms !== 'object') {
+      !/^[0-9]+[.][0-9]+[.][0-9]+$/.test(manifest.version) || !manifest.platforms || typeof manifest.platforms !== 'object') {
     throw new Error('The VYRE update manifest is invalid.');
   }
   return manifest;
