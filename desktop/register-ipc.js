@@ -6,6 +6,7 @@ import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file
 import { extractNativeArchive } from './native-archive.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
+import { applyVanillaPerformanceProfile } from './native-options.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
   capabilities: 'vyre:capabilities',
@@ -18,7 +19,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   extractNatives: 'vyre:natives:extract',
   saveVersionMetadata: 'vyre:version:save',
   installPerformanceMods: 'vyre:performance:install',
-  uninstallPerformanceMods: 'vyre:performance:uninstall'
+  uninstallPerformanceMods: 'vyre:performance:uninstall',
+  applyVanillaPerformance: 'vyre:performance:vanilla'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -55,7 +57,7 @@ export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
-  saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods
+  saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods, applyVanillaOptions = applyVanillaPerformanceProfile
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
@@ -182,6 +184,19 @@ export function registerVyreIpc({
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     return uninstallMods({ instanceDirectory });
+  });
+
+  handle(VYRE_IPC_CHANNELS.applyVanillaPerformance, async payload => {
+    const instanceId = payload?.instanceId;
+    const settings = payload?.settings;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || !settings || typeof settings !== 'object' ||
+        Array.isArray(settings)) {
+      throw new Error('Invalid Vanilla performance profile request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return applyVanillaOptions({ instanceDirectory, settings });
   });
 
   handle(VYRE_IPC_CHANNELS.extractNatives, async payload => {
