@@ -54,3 +54,9 @@ The web layer now prepares a validated, shell-free Java process request and expo
 A Node-side desktop host module now exists at `desktop/native-process-manager.js`. It validates absolute Java executable and instance paths, permits only Java executable names, starts with an argument array and `shell: false`, captures stdout/stderr events, tracks exit status, and supports graceful termination with a bounded forced-stop fallback. Its tests use a fake child process, so CI verifies lifecycle logic without launching a real game.
 
 **Integration status:** this module is not yet wired into an Electron/Tauri desktop shell, and it has not been exercised with a real Java runtime or Minecraft installation. Android still needs a separate native implementation (for example, a platform-specific Kotlin service/bridge). This milestone is the tested desktop process-manager core, not a distributable launcher or proof that Minecraft can already be played.
+
+## Electron desktop host integration source
+
+The repository now includes an Electron main-process entry point, a context-isolated preload bridge, and a narrow IPC adapter for native Java process start/stop/status. Renderer access is restricted to explicit methods; Node integration is disabled, navigation is constrained to the app document/origin, and external HTTPS windows are delegated to the system browser. Mock IPC tests cover allowed channels and untrusted renderer rejection.
+
+This is integration source only: Electron is not yet pinned/installed in the project, no desktop installer is packaged or signed, and no real Java/Minecraft install-and-play test has been performed. See `docs/DESKTOP-HOST.md` before the packaging milestone.
