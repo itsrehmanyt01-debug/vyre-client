@@ -19,7 +19,7 @@ Fabric/Quilt: Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, Mod
 
 Forge/NeoForge: Embeddium and compatible memory/rendering optimizers such as FerriteCore, Entity Culling and ModernFix, only when supported by the exact target version.
 
-Legacy 1.8.9: a distinct legacy profile; OptiFine is optional and must be installed only for supported builds. Modern Sodium is not a 1.8.9 mod.
+Legacy Forge 1.8.9/1.10.2/1.11.2/1.12.2: a distinct FoamFix memory-optimization profile, with the exact release still verified against Modrinth metadata. BetterFPS, Patcher and other CurseForge-only projects are not silently installed through the Modrinth path. OptiFine and Vanilla require a separate installer/compatibility path. Modern Sodium is not a 1.8.9 mod.
 
 These are recommendations, not bundled third-party binaries. The launcher should query Modrinth, show the selected versions and dependencies, then ask for confirmation before downloading/installing. Never silently install incompatible or untrusted files.
 
@@ -137,3 +137,4 @@ The performance resolver now rejects unsafe filenames and Modrinth-declared inco
 ## Loader-specific performance profiles
 
 Added three selection presets to the Performance page: Balanced, Max FPS and Low Memory. The profile maps differ by loader: Fabric/Quilt use Sodium, while Forge/NeoForge use Embeddium; the preset does not force an incompatible renderer across loaders. A preset only selects projects already returned as exact matches for the chosen Minecraft version and loader. The normal dependency resolver, incompatibility checks, user confirmation, download size/hash verification and managed-mod ownership receipt still apply. These are curated starting points, not guaranteed FPS gains; users can adjust selections before installation. Vanilla/OptiFine and legacy versions are not covered by these loader profiles yet.
+\n\n## Legacy Forge performance profile milestone\n\nThe performance selector now switches to a separate legacy Forge catalog for 1.8.9, 1.10.2, 1.11.2 and 1.12.2. It recommends FoamFix only, and the existing Modrinth resolver must still find an exact game-version/Forge release before it can be selected for installation. The legacy profile deliberately does not suggest Sodium, Lithium or Embeddium. BetterFPS/Patcher and other CurseForge-only legacy mods remain catalog/research candidates and are not installed by this Modrinth-only pipeline. Vanilla/OptiFine and other old loaders still need dedicated installer support.\n
