@@ -104,3 +104,10 @@ Limitations: legacy versions without a Mojang-declared runtime (including older 
 The desktop preload now exposes a narrowly scoped launch-context request. The Electron main process validates instance/version/profile identifiers, reads the saved resolved version metadata, confirms the client JAR exists, returns only the managed instance paths, and derives the standard deterministic offline UUID from `OfflinePlayer:<name>`. The Play action now assembles a shell-free Java argument vector from the saved metadata and provisioned runtime, then starts it through the native process manager. The host reports launch capability only through this explicit process path.
 
 Limitations: this is the first offline launch wiring pass and has not yet been verified against a real installed Minecraft session. It supports only the current offline profile flow; Microsoft and Ely.by authentication are not implemented, online-mode servers are not supported by offline profiles, and legacy versions still need a Java 8 provisioning strategy. Loader installation, full game log streaming/UI, crash diagnostics, and real Windows/Linux gameplay tests remain outstanding. A successful CI build is not proof of a successful game launch.
+
+
+## Fabric Maven integrity resolution (in progress)
+
+The Fabric metadata foundation now resolves the official loader profile and validates its game-version inheritance, client main class, Maven coordinates and HTTPS artifact locations. A follow-up integrity resolver obtains each Maven artifact's conventional `.sha1` sidecar and exact byte length via HEAD, rejects cross-origin redirects, and fails closed if either value is missing or malformed. Only hydrated entries can produce the existing native verified-download plan.
+
+This is not yet a Fabric installation or launch milestone. Fabric dependencies are not yet merged into the Minecraft instance install plan, Fabric version metadata is not yet persisted for launch, and the UI continues to block Fabric installation and launch. CI tests use mocked repository responses; a real Fabric profile and game session still need end-to-end verification.
