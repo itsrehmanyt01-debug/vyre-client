@@ -20,7 +20,7 @@ test('installs only HTTPS files after exact size and SHA-1 verification', async 
     });
     assert.equal(result.installed, 1);
     assert.deepEqual(await readFile(path.join(root, 'bin/java')), data);
-    assert.ok((await stat(path.join(root, 'bin/java'))).mode & 0o100);
+    if (process.platform !== 'win32') assert.ok((await stat(path.join(root, 'bin/java'))).mode & 0o100);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -57,5 +57,5 @@ test('rejects symlink entries that escape the runtime directory', async () => {
 
 test('resolves platform Java executable paths', () => {
   assert.equal(resolveJavaExecutable('/opt/vyre/runtime', 'linux'), '/opt/vyre/runtime/bin/java');
-  assert.equal(resolveJavaExecutable('C:\\\\VYRE\\\\runtime', 'win32'), 'C:\\\\VYRE\\\\runtime\\\\bin\\\\java.exe');
+  assert.equal(resolveJavaExecutable('C:\\\\VYRE\\\\runtime', 'win32'), 'C:\\VYRE\\runtime\\bin\\java.exe');
 });
