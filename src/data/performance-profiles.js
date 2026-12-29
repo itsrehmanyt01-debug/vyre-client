@@ -26,8 +26,10 @@ export const PERFORMANCE_PROFILE_LABELS = [
   { id: 'maxFps', label: 'MAX FPS' },
   { id: 'lowMemory', label: 'LOW MEMORY' }
 ];
-export function getPerformanceProfileSlugs(loader, profile) {
+export function getPerformanceProfileSlugs(loader, profile, gameVersion = '') {
   const key = String(loader || '').toLowerCase();
+  // FoamFix is a legacy Forge memory optimizer; modern Sodium/Embeddium stacks do not apply here.
+  if (key === 'forge' && /^1\.(?:8\.9|10\.2|11\.2|12\.2)$/.test(String(gameVersion))) return ['foamfix'];
   const selected = PROFILES[key]?.[profile];
   if (!selected) return [];
   return [...selected];
