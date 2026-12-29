@@ -53,3 +53,38 @@ test('rejects duplicate output paths', () => {
     ]
   }), /Duplicate Minecraft install path/);
 });
+
+
+
+import { createAssetObjectPlan, isMojangLibraryAllowed } from './mojang.js';
+
+test('selects libraries using Mojang OS allow/disallow rules', () => {
+  const platform = { os: 'windows', arch: 'x64' };
+  assert.equal(isMojangLibraryAllowed({ rules: [{ action: 'allow' }, { action: 'disallow', os: { name: 'osx' } }] }, platform), true);
+  assert.equal(isMojangLibraryAllowed({ rules: [{ action: 'allow', os: { name: 'osx' } }] }, platform), false);
+  assert.equal(isMojangLibraryAllowed({ rules: [{ action: 'allow' }, { action: 'disallow', os: { name: 'windows' } }] }, platform), false);
+});
+
+test('adds the correct native classifier for the target platform', () => {
+  const plan = createVanillaInstallPlan({
+    id: '1.20.1', downloads: { client },
+    libraries: [{
+      name: 'org.example:natives:1', natives: { windows: 'natives-windows-\${arch}' },
+      downloads: { classifiers: { 'natives-windows-64': { path: 'org/example/natives-windows.jar', url: 'https://example.test/native.jar', sha1: sha } } }
+    }]
+  }, { os: 'windows', arch: 'x64' });
+  assert.deepEqual(plan.nativeLibraries, ['libraries/org/example/natives-windows.jar']);
+  assert.equal(plan.downloads[1].kind, 'native-library');
+});
+
+test('builds content-addressed asset download URLs', () => {
+  const hash = 'abcdef0123456789abcdef0123456789abcdef01';
+  const [asset] = createAssetObjectPlan({ objects: { 'minecraft/sounds/test.ogg': { hash, size: 99 } } });
+  assert.equal(asset.path, \`assets/objects/ab/\${hash}\`);
+  assert.equal(asset.url, \`https://resources.download.minecraft.net/ab/\${hash}\`);
+  assert.equal(asset.size, 99);
+});
+
+test('rejects malformed asset hashes', () => {
+  assert.throws(() => createAssetObjectPlan({ objects: { bad: { hash: '../escape', size: 1 } } }), /Invalid Minecraft asset metadata/);
+});
