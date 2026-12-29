@@ -102,7 +102,7 @@ export function registerVyreIpc({
     const uuid = hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
     return { metadata, instanceId, versionId, gameDirectory: instanceDirectory, assetsDirectory, nativesDirectory, clientJar, librariesDirectory, cwd: instanceDirectory, uuid };
   });
-  handle(VYRE_IPC_CHANNELS.start, request => {
+  handle(VYRE_IPC_CHANNELS.start, async request => {
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof request?.executable !== 'string' || typeof request?.cwd !== 'string') {
       throw new Error('Invalid managed Minecraft process request');
