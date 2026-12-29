@@ -151,3 +151,66 @@ export async function resolveFabricLibraryIntegrity(profile, { fetchImpl = fetch
   return { ...profile, libraries, hasCompleteIntegrityMetadata: true };
 }
 
+
+
+/**
+ * Merge a fully integrity-verified Fabric profile into resolved Mojang metadata.
+ * The resulting library shape is the one consumed by the existing Mojang
+ * installer and launch-config pipeline; unverified Fabric artifacts are rejected.
+ */
+export function applyFabricProfileToMinecraftMetadata(metadata, profile) {
+  if (!metadata || typeof metadata.id !== 'string' || !profile ||
+      profile.inheritsFrom !== metadata.id || typeof profile.mainClass !== 'string') {
+    throw new Error('A matching resolved Minecraft version and Fabric profile are required');
+  }
+  const fabricDownloads = createFabricLibraryDownloadPlan(profile);
+  const fabricLibraries = profile.libraries.map((library, index) => {
+    const download = fabricDownloads[index];
+    const path = download.path.replace(/^libraries\\//, '');
+    return {
+      name: library.coordinate,
+      url: new URL('.', download.url).href,
+      downloads: {
+        artifact: {
+          path,
+          url: download.url,
+          sha1: download.sha1,
+          size: download.size
+        }
+      }
+    };
+  });
+  const existingPaths = new Set((metadata.libraries || [])
+    .map(item => item?.downloads?.artifact?.path)
+    .filter(Boolean));
+  for (const library of fabricLibraries) {
+    const path = library.downloads.artifact.path;
+    if (existingPaths.has(path)) throw new Error(`Fabric library conflicts with an existing Minecraft library: ${path}`);
+    existingPaths.add(path);
+  }
+
+  const baseArguments = metadata.arguments && typeof metadata.arguments === 'object' ? metadata.arguments : {};
+  const fabricArguments = profile.arguments && typeof profile.arguments === 'object' ? profile.arguments : {};
+  const mergeArgumentList = key => {
+    const base = baseArguments[key] ?? [];
+    const extra = fabricArguments[key] ?? [];
+    if (!Array.isArray(base) || !Array.isArray(extra)) {
+      throw new Error(`Invalid Fabric ${key} launch arguments`);
+    }
+    return [...base, ...extra];
+  };
+  const hasArguments = metadata.arguments || profile.arguments;
+  const mergedArguments = hasArguments ? {
+    ...baseArguments,
+    ...fabricArguments,
+    game: mergeArgumentList('game'),
+    jvm: mergeArgumentList('jvm')
+  } : undefined;
+
+  return {
+    ...metadata,
+    mainClass: profile.mainClass,
+    libraries: [...(metadata.libraries || []), ...fabricLibraries],
+    ...(mergedArguments ? { arguments: mergedArguments } : {})
+  };
+}
