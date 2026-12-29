@@ -1,4 +1,4 @@
-const LEGACY = /^1\.(?:8\.9|9(?:\.4)?|10(?:\.2)?|11(?:\.2)?|12(?:\.2)?|13(?:\.2)?|14(?:\.4)?|15(?:\.2)?)$/;
+const isLegacyOptionsVersion = version => { const [major, minor] = String(version).split(".").map(Number); return major === 1 && minor < 16; };
 const PROFILES = {
   legacy: {
     balanced: { renderDistance: "8", fancyGraphics: "false", ao: "0", renderClouds: "false", particles: "1", mipmapLevels: "0", entityShadows: "false", maxFps: "120", enableVsync: "false" },
