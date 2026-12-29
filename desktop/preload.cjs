@@ -6,6 +6,12 @@ const bridge = Object.freeze({
   stopMinecraftProcess: payload => ipcRenderer.invoke('vyre:process:stop', payload),
   getMinecraftProcessStatus: payload => ipcRenderer.invoke('vyre:process:status', payload),
   getMinecraftLaunchContext: payload => ipcRenderer.invoke('vyre:launch:context', payload),
+  onMinecraftProcessEvent: callback => {
+    if (typeof callback !== 'function') throw new TypeError('A process event callback is required');
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('vyre:process:event', listener);
+    return () => ipcRenderer.removeListener('vyre:process:event', listener);
+  },
   installJavaRuntime: payload => ipcRenderer.invoke('vyre:runtime:install', payload),
   installGameFiles: payload => ipcRenderer.invoke('vyre:game-files:install', payload),
   extractNativeLibraries: payload => ipcRenderer.invoke('vyre:natives:extract', payload),
