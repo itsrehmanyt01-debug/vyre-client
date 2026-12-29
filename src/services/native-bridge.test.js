@@ -13,7 +13,7 @@ test('fails safely when native Java installation or game launch is unavailable',
   await assert.rejects(() => provisionJavaRuntime({ manifest: { url: 'https://example.test/manifest', sha1: '0'.repeat(40) } }), /native VYRE app build/);
   await assert.rejects(() => installJavaRuntimeWithNativeHost({ component: 'java-runtime-gamma' }, [{ path: 'bin/java' }]), /native VYRE app build/);
   await assert.rejects(() => installWithNativeHost({ gameVersion: '1.21' }), /Native installer is not connected/);
-  await assert.rejects(() => launchWithNativeHost({ profile: 'test' }), /native VYRE build is required/);
+  await assert.rejects(() => launchWithNativeHost({ profile: 'test' }), /platform VYRE app build is required/);
 });
 
 
