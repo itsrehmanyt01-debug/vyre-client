@@ -11,7 +11,7 @@ function createIpcMock() {
   };
 }
 
-test('registers only explicit process and capability IPC handlers', async () => {
+test('registers only explicit process, runtime and capability IPC handlers', async () => {
   const ipcMain = createIpcMock();
   const calls = [];
   const processManager = {
@@ -19,14 +19,23 @@ test('registers only explicit process and capability IPC handlers', async () => 
     stop: payload => ({ processId: payload, state: 'exited' }),
     status: payload => ({ processId: payload, state: 'running' })
   };
-  const dispose = registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', processManager, platform: 'linux' });
+  const dispose = registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', processManager, platform: 'linux', userDataPath: '/home/test/.config/vyre',
+    installRuntimeFiles: async options => { calls.push(['runtime', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; }
+  });
   assert.deepEqual([...ipcMain.handlers.keys()], Object.values(VYRE_IPC_CHANNELS));
   const event = { senderFrame: { url: 'file:///app/index.html' } };
   const caps = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.capabilities)(event);
   assert.equal(caps.platform, 'linux');
   assert.equal(caps.processManagement, true);
+  assert.equal(caps.javaRuntime, true);
   assert.deepEqual(await ipcMain.handlers.get(VYRE_IPC_CHANNELS.start)(event, { args: ['-version'] }), { processId: 'p-1', state: 'running' });
+  const runtimeResult = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.installJavaRuntime)(event, {
+    runtimePlan: { component: 'java-runtime-gamma', version: '17.0.8+7', majorVersion: 17 },
+    files: [{ type: 'directory', path: 'bin' }]
+  });
+  assert.equal(runtimeResult.javaExecutable, '/home/test/.config/vyre/runtimes/java-runtime-gamma/17.0.8+7/bin/java');
   assert.equal(calls[0][0], 'start');
+  assert.equal(calls[1][0], 'runtime');
   dispose();
   assert.equal(ipcMain.handlers.size, 0);
 });
@@ -37,6 +46,19 @@ test('rejects untrusted renderers and a different file URL', () => {
   const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.capabilities);
   assert.throws(() => handler({ senderFrame: { url: 'https://evil.example/' } }), /Untrusted renderer/);
   assert.throws(() => handler({ senderFrame: { url: 'file:///tmp/evil.html' } }), /Untrusted renderer/);
+});
+
+test('rejects runtime path traversal and malformed runtime plans', async () => {
+  const ipcMain = createIpcMock();
+  registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test' });
+  const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.installJavaRuntime);
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  await assert.rejects(handler(event, {
+    runtimePlan: { component: 'java-runtime-gamma', version: '..', majorVersion: 17 }, files: [{ type: 'directory', path: 'bin' }]
+  }), /Invalid Java runtime installation request/);
+  await assert.rejects(handler(event, {
+    runtimePlan: { component: 'java-runtime-gamma', version: '17.0.8', majorVersion: 17 }, files: []
+  }), /Invalid Java runtime installation request/);
 });
 
 test('requires an app URL and IPC handler API', () => {
