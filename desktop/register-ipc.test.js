@@ -124,7 +124,7 @@ test('routes safe native extraction and metadata persistence requests', async ()
 test('routes bounded performance mod installs only into a managed instance', async () => {
   const ipcMain = createIpcMock();
   const calls = [];
-  registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+  registerVyreIpc({ ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test', platform: 'linux',
     installMods: async request => { calls.push(request); return { installed: request.files.length }; }
   });
   const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.installPerformanceMods);
