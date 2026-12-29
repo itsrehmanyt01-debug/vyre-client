@@ -150,3 +150,31 @@ export async function downloadVerifiedJavaRuntimeFile(file, {
   onProgress?.({ path: file.path, downloaded: bytes.byteLength, total: file.size, verified: true });
   return { path: file.path, bytes, executable: file.executable === true, verified: true };
 }
+
+
+function javaMajorFromRuntimeName(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.match(/^(?:1\.)?(\d+)/);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+/** Select a Mojang-managed runtime component for legacy versions without javaVersion metadata. */
+export function createJavaRuntimeInstallPlanForMajor(runtimeManifest, majorVersion, platform) {
+  if (!Number.isInteger(majorVersion) || majorVersion < 8 || majorVersion > 99 ||
+      !runtimeManifest || typeof runtimeManifest !== 'object' || Array.isArray(runtimeManifest)) {
+    throw new Error('Invalid legacy Java runtime requirement');
+  }
+  const candidates = Object.entries(runtimeManifest)
+    .filter(([component, releases]) => /^java-runtime-[a-z]+$/.test(component) && Array.isArray(releases))
+    .flatMap(([component, releases]) => releases.map(release => ({ component, release })))
+    .filter(({ release }) => javaMajorFromRuntimeName(release?.version?.name) === majorVersion &&
+      release?.manifest && /^https:\/\//i.test(release.manifest.url || '') && validSha1(release.manifest.sha1));
+  candidates.sort((a, b) => String(b.release.version.name).localeCompare(String(a.release.version.name), undefined, { numeric: true }));
+  const selected = candidates[0];
+  if (!selected) throw new Error('Mojang does not publish a matching Java ' + majorVersion + ' runtime for this platform');
+  return createJavaRuntimeInstallPlan({ [selected.component]: [selected.release] }, {
+    component: selected.component, majorVersion
+  }, platform);
+}
