@@ -135,3 +135,19 @@ test('routes bounded performance mod installs only into a managed instance', asy
   await assert.rejects(handler(event, { instanceId: '../escape', files: [{ filename: 'x.jar' }] }), /Invalid performance mod/);
   await assert.rejects(handler(event, { instanceId: 'default', files: [] }), /Invalid performance mod/);
 });
+
+
+test('routes managed performance mod removal only to the selected managed instance', async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test', platform: 'linux',
+    uninstallMods: async request => { calls.push(request); return { removed: 2, skipped: 1 }; }
+  });
+  const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.uninstallPerformanceMods);
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const result = await handler(event, { instanceId: 'default' });
+  assert.deepEqual(result, { removed: 2, skipped: 1 });
+  assert.equal(calls[0].instanceDirectory, '/tmp/vyre-test/instances/default');
+  await assert.rejects(handler(event, { instanceId: '../escape' }), /Invalid managed performance mod removal/);
+});
