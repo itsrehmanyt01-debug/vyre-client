@@ -24,7 +24,7 @@ export function createGameFilesInstallPlan({ instanceId, metadata, installPlan, 
   const seen = new Set();
   for (const file of downloads) {
     if (typeof file.path !== 'string' || !file.path || file.path.startsWith('/') ||
-        file.path.includes('\\\\') || file.path.split('/').some(part => !part || part === '.' || part === '..')) {
+        file.path.includes('\\') || file.path.split('/').some(part => !part || part === '.' || part === '..')) {
       throw new Error('Unsafe Minecraft game file path');
     }
     if (!/^https:\/\//i.test(file.url || '') || !/^[a-f0-9]{40}$/i.test(file.sha1 || '') ||
