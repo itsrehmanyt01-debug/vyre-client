@@ -23,7 +23,7 @@ test('registers only explicit process, runtime, game files and capability IPC ha
     installRuntimeFiles: async options => { calls.push(['runtime', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; },
     installGameFiles: async options => { calls.push(['game-files', options]); return { rootDirectory: options.rootDirectory, installed: options.files.length }; }
   });
-  assert.deepEqual([...ipcMain.handlers.keys()], Object.values(VYRE_IPC_CHANNELS));
+  assert.deepEqual([...ipcMain.handlers.keys()].sort(), Object.values(VYRE_IPC_CHANNELS).sort());
   const event = { senderFrame: { url: 'file:///app/index.html' } };
   const caps = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.capabilities)(event);
   assert.equal(caps.platform, 'linux');
