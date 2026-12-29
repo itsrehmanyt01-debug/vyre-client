@@ -9,7 +9,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
 
 function isTrustedRenderer(event, appUrl) {
   const frameUrl = event?.senderFrame?.url || event?.sender?.getURL?.() || '';
-  if (appUrl.startsWith('file:')) return frameUrl.startsWith('file:');
+  if (appUrl.startsWith('file:')) {\n    try { return new URL(frameUrl).pathname === new URL(appUrl).pathname; } catch { return false; }\n  }
   try {
     const expected = new URL(appUrl);
     const actual = new URL(frameUrl);
