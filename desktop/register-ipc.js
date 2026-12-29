@@ -57,6 +57,7 @@ export function registerVyreIpc({
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
   }
+  const pathApi = platform === 'win32' ? path.win32 : path.posix;
   const handlers = new Map();
   const handle = (channel, callback) => {
     const guarded = (event, payload) => {
@@ -119,7 +120,6 @@ export function registerVyreIpc({
   });
   handle(VYRE_IPC_CHANNELS.stop, payload => processManager.stop(payload?.processId));
   handle(VYRE_IPC_CHANNELS.status, payload => processManager.status(payload?.processId));
-  const pathApi = platform === 'win32' ? path.win32 : path.posix;
   handle(VYRE_IPC_CHANNELS.installJavaRuntime, async payload => {
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath)) {
       throw new Error('VYRE user data directory is unavailable');
