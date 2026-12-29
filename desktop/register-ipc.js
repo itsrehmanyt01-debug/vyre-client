@@ -7,7 +7,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   start: 'vyre:process:start',
   stop: 'vyre:process:stop',
   status: 'vyre:process:status',
-  installJavaRuntime: 'vyre:runtime:install'
+  installJavaRuntime: 'vyre:runtime:install',
+  installGameFiles: 'vyre:game-files:install'
 });
 
 function isTrustedRenderer(event, appUrl) {
@@ -42,7 +43,8 @@ function validateRuntimeRequest(payload) {
 /** Register the narrow Electron IPC surface. The renderer never receives Node APIs. */
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
-  platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles
+  platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
+  installGameFiles = installVerifiedNativeFiles
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
@@ -78,6 +80,23 @@ export function registerVyreIpc({
       majorVersion: plan.majorVersion,
       javaExecutable: resolveJavaExecutable(runtimeDirectory, platform)
     };
+  });
+
+
+  handle(VYRE_IPC_CHANNELS.installGameFiles, async payload => {
+    const instanceId = payload?.instanceId;
+    const gameVersion = payload?.gameVersion;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        typeof gameVersion !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(gameVersion) ||
+        !Array.isArray(payload.files) || payload.files.length === 0 || payload.files.length > 100000 ||
+        payload.files.some(file => file?.type !== 'file')) {
+      throw new Error('Invalid Minecraft game files installation request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    const result = await installGameFiles({ rootDirectory: instanceDirectory, files: payload.files });
+    return { ...result, instanceId, gameVersion, rootDirectory: instanceDirectory };
   });
 
   return () => {
