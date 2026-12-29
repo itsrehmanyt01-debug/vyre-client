@@ -24,6 +24,7 @@ nsis:
   createStartMenuShortcut: true
 linux:
   category: Game
+  maintainer: VYRE CLIENT Maintainers <noreply@github.com>
   target:
     - target: AppImage
       arch:
