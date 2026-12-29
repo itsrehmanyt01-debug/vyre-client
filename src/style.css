@@ -72,9 +72,9 @@ footer{border-color:rgba(174,145,255,.13)}
 @media(max-width:850px){
  .sidebar{position:relative;height:auto;min-height:0;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
  .sidebar .nav{white-space:nowrap}
- .sidebar{overflow:hidden}
+ .sidebar{overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
  .sidebar .nav-label{display:none}
- .sidebar .nav[data-page="accounts"],.sidebar .nav[data-page="cosmetics"],.sidebar .nav[data-page="settings"]{display:none}
+ .sidebar .nav{display:inline-flex;vertical-align:middle}
  .brand{margin-bottom:12px}
  .main{padding-top:20px}
 }
