@@ -17,7 +17,7 @@ test('selects native classifier and exclusions for the requested platform', () =
   assert.equal(plan.versionId, '1.20.4');
   assert.deepEqual(plan.archives, [{
     path: 'libraries/org/example/native/1.0/native-1.0-natives-linux.jar',
-    excludes: ['META-INF/']
+    excludes: ['META-INF']
   }]);
 });
 
