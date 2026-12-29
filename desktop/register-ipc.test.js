@@ -161,10 +161,10 @@ test("routes Vanilla performance settings only to the selected managed instance"
   });
   const event = { senderFrame: { url: "file:///app/index.html" } };
   const result = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyVanillaPerformance)(event, {
-    instanceId: "default", settings: { renderDistance: "4", clouds: "off" }
+    instanceId: "default", settings: { renderDistance: "4", renderClouds: "false" }
   });
   assert.deepEqual(result, { saved: true, updated: 2 });
-  assert.equal(calls[0].instanceDirectory, "/tmp/vyre-test/instances/default");
+  assert.match(calls[0].instanceDirectory, /instances[\\/]+default$/);
   await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyVanillaPerformance)(event, {
     instanceId: "../escape", settings: { renderDistance: "4" }
   }), /Invalid Vanilla performance profile/);
