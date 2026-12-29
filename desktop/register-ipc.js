@@ -54,7 +54,7 @@ export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
-  saveVersion = saveMinecraftVersionMetadata
+  saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
     throw new Error('Electron IPC, trusted app URL and app origin are required');
