@@ -10,7 +10,7 @@ const base = {
     { name: 'windows-only', rules: [{ action: 'allow', os: { name: 'windows' } }], downloads: { artifact: { path: 'org/example/win.jar' } } }
   ],
   arguments: {
-    jvm: ['-Xmx2G', { rules: [{ action: 'allow', os: { name: 'windows' } }], value: '-Dwin=true' }],
+    jvm: ['-Xmx2G', '-cp', '${classpath}', { rules: [{ action: 'allow', os: { name: 'windows' } }], value: '-Dwin=true' }],
     game: ['--username', '${auth_player_name}', { rules: [{ action: 'allow', features: { demo: true } }], value: '--demo' }]
   }
 };
@@ -28,7 +28,7 @@ test('builds Windows classpath and expands modern launch arguments', () => {
   const result = createMinecraftLaunchConfig(base, { ...options, features: { demo: true } });
   assert.match(result.classpath, /common.jar;.*win.jar;.*client.jar/);
   assert.deepEqual(result.gameArgs, ['--username', 'Player', '--demo']);
-  assert.deepEqual(result.jvmArgs, ['-Xmx2G', '-Dwin=true']);
+  assert.deepEqual(result.jvmArgs, ['-Xmx2G', '-cp', result.classpath, '-Dwin=true']);
   assert.equal(result.args.at(-4), 'net.minecraft.client.main.Main');
   assert.equal(result.javaExecutable, options.javaExecutable);
 });
@@ -57,4 +57,5 @@ test('does not invoke shell and returns a structured argument vector', () => {
   assert.ok(Array.isArray(result.args));
   assert.equal(result.args.includes('&&'), false);
   assert.ok(result.args.includes('-cp'));
+  assert.equal(result.args.filter(value => value === '-cp').length, 1);
 });
