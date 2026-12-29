@@ -4,7 +4,7 @@ function safeFile(file, projectName) {
   return {filename:file.filename,url:file.url,sha512:file.hashes.sha512.toLowerCase(),size:file.size};
 }
 export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion}={}) {
-  if (!/^\\d+\\.\\d+(?:\\.\\d+)?$/.test(String(gameVersion || ''))) throw new Error('A stable Minecraft game version is required');
+  if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ''))) throw new Error('A stable Minecraft game version is required');
   const normalizedLoader=String(loader || '').toLowerCase();
   if (!['fabric','quilt','forge','neoforge'].includes(normalizedLoader)) throw new Error('Performance mods are not available for this loader');
   if (!Array.isArray(selectedProjects) || !selectedProjects.length) throw new Error('Select at least one performance mod');
