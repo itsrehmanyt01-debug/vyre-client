@@ -6,7 +6,7 @@ export const CURRENT_VERSION = '0.1.0';
 export const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/itsrehmanyt01-debug/vyre-client/main/updates/stable.json';
 
 export function compareVersions(a, b) {
-  const parse = value => String(value).replace(/^v/, '').split(/[.+-]/, 1)[0].split('.').map(n => Number.parseInt(n, 10) || 0);
+  const parse = value => String(value).replace(/^v/, '').split(/[+-]/, 1)[0].split('.').map(n => Number.parseInt(n, 10) || 0);
   const left = parse(a), right = parse(b);
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
     const diff = (left[i] || 0) - (right[i] || 0);
