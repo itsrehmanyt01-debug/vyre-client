@@ -65,3 +65,10 @@ This is integration source only: Electron is not yet pinned/installed in the pro
 ## Verified Java runtime provisioning milestone
 
 The Electron host now exposes `installJavaRuntime({ runtimePlan, files })` through a narrow preload method. The main process installs Mojang runtime manifest entries beneath the app's per-user `runtimes/<component>/<version>` directory. File downloads are streamed, bounded by expected size, SHA-1 checked before promotion, and executable permissions are applied according to metadata. Path traversal, duplicate entries, non-HTTPS URLs and escaping symlinks are rejected. CI tests use temporary directories and fake responses; they do not download a full runtime from Mojang or verify an actual Java executable. The next native-engine step is Minecraft client/library/assets installation and safe native archive extraction, followed by wiring a resolved launch config to the process manager.
+
+
+## Minecraft game files installer milestone
+
+The web layer can now combine a vanilla client/library install plan with a parsed asset index into a single instance-scoped file plan. Every entry must have an HTTPS URL, exact byte size and SHA-1; duplicate and traversal paths are rejected. The Electron preload exposes only a dedicated game-files installation method. Main-process IPC validates the instance/version identifiers and installs into the managed per-user `instances/<id>` directory using the same streamed, temporary-file, size/hash-verified native installer used for Java runtimes.
+
+This milestone is an installer foundation, not yet a complete Minecraft install flow: a caller still needs to fetch and verify the asset index, resolve inherited version metadata, persist the version JSON and libraries metadata, extract native archives safely, and connect the installed files to the launch config. No actual Minecraft client has been launched in CI. Android has no corresponding native installer yet.
