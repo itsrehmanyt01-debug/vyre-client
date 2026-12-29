@@ -57,7 +57,7 @@ export function createJavaRuntimeInstallPlan(runtimeManifest, javaVersion, platf
 
 
 function safeRuntimePath(value) {
-  if (typeof value !== 'string' || !value || value.startsWith('/') || value.includes('\\\\') ||
+  if (typeof value !== 'string' || !value || value.startsWith('/') || value.includes('\\') ||
       value.split('/').some(part => !part || part === '.' || part === '..')) {
     throw new Error('Unsafe Java runtime file path');
   }
