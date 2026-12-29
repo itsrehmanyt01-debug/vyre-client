@@ -168,3 +168,16 @@ export async function saveVersionMetadataWithNativeHost({ instanceId, versionId,
   }
   return bridge.saveMinecraftVersionMetadata({ instanceId, versionId, metadata });
 }
+
+
+/** Install a pre-verified Modrinth performance plan into a managed instance. */
+export async function installPerformanceModsWithNativeHost({ instanceId, files } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.installPerformanceMods !== 'function') {
+    throw new Error('Native performance mod installer is available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !Array.isArray(files) || !files.length) {
+    throw new Error('A valid instance and verified performance mod file list are required');
+  }
+  return bridge.installPerformanceMods({ instanceId, files });
+}
