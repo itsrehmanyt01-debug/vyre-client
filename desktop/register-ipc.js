@@ -31,7 +31,7 @@ function isTrustedRenderer(event, appUrl) {
 function validateRuntimeRequest(payload) {
   const plan = payload?.runtimePlan;
   if (!plan || typeof plan.component !== 'string' || !/^java-runtime-[a-z]+$/.test(plan.component) ||
-      typeof plan.version !== 'string' || !/^(?!\\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(plan.version) ||
+      typeof plan.version !== 'string' || !/^(?!\.{1,2}$)[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(plan.version) ||
       !Number.isInteger(plan.majorVersion) || plan.majorVersion < 8 || plan.majorVersion > 99 ||
       !Array.isArray(payload.files) || payload.files.length === 0 || payload.files.length > 20000) {
     throw new Error('Invalid Java runtime installation request');
