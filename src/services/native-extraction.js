@@ -29,7 +29,7 @@ export function createNativeExtractionPlan(metadata, target = {}) {
         if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/')) {
           throw new Error('Unsafe native archive exclusion path');
         }
-        const normalized = value.replace(/\/$/, '');
+  const normalized = value.endsWith('/') ? value.slice(0, -1) : value;
         if (!normalized || normalized.split('/').some(part => !part || part === '.' || part === '..')) {
           throw new Error('Unsafe native archive exclusion path');
         }
