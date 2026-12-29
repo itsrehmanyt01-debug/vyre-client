@@ -19,10 +19,10 @@ function validSha1(value) {
   return typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 }
 
-export async function getJavaRuntimeManifest(platform, { signal } = {}) {
+export async function getJavaRuntimeManifest(platform, { signal, fetchImpl = fetch } = {}) {
   const target = targetPath(platform);
   const url = `${RUNTIME_BASE}/${target.os}/${target.arch}/all.json`;
-  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+  const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal });
   if (!response.ok) throw new Error(`Java runtime metadata request failed (${response.status})`);
   if (response.url && !/^https:\/\//i.test(response.url)) throw new Error('Java runtime metadata redirected to an insecure URL');
   const manifest = await response.json();
