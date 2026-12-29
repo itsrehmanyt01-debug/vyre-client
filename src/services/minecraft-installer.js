@@ -1,6 +1,7 @@
 import { createVanillaInstallPlan } from './mojang.js';
 import { createGameFilesInstallPlan } from './game-files.js';
 import { resolveMinecraftVersion } from './version-resolver.js';
+import { applyFabricProfileToMinecraftMetadata } from './fabric-loader.js';
 
 export const MINECRAFT_VERSION_MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 
@@ -23,7 +24,7 @@ async function sha1Hex(bytes) {
  * verify the asset index, and return a complete instance-scoped file plan.
  */
 export async function prepareMinecraftInstallPlan({
-  version, instanceId, platform, fetchImpl = fetch, signal
+  version, instanceId, platform, fabricProfile = null, fetchImpl = fetch, signal
 } = {}) {
   if (typeof version !== 'string' || !version.trim()) throw new Error('A Minecraft version ID is required');
   const manifest = await readJson(MINECRAFT_VERSION_MANIFEST_URL, fetchImpl, signal);
@@ -58,15 +59,18 @@ export async function prepareMinecraftInstallPlan({
   try { assetIndex = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw new Error('Minecraft asset index is not valid JSON'); }
 
-  const vanillaPlan = createVanillaInstallPlan(resolved, platform);
+  const installMetadata = fabricProfile
+    ? applyFabricProfileToMinecraftMetadata(resolved, fabricProfile)
+    : resolved;
+  const vanillaPlan = createVanillaInstallPlan(installMetadata, platform);
   const installPlan = createGameFilesInstallPlan({
-    instanceId, metadata: resolved, installPlan: vanillaPlan, assetIndex
+    instanceId, metadata: installMetadata, installPlan: vanillaPlan, assetIndex
   });
   return {
-    metadata: resolved,
+    metadata: installMetadata,
     assetIndex,
     vanillaPlan,
     installPlan,
-    verified: { assetIndex: true, fileMetadata: true }
+    verified: { assetIndex: true, fileMetadata: true, fabricLibraries: fabricProfile ? true : null }
   };
 }
