@@ -209,6 +209,43 @@ export function parseForgeInstallerProfile({
     seen.add(library.path);
   }
 
+  const rawProcessorLibraries = installProfile.libraries ?? installProfile.install?.libraries ?? [];
+  if (!Array.isArray(rawProcessorLibraries) || rawProcessorLibraries.length > 200) {
+    throw new Error('Invalid Forge processor library catalogue');
+  }
+  const processorLibraries = [];
+  const unresolvedProcessorLibraries = [];
+  const processorLibraryPaths = new Set();
+  for (const library of rawProcessorLibraries) {
+    if (!library || typeof library !== 'object' || Array.isArray(library)) {
+      throw new Error('Invalid Forge processor library entry');
+    }
+    const coordinate = validateMavenCoordinate(library.name, 'Forge processor library');
+    const artifact = library.downloads?.artifact;
+    if (!artifact) {
+      unresolvedProcessorLibraries.push(coordinate);
+      continue;
+    }
+    const url = requireHttps(artifact.url, 'Forge processor library artifact');
+    if (url.search || url.hash || !/^[a-f0-9]{40}$/i.test(artifact.sha1 || '') ||
+        !Number.isSafeInteger(artifact.size) || artifact.size <= 0 ||
+        typeof artifact.path !== 'string' || artifact.path.includes('\\\\') || artifact.path.startsWith('/') ||
+        artifact.path.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new Error(`Forge processor library integrity metadata is invalid: ${coordinate}`);
+    }
+    if (processorLibraryPaths.has(artifact.path)) {
+      throw new Error(`Duplicate Forge processor library path: ${artifact.path}`);
+    }
+    processorLibraryPaths.add(artifact.path);
+    processorLibraries.push({
+      coordinate,
+      path: artifact.path,
+      url: url.href,
+      sha1: artifact.sha1.toLowerCase(),
+      size: artifact.size
+    });
+  }
+
   const processors = installProfile.processors ?? installProfile.install?.processors ?? [];
   if (!Array.isArray(processors) || processors.length > 200) throw new Error('Invalid Forge processor list');
   const normalizedProcessors = processors.map(processor => {
@@ -235,6 +272,8 @@ export function parseForgeInstallerProfile({
     mainClass: metadata.mainClass,
     metadata,
     libraries,
+    processorLibraries,
+    unresolvedProcessorLibraries,
     processors: normalizedProcessors,
     data: normalizeForgeProcessorData(installProfile.data ?? installProfile.install?.data ?? {}),
     requiresProcessors: normalizedProcessors.length > 0,
