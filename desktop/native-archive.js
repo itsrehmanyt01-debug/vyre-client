@@ -54,10 +54,10 @@ async function ensureDirectory(root, directory) {
 }
 
 /** Extract only regular stored/deflated ZIP entries after validating the central directory. */
-export async function extractNativeArchive({ archivePath, outputDirectory, excludes = [], maxArchiveBytes = MAX_ARCHIVE_BYTES } = {}) {
+export async function extractNativeArchive({ archivePath, outputDirectory, excludes = [], includes = null, maxArchiveBytes = MAX_ARCHIVE_BYTES } = {}) {
   if (typeof archivePath !== 'string' || !path.isAbsolute(archivePath) ||
       typeof outputDirectory !== 'string' || !path.isAbsolute(outputDirectory) ||
-      !Array.isArray(excludes) || excludes.some(item => typeof item !== 'string')) {
+      !Array.isArray(excludes) || excludes.some(item => typeof item !== 'string') ||\n      (includes !== null && (!Array.isArray(includes) || includes.some(item => typeof item !== 'string')))) {
     throw new Error('Absolute archive and output paths are required');
   }
   const archiveInfo = await lstat(archivePath);
@@ -84,7 +84,7 @@ export async function extractNativeArchive({ archivePath, outputDirectory, exclu
   await mkdir(root, { recursive: true });
   const rootInfo = await lstat(root);
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Native extraction root must be a real directory');
-  const excluded = excludes.map(safeArchivePath);
+  const excluded = excludes.map(safeArchivePath);\n  const included = includes === null ? null : new Set(includes.map(safeArchivePath));
   const seen = new Set();
   const entries = [];
   let cursor = centralOffset;
@@ -136,7 +136,7 @@ export async function extractNativeArchive({ archivePath, outputDirectory, exclu
 
   const results = [];
   for (const entry of entries) {
-    if (excluded.some(prefix => entry.name === prefix || entry.name.startsWith(prefix + '/'))) continue;
+    if (excluded.some(prefix => entry.name === prefix || entry.name.startsWith(prefix + '/'))) continue;\n    if (included && !included.has(entry.name)) continue;
     const destination = path.resolve(root, ...entry.name.split('/'));
     const relative = path.relative(root, destination);
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Native extraction path escapes destination');
