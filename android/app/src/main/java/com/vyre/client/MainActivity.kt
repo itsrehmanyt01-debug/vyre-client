@@ -8,6 +8,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebSettings
+import android.webkit.CookieManager
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -30,8 +32,15 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.settings.allowFileAccess = true
+        // The launcher UI is served only through WebViewAssetLoader. Never expose
+        // device files or content-provider URIs to web content.
+        web.settings.allowFileAccess = false
         web.settings.allowContentAccess = false
+        web.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        web.settings.safeBrowsingEnabled = true
+        web.settings.setSupportMultipleWindows(false)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
+        WebView.setWebContentsDebuggingEnabled(false)
         web.settings.allowFileAccessFromFileURLs = false
         web.settings.allowUniversalAccessFromFileURLs = false
         web.settings.javaScriptCanOpenWindowsAutomatically = false
@@ -64,7 +73,10 @@ class MainActivity : Activity() {
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("gameFiles", false)
-            .put("javaRuntime", false).put("launch", false).toString()
+            .put("javaRuntime", false).put("launch", false)
+            .put("microsoftAuth", false).put("elyByAuth", false)
+            .put("fabricLaunch", false).put("quiltLaunch", false)
+            .put("forgeLaunch", false).put("neoForgeLaunch", false).toString()
 
         @JavascriptInterface
         fun importModrinthModpack(url: String, filename: String, sha512: String, callbackId: String) {
