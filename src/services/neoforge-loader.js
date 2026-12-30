@@ -73,7 +73,7 @@ function normalizeNeoForgeProcessorData(data){
   if(!/^[A-Z][A-Z0-9_]{0,63}$/.test(key))throw new Error('Invalid NeoForge processor data key');
   let side='client',value=raw;
   if(Array.isArray(raw)){if(raw.length!==2||!['client','server'].includes(raw[0]))throw new Error('Invalid NeoForge processor data entry: '+key);[side,value]=raw;}
-  if(typeof value!=='string'||value.length>4096||value.includes('\\0'))throw new Error('Invalid NeoForge processor data value: '+key);
+  if(typeof value!=='string'||value.length>4096||value.includes('\0'))throw new Error('Invalid NeoForge processor data value: '+key);
   normalized[key]={side,value};
  }
  return normalized;
@@ -93,7 +93,7 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
  const libraries=metadata.libraries.map(library=>{
   if(!library||typeof library!=='object'||Array.isArray(library)||!validCoordinate(library.name))throw new Error('Invalid NeoForge library coordinate');
   const artifact=library.downloads?.artifact;
-  if(!artifact||typeof artifact.path!=='string'||typeof artifact.url!=='string'||artifact.path.length>1024||artifact.path.startsWith('/')||artifact.path.includes('\\\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..')||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0)throw new Error('Invalid NeoForge library integrity metadata: '+library.name);
+  if(!artifact||typeof artifact.path!=='string'||typeof artifact.url!=='string'||artifact.path.length>1024||artifact.path.startsWith('/')||artifact.path.includes('\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..')||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0)throw new Error('Invalid NeoForge library integrity metadata: '+library.name);
   let url;try{url=new URL(artifact.url)}catch{throw new Error('Invalid NeoForge library integrity metadata: '+library.name)}
   if(url.protocol!=='https:'||url.origin!=='https://maven.neoforged.net'||url.username||url.password||url.search||url.hash||!url.pathname.startsWith('/releases/')||url.pathname.slice('/releases/'.length)!==artifact.path)throw new Error('Invalid NeoForge library integrity metadata: '+library.name);
   if(paths.has(artifact.path))throw new Error('Duplicate NeoForge library path: '+artifact.path);paths.add(artifact.path);
@@ -106,7 +106,7 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
   if(!library||typeof library!=='object'||Array.isArray(library)||!validCoordinate(library.name))throw new Error('Invalid NeoForge processor library entry');
   const artifact=library.downloads?.artifact;
   if(!artifact){unresolvedProcessorLibraries.push(library.name);continue;}
-  if(typeof artifact.path!=='string'||typeof artifact.url!=='string'||artifact.path.length>1024||artifact.path.startsWith('/')||artifact.path.includes('\\\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..')||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0)throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
+  if(typeof artifact.path!=='string'||typeof artifact.url!=='string'||artifact.path.length>1024||artifact.path.startsWith('/')||artifact.path.includes('\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..')||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0)throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
   let url;try{url=new URL(artifact.url)}catch{throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name)}
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!['maven.neoforged.net','maven.minecraftforge.net'].includes(url.hostname))throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
   if(processorPaths.has(artifact.path))throw new Error('Duplicate NeoForge processor library path: '+artifact.path);processorPaths.add(artifact.path);
@@ -117,7 +117,7 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
  const normalizedProcessors=processors.map(item=>{
   if(!item||typeof item!=='object'||Array.isArray(item)||!validCoordinate(item.jar))throw new Error('Invalid NeoForge processor entry');
   const sides=item.sides??['client','server'],classpath=item.classpath??[],args=item.args??[];
-  if(!Array.isArray(sides)||!sides.length||sides.length>2||sides.some(side=>!['client','server'].includes(side))||new Set(sides).size!==sides.length||!Array.isArray(classpath)||classpath.length>200||classpath.some(value=>!validCoordinate(value))||!Array.isArray(args)||args.length>500||args.some(arg=>typeof arg!=='string'||arg.length>4096||arg.includes('\\0')))throw new Error('Invalid NeoForge processor arguments, sides or classpath');
+  if(!Array.isArray(sides)||!sides.length||sides.length>2||sides.some(side=>!['client','server'].includes(side))||new Set(sides).size!==sides.length||!Array.isArray(classpath)||classpath.length>200||classpath.some(value=>!validCoordinate(value))||!Array.isArray(args)||args.length>500||args.some(arg=>typeof arg!=='string'||arg.length>4096||arg.includes('\0')))throw new Error('Invalid NeoForge processor arguments, sides or classpath');
   return {jar:item.jar,sides:[...sides],classpath:[...classpath],args:[...args],executionEnabled:false};
  });
  const data=normalizeNeoForgeProcessorData(installProfile.data??installProfile.install?.data??{});
