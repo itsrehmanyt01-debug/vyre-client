@@ -200,3 +200,10 @@ The Forge inspection action now converts every validated game/runtime library ar
 The Forge inspection action now chains the verified Forge processor-tool downloads with the shared Minecraft installation planner using the validated Forge version metadata. It prepares the full official client, asset index/objects, Mojang libraries and Forge libraries, then extracts platform native archives, saves the merged Forge version JSON and provisions the Java runtime selected by the merged metadata. This creates the managed files and launch metadata foundation in one flow.
 
 Forge processors remain deliberately unexecuted. Some installer versions require processors to generate or transform files before the profile is launchable; therefore this milestone does not claim Forge gameplay is ready. A narrowly specified, audited processor-operation implementation and real Windows/Linux Forge launch testing remain required. CI validates code and package builds, not a real Forge game session.
+
+
+## Forge processor preflight review
+
+The Forge installer flow now performs a read-only preflight over each selected client processor. It reports the processor tool coordinate, any explicit task/operation flag, output targets and argument count. Every operation is marked blocked: this report is for review only and does not authorize or execute installer-provided code.
+
+This closes an observability gap before designing an executor. It is not a sandbox and does not make any processor safe to run. Forge processor execution, generated-file verification, final launch metadata validation and real Windows/Linux launch testing remain pending.
