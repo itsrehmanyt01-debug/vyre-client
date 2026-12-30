@@ -71,7 +71,7 @@ export async function prepareMinecraftInstallPlan({
         !Array.isArray(forgeProfile.libraries)) {
       throw new Error('Forge installer profile has not been validated for this Minecraft version');
     }
-    installMetadata = await resolveMinecraftVersion(forgeProfile.metadata, async parentId => {
+    const resolvedForgeMetadata = await resolveMinecraftVersion(forgeProfile.metadata, async parentId => {
       if (parentId === resolved.id) return resolved;
       const parentEntry = manifest.versions.find(item => item.id === parentId);
       if (!parentEntry?.url) throw new Error(`Minecraft parent version not found: ${parentId}`);
@@ -79,6 +79,9 @@ export async function prepareMinecraftInstallPlan({
       if (parent.id !== parentId) throw new Error('Minecraft parent metadata ID mismatch');
       return parent;
     });
+    // The installed instance remains keyed by the selected Minecraft game version;
+    // Forge's loader version is represented by mainClass/libraries/arguments.
+    installMetadata = { ...resolvedForgeMetadata, id: version };
   }
   const vanillaPlan = createVanillaInstallPlan(installMetadata, platform);
   const installPlan = createGameFilesInstallPlan({
