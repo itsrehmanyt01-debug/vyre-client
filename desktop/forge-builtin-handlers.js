@@ -1,4 +1,5 @@
-import { lstat, mkdir } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { extractNativeArchive } from './native-archive.js';
 import path from 'node:path';
 
 const INSTALLER_TOOLS = new Set(['net.minecraftforge:installertools', 'net.neoforged:installertools']);
@@ -89,9 +90,50 @@ export async function runForgeBuiltinProcessorTask({
 
   const task = parseFlag(args, '--task');
   let rawPath;
-  if (task === 'CREATE_DIR') rawPath = parseFlag(args, '--dir');
+  if (task === 'CREATE_DIR') rawPath = parseFlag(args, '--target');
   else if (task === 'CREATE_PARENTS') rawPath = parseFlag(args, '--target');
-  else throw new Error('Forge processor task is not implemented by a VYRE built-in handler: ' + task);
+  else if (task === 'MCP_DATA') {
+    const inputRaw = parseFlag(args, '--input');
+    const outputRaw = parseFlag(args, '--output');
+    const key = parseFlag(args, '--key');
+    if (!/^[A-Za-z0-9_.-]{1,256}$/.test(key) || key.split('.').some(part => !part || part === '.' || part === '..')) {
+      throw new Error('Unsafe Forge MCP_DATA config key');
+    }
+    const input = resolveManagedPath(root, inputRaw);
+    const output = resolveManagedPath(root, outputRaw);
+    const inputInfo = await lstat(input.target);
+    if (inputInfo.isSymbolicLink() || !inputInfo.isFile() || inputInfo.size > 256 * 1024 * 1024) {
+      throw new Error('Forge MCP_DATA input must be a managed regular ZIP file');
+    }
+    const staging = await mkdtemp(path.join(root, '.vyre-mcp-data-'));
+    try {
+      const configDir = path.join(staging, 'config');
+      await extractNativeArchive({ archivePath: input.target, outputDirectory: configDir, includes: ['config.json'], maxArchiveBytes: 256 * 1024 * 1024 });
+      const config = JSON.parse(await readFile(path.join(configDir, 'config.json'), 'utf8'));
+      let value = config?.data;
+      for (const part of key.split('.')) value = value && typeof value === 'object' && !Array.isArray(value) ? value[part] : undefined;
+      if (typeof value !== 'string' || !value || value.endsWith('/')) {
+        throw new Error('Forge MCP_DATA key must resolve to one exact ZIP file entry');
+      }
+      const selected = value;
+      if (selected.includes('\\\\') || selected.startsWith('/') || /^[a-z]:/i.test(selected) || selected.split('/').some(part => !part || part === '.' || part === '..')) {
+        throw new Error('Unsafe Forge MCP_DATA ZIP entry path');
+      }
+      const extractedDir = path.join(staging, 'selected');
+      const extracted = await extractNativeArchive({ archivePath: input.target, outputDirectory: extractedDir, includes: [selected], maxArchiveBytes: 256 * 1024 * 1024 });
+      if (extracted.extracted !== 1) throw new Error('Forge MCP_DATA archive is missing the selected file entry');
+      await createManagedDirectories(root, output.parts.slice(0, -1));
+      try {
+        const existing = await lstat(output.target);
+        if (existing.isSymbolicLink() || !existing.isFile()) throw new Error('Forge MCP_DATA output must not replace a link or directory');
+        await rm(output.target);
+      } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      await rename(path.join(extractedDir, ...selected.split('/')), output.target);
+      return { task, input: inputRaw, output: outputRaw, key, extractedEntry: selected, executable: false, thirdPartyCodeExecuted: false };
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  } else throw new Error('Forge processor task is not implemented by a VYRE built-in handler: ' + task);
 
   const { target, parts } = resolveManagedPath(root, rawPath);
   const directoryParts = task === 'CREATE_PARENTS' ? parts.slice(0, -1) : parts;
