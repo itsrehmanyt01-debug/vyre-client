@@ -2,6 +2,7 @@ package com.vyre.client
 
 import android.content.Context
 import android.opengl.GLSurfaceView
+import android.opengl.GLES20
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -23,6 +24,11 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     @Volatile private var contextGeneration = 0
     @Volatile private var glRenderer = ""
     @Volatile private var glVersion = ""
+    @Volatile private var glVendor = ""
+    @Volatile private var glExtensions = ""
+    @Volatile private var maxTextureSize = 0
+    @Volatile private var maxVertexAttributes = 0
+    @Volatile private var maxTextureUnits = 0
     private val renderedFrames = AtomicLong(0)
 
     fun diagnostics(): JSONObject = JSONObject()
@@ -33,6 +39,12 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         .put("framesRendered", renderedFrames.get())
         .put("glRenderer", glRenderer)
         .put("glVersion", glVersion)
+        .put("glVendor", glVendor)
+        .put("glExtensions", glExtensions)
+        .put("maxTextureSize", maxTextureSize)
+        .put("maxVertexAttributes", maxVertexAttributes)
+        .put("maxTextureUnits", maxTextureUnits)
+        .put("gles3Available", glVersion.contains("OpenGL ES 3"))
         .put("renderMode", "continuous")
         .put("backend", "VYRE-ANDROID-GLES2")
         .put("minecraftRendererIntegrated", false)
@@ -58,6 +70,11 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             val capabilities = VyreLwjglCompat.capabilities()
             glRenderer = capabilities.renderer
             glVersion = capabilities.version
+            glVendor = capabilities.vendor
+            glExtensions = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
+            maxTextureSize = queryGlLimit(GLES20.GL_MAX_TEXTURE_SIZE)
+            maxVertexAttributes = queryGlLimit(GLES20.GL_MAX_VERTEX_ATTRIBS)
+            maxTextureUnits = queryGlLimit(GLES20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS)
             surfaceReady = false
             VyreLwjglCompat.glClearColor(0.035f, 0.055f, 0.09f, 1f)
             val vertexShader = compileShader(
@@ -108,6 +125,12 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             VyreLwjglCompat.glVertexAttribPointer(positionLocation, 2, VyreLwjglCompat.GL_FLOAT, false, 8, vertices)
             VyreLwjglCompat.glDrawArrays(VyreLwjglCompat.GL_TRIANGLES, 0, 3)
             VyreLwjglCompat.glDisableVertexAttribArray(positionLocation)
+        }
+
+        private fun queryGlLimit(parameter: Int): Int {
+            val value = IntArray(1)
+            GLES20.glGetIntegerv(parameter, value, 0)
+            return value[0]
         }
 
         private fun compileShader(type: Int, source: String): Int {
