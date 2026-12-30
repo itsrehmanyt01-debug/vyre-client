@@ -245,3 +245,10 @@ The native read-only verifier now blocks readiness when a declared output direct
 The Electron main process now exposes a narrow, instance-scoped output verification operation for future audited Forge processor handlers. The renderer can submit at most 200 relative output paths; IPC validates the managed instance identifier and resolves the target only beneath that instance. The existing native verifier rejects traversal, absolute paths, duplicate entries, symlinks, non-regular files and unexpected file sizes, and reports missing outputs without creating or changing files. The preload exposes only this explicit method; no filesystem or process API is exposed to the renderer.
 
 This is a post-operation verification building block only. No Forge processor is executed, no output is created by this operation, and file existence/size does not establish artifact correctness. A reviewed allowlisted processor handler, stronger artifact validation and real Forge installation/launch tests remain outstanding.
+
+
+## Quilt loader metadata and install-plan milestone
+
+The desktop install-plan core now has a separate Quilt metadata adapter using Quilt's official metadata service. It filters loader builds for the selected Minecraft version, validates the profile identity and Knot client main class, validates Maven coordinates and HTTPS origins, resolves missing artifact SHA-1 values from repository sidecars plus exact HEAD sizes, and merges only fully verified Quilt libraries and launch arguments into the resolved Mojang metadata. The shared installer rejects selecting Quilt alongside another loader.
+
+This is service-layer integration only: the desktop UI does not yet expose Quilt selection or invoke this adapter, and no Quilt game has been launched. Quilt processor/installer workflows, real-world compatibility testing and Android support remain outstanding.
