@@ -2,7 +2,7 @@ const FORGE_PROMOTIONS_URL = 'https://files.minecraftforge.net/net/minecraftforg
 const FORGE_MAVEN = 'https://maven.minecraftforge.net/net/minecraftforge/forge/';
 
 function validateVersion(value, label) {
-  if (typeof value !== 'string' || !/^1\\.\\d+(?:\\.\\d+)?$/.test(value)) {
+  if (typeof value !== 'string' || !/^1\.\d+(?:\.\d+)?$/.test(value)) {
     throw new Error(`Invalid ${label}`);
   }
   return value;
@@ -98,12 +98,12 @@ export async function resolveForgeInstallerIntegrity(gameVersion, forgeVersion, 
     }
   }
   const rawSize = head.headers?.get?.('content-length');
-  const size = rawSize && /^\\d+$/.test(rawSize) ? Number(rawSize) : NaN;
+  const size = rawSize && /^\d+$/.test(rawSize) ? Number(rawSize) : NaN;
   if (!Number.isSafeInteger(size) || size <= 0) {
     throw new Error('Forge installer is missing an exact positive content length');
   }
   const text = await checksum.text();
-  const match = text.trim().match(/^([a-f0-9]{40})(?:\\s+\\*?[^\\s]+)?$/i);
+  const match = text.trim().match(/^([a-f0-9]{40})(?:\s+\*?[^\s]+)?$/i);
   if (!match) throw new Error('Forge installer has an invalid SHA-1 sidecar');
   return { ...descriptor, size, sha1: match[1].toLowerCase(), verifiedMetadata: true };
 }
