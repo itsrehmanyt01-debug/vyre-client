@@ -46,7 +46,7 @@ export function createForgeProcessorPlan(profile, { side = 'client' } = {}) {
         if (!Object.hasOwn(values, key)) throw new Error('Unresolved Forge processor variable: ' + key);
         return values[key];
       });
-      if (/\{[^{}]+\}/.test(expanded)) throw new Error('Unresolved Forge processor variable');
+      for (const match of expanded.matchAll(/\{([A-Z][A-Z0-9_]{0,63})\}/g)) {\n        if (!deferredVariables.has(match[1])) throw new Error('Unresolved Forge processor variable: ' + match[1]);\n      }
       return expanded;
     });
     steps.push({
