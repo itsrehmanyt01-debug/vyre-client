@@ -126,7 +126,7 @@ export async function runForgeBuiltinProcessorTask({
     const optional = new Set(optionalRaw.map(raw => resolveManagedPath(root, raw).target));
     const executables = execRaw.map(raw => resolveManagedPath(root, raw));
     const sourceNames = from.map(value => {
-      if (typeof value !== 'string' || !value || value.length > 1024 || value.includes('\\\\') ||
+      if (typeof value !== 'string' || !value || value.length > 1024 || value.includes(String.fromCharCode(92)) ||
           value.startsWith('/') || /^[a-z]:/i.test(value) ||
           value.split('/').some(part => !part || part === '.' || part === '..')) {
         throw new Error('Unsafe Forge EXTRACT_FILES archive entry path');
