@@ -105,3 +105,42 @@ export async function resolveForgeProcessorArtifactPlan(profile, processorPlan, 
   };
   return resolveForgeProcessorArtifacts(combined, processorPlan);
 }
+
+/**
+ * Convert verified Forge processor tool dependencies into the installer's
+ * instance-relative file schema. Maven paths are rooted under libraries/.
+ * This downloads tools only; it never executes installer processors.
+ */
+export function createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId } = {}) {
+  if (!artifactPlan || artifactPlan.verified !== true || artifactPlan.executable !== false ||
+      !Array.isArray(artifactPlan.downloads) || artifactPlan.downloads.length > 200 ||
+      typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+      instanceId === '.' || instanceId === '..') {
+    throw new Error('A verified Forge processor artifact plan and safe instance ID are required');
+  }
+  const seen = new Set();
+  const files = artifactPlan.downloads.map(raw => {
+    const artifact = validateArtifact(raw);
+    const path = 'libraries/' + artifact.path;
+    if (seen.has(path)) throw new Error('Duplicate Forge processor dependency path: ' + path);
+    seen.add(path);
+    return {
+      type: 'file',
+      path,
+      url: artifact.url,
+      sha1: artifact.sha1,
+      size: artifact.size,
+      executable: false,
+      kind: 'forge-processor-dependency'
+    };
+  });
+  return {
+    instanceId,
+    root: 'instances/' + instanceId,
+    files,
+    fileCount: files.length,
+    totalBytes: files.reduce((sum, file) => sum + file.size, 0),
+    verified: true,
+    executable: false
+  };
+}
