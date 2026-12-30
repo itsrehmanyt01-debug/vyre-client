@@ -107,7 +107,7 @@ export async function applyOptiFinePerformanceProfile({ instanceDirectory, setti
   for (const [key, value] of Object.entries(settings)) {
     if (!seen.has(key)) outputLines.push(key + ":" + value);
   }
-  const output = outputLines.join("\n") + "\\n";
+  const output = outputLines.join("\n") + "\n";
   const temp = path.join(root, ".optionsof.txt.vyre-" + process.pid + ".tmp");
   await writeFile(temp, output, { flag: "wx", mode: 0o600 });
   try { await rename(temp, target); }
