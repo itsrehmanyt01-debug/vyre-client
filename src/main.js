@@ -10,7 +10,7 @@ import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
-import { createForgeProcessorPreflight } from './services/forge-processor-preflight.js';
+import { createForgeProcessorPreflight, describeForgeProcessorVerificationIssues } from './services/forge-processor-preflight.js';
 import { createForgeProcessorPathManifest } from './services/forge-processor-paths.js';
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
@@ -115,7 +115,7 @@ async function versions(){
            const processorManifest=createForgeProcessorPathManifest(processorPlan,{instanceId:'default',gameVersion:b.dataset.v});
            const inputVerification=await verifyForgeProcessorInputsWithNativeHost({instanceId:'default',manifest:processorManifest});
            if(!inputVerification.ready){
-             throw new Error('Forge processor input verification found missing files: '+inputVerification.missing.join(', ')+'. Processor execution remains disabled.');
+             throw new Error(describeForgeProcessorVerificationIssues(inputVerification));
            }
            status.textContent='Verified '+inputVerification.steps.length+' Forge processor step(s), '+inputVerification.steps.reduce((count,step)=>count+step.files.length,0)+' tool/input file(s). SHA-1 values are local observations only; no processor was executed. Extracting Forge/Minecraft native libraries…';
            const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
