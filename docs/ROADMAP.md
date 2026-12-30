@@ -176,3 +176,10 @@ This remains a metadata and download-planning milestone only. Missing tool artif
 
 
 The processor artifact pipeline now also resolves installer-declared coordinate-only tool libraries from the canonical `maven.minecraftforge.net` layout. It obtains exact byte size and SHA-1 sidecars, rejects cross-origin redirects, and feeds only verified descriptors into the processor dependency matcher. Coordinates not declared by the installer remain unresolved; no arbitrary repository URL or command is inferred. This still prepares downloads only and does not execute Forge processors.
+
+
+## Forge installer download and metadata inspection milestone
+
+The Versions page now lists official Forge builds for the selected Minecraft version and can download the selected installer JAR only after resolving its official Maven SHA-1 and exact content length. The installer is saved inside the selected managed instance. A narrow desktop IPC operation inspects only `install_profile.json` and `version.json` from the JAR using the hardened ZIP reader's explicit-entry allowlist; it does not execute embedded processors. Parsed metadata is validated against the selected game/Forge build, then the client processor dependency plan is built and its declared tool dependencies are resolved against official Forge Maven with size/SHA-1 checks.
+
+This is still a preparation/inspection milestone, not a playable Forge installation. Forge game libraries are not yet installed by this inspection action, installer processors are not executed, and the UI explicitly reports that the Forge profile is not playable. A constrained processor implementation and end-to-end Forge launch validation remain pending.
