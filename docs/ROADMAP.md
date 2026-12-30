@@ -147,4 +147,5 @@ This does not guarantee a legacy mod itself is safe, compatible with other insta
 
 ## OptiFine performance settings milestone
 
-The Performance page now offers the same version-aware Balanced, Max FPS and Low Memory graphics presets when OptiFine is selected. These presets write only the supported Minecraft `options.txt` keys through the existing managed-instance native bridge and preserve unrelated settings. The UI explicitly tells users to install the exact matching OptiFine release into the default VYRE instance first; applying a profile does not install OptiFine or create OptiFine launch metadata. Installer JAR automation remains intentionally disabled until a safe, verifiable import/install path is implemented.
+The Performance page now offers version-aware Balanced, Max FPS and Low Memory OptiFine presets. They write a bounded allowlist of OptiFine-only keys into `optionsof.txt` through a dedicated managed-instance IPC bridge, preserve unrelated settings, and reject symlinked option files. Vanilla `options.txt` is left untouched. The UI explicitly tells users to install the exact matching OptiFine release into the default VYRE instance first; applying a profile does not install OptiFine or create OptiFine launch metadata. Installer JAR automation remains intentionally disabled until a safe, verifiable import/install path is implemented.
+
