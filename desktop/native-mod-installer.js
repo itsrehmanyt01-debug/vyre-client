@@ -70,7 +70,7 @@ async function download(entry,destination,{fetchImpl,signal}){
     if(hash.digest('hex')!==value.toLowerCase())throw new Error('Mod '+(algorithm==='sha512'?'SHA-512':'SHA-1')+' verification failed: '+entry.filename);
   }catch(error){await rm(destination,{force:true});throw error}
 }
-export async function installPerformanceMods({instanceDirectory,files,targetDirectory='mods',fetchImpl=fetch,signal}={}){
+export async function installPerformanceMods({instanceDirectory,files,targetDirectory='mods',fetchImpl=fetch,signal}={}) {
   if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)||!Array.isArray(files)||!files.length||files.length>100)
     throw new Error('A managed instance directory and a bounded mod file list are required');
   if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
@@ -78,25 +78,42 @@ export async function installPerformanceMods({instanceDirectory,files,targetDire
   if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory())throw new Error('Minecraft instance must be a real directory');
   const names=new Set();
   for(const entry of files){validate(entry);if(names.has(entry.filename))throw new Error('Duplicate mod filename: '+entry.filename);names.add(entry.filename)}
-  const mods=path.join(root,targetDirectory);try{const info=await lstat(mods);if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Mods directory is unsafe')}catch(error){if(error.code!=='ENOENT')throw error;await mkdir(mods)}
+  const mods=path.join(root,targetDirectory);
+  try{const info=await lstat(mods);if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Mods directory is unsafe')}
+  catch(error){if(error.code!=='ENOENT')throw error;await mkdir(mods)}
   const receipt=await readReceipt(mods);
+  const managed=new Map(receipt.files.map(item=>[item.filename,item]));
+  const pending=[],alreadyPresent=[];
+  for(const entry of files){
+    const target=path.join(mods,entry.filename);
+    try{
+      const info=await lstat(target);
+      if(info.isSymbolicLink()||!info.isFile())throw new Error('A mod with this filename already exists: '+entry.filename);
+      const expected=getHash(entry),owned=managed.get(entry.filename);
+      if(!owned||owned.size!==entry.size||owned.hashAlgorithm!==expected.algorithm||
+         owned.hash!==expected.value.toLowerCase()||info.size!==entry.size||
+         await hashFile(target,expected.algorithm)!==expected.value.toLowerCase()){
+        throw new Error('A mod with this filename already exists: '+entry.filename);
+      }
+      alreadyPresent.push(entry.filename);
+    }catch(error){if(error.code==='ENOENT')pending.push(entry);else throw error}
+  }
   const stage=await mkdtemp(path.join(os.tmpdir(),'vyre-content-'));
   const installed=[];
   try{
-    for(const entry of files)await download(entry,path.join(stage,entry.filename),{fetchImpl,signal});
-    for(const entry of files){
-      const target=path.join(mods,entry.filename);
-      try{await lstat(target);throw new Error('A mod with this filename already exists: '+entry.filename)}catch(error){if(error.code!=='ENOENT')throw error}
-    }
-    for(const entry of files){const target=path.join(mods,entry.filename);await rename(path.join(stage,entry.filename),target);installed.push(target)}
-    const managed=new Map(receipt.files.map(item=>[item.filename,item]));
-    for(const entry of files)managed.set(entry.filename,{filename:entry.filename,size:entry.size,hashAlgorithm:entry.hashAlgorithm||'sha512',hash:(entry.hash||entry.sha512).toLowerCase(),projectId:entry.projectId||null,versionId:entry.versionId||null,gameVersion:entry.gameVersion||null,loader:entry.loader||null});
+    for(const entry of pending)await download(entry,path.join(stage,entry.filename),{fetchImpl,signal});
+    for(const entry of pending){const target=path.join(mods,entry.filename);await rename(path.join(stage,entry.filename),target);installed.push(target)}
+    for(const entry of files)managed.set(entry.filename,{
+      filename:entry.filename,size:entry.size,hashAlgorithm:entry.hashAlgorithm||'sha512',
+      hash:(entry.hash||entry.sha512).toLowerCase(),projectId:entry.projectId||null,
+      versionId:entry.versionId||null,gameVersion:entry.gameVersion||null,loader:entry.loader||null
+    });
     await writeReceipt(mods,{schema:2,files:[...managed.values()]});
-    return {instanceDirectory:root,modsDirectory:mods,installed:installed.length,files:files.map(x=>({filename:x.filename,size:x.size,verified:true}))};
+    return {instanceDirectory:root,modsDirectory:mods,installed:installed.length,alreadyPresent:alreadyPresent.length,
+      files:files.map(x=>({filename:x.filename,size:x.size,verified:true}))};
   }catch(error){for(const target of installed)await rm(target,{force:true});throw error}
   finally{await rm(stage,{recursive:true,force:true})}
 }
-
 
 /** Remove only unchanged files recorded in VYRE's ownership receipt. */
 export async function uninstallManagedPerformanceMods({instanceDirectory,targetDirectory='mods'}={}) {
