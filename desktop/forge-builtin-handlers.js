@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { extractNativeArchive } from './native-archive.js';
 import path from 'node:path';
 
@@ -17,6 +17,22 @@ function parseFlag(args, flag) {
   }
   if (values.length !== 1 || !values[0]) throw new Error('Forge task requires exactly one ' + flag);
   return values[0];
+}
+
+function parseRepeatedFlag(args, flag) {
+  const values = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const item = args[i];
+    if (item === flag) {
+      if (typeof args[i + 1] !== 'string' || !args[i + 1]) throw new Error('Missing value for Forge ' + flag);
+      values.push(args[++i]);
+    } else if (item.startsWith(flag + '=')) {
+      const value = item.slice(flag.length + 1);
+      if (!value) throw new Error('Missing value for Forge ' + flag);
+      values.push(value);
+    }
+  }
+  return values;
 }
 
 function resolveManagedPath(root, raw) {
@@ -92,7 +108,89 @@ export async function runForgeBuiltinProcessorTask({
   let rawPath;
   if (task === 'CREATE_DIR') rawPath = parseFlag(args, '--target');
   else if (task === 'CREATE_PARENTS') rawPath = parseFlag(args, '--target');
-  else if (task === 'MCP_DATA') {
+  else if (task === 'EXTRACT_FILES') {
+    const archiveRaw = parseFlag(args, '--archive');
+    const from = parseRepeatedFlag(args, '--from');
+    const to = parseRepeatedFlag(args, '--to');
+    const optionalRaw = parseRepeatedFlag(args, '--optional');
+    const execRaw = parseRepeatedFlag(args, '--execs');
+    if (!from.length || from.length !== to.length || from.length > 200 || optionalRaw.length > 200 || execRaw.length > 200) {
+      throw new Error('Forge EXTRACT_FILES requires matching bounded --from/--to lists');
+    }
+    const archive = resolveManagedPath(root, archiveRaw);
+    const archiveInfo = await lstat(archive.target);
+    if (archiveInfo.isSymbolicLink() || !archiveInfo.isFile() || archiveInfo.size > 256 * 1024 * 1024) {
+      throw new Error('Forge EXTRACT_FILES archive must be a managed regular ZIP file');
+    }
+    const destinations = to.map(raw => resolveManagedPath(root, raw));
+    const optional = new Set(optionalRaw.map(raw => resolveManagedPath(root, raw).target));
+    const executables = execRaw.map(raw => resolveManagedPath(root, raw));
+    const sourceNames = from.map(value => {
+      if (typeof value !== 'string' || !value || value.length > 1024 || value.includes('\\\\') ||
+          value.startsWith('/') || /^[a-z]:/i.test(value) ||
+          value.split('/').some(part => !part || part === '.' || part === '..')) {
+        throw new Error('Unsafe Forge EXTRACT_FILES archive entry path');
+      }
+      return value;
+    });
+    if (new Set(sourceNames).size !== sourceNames.length) throw new Error('Forge EXTRACT_FILES contains duplicate archive entries');
+    if (new Set(destinations.map(item => item.target)).size !== destinations.length) {
+      throw new Error('Forge EXTRACT_FILES contains duplicate output paths');
+    }
+    for (const target of optional) {
+      if (!destinations.some(item => item.target === target)) {
+        throw new Error('Forge EXTRACT_FILES optional path must match a declared destination');
+      }
+    }
+    const staging = await mkdtemp(path.join(root, '.vyre-extract-files-'));
+    const promoted = [];
+    const skipped = [];
+    try {
+      const staged = await extractNativeArchive({
+        archivePath: archive.target,
+        outputDirectory: path.join(staging, 'archive'),
+        includes: sourceNames,
+        maxArchiveBytes: 256 * 1024 * 1024
+      });
+      const extracted = new Set(staged.files.map(file => file.path));
+      for (let i = 0; i < sourceNames.length; i += 1) {
+        if (!extracted.has(sourceNames[i])) throw new Error('Forge EXTRACT_FILES archive is missing required entry: ' + sourceNames[i]);
+        const destination = destinations[i];
+        try {
+          const existing = await lstat(destination.target);
+          if (existing.isSymbolicLink() || !existing.isFile()) throw new Error('Forge EXTRACT_FILES destination is not a regular file');
+          if (optional.has(destination.target)) {
+            skipped.push(to[i]);
+            continue;
+          }
+          throw new Error('Forge EXTRACT_FILES refuses to overwrite an existing output');
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+        await createManagedDirectories(root, destination.parts.slice(0, -1));
+        const stagedFile = path.join(staging, 'archive', ...sourceNames[i].split('/'));
+        const stagedInfo = await lstat(stagedFile);
+        if (stagedInfo.isSymbolicLink() || !stagedInfo.isFile()) throw new Error('Forge EXTRACT_FILES selected archive entry is not a regular file');
+        await rename(stagedFile, destination.target);
+        promoted.push(destination.target);
+      }
+      for (const executable of executables) {
+        const info = await lstat(executable.target);
+        if (info.isSymbolicLink() || !info.isFile()) throw new Error('Forge EXTRACT_FILES executable target must be a managed regular file');
+        await chmod(executable.target, info.mode | 0o111);
+      }
+      return {
+        task, archive: archiveRaw, extracted: promoted.length, skipped,
+        outputs: promoted.map(target => path.relative(root, target).split(path.sep).join('/')),
+        executableFiles: execRaw, thirdPartyCodeExecuted: false
+      };
+    } catch (error) {
+      for (const target of promoted.reverse()) await rm(target, { force: true }).catch(() => {});
+      throw error;
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  } else if (task === 'MCP_DATA') {
     const inputRaw = parseFlag(args, '--input');
     const outputRaw = parseFlag(args, '--output');
     const key = parseFlag(args, '--key');
