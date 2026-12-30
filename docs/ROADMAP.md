@@ -217,3 +217,8 @@ The read-only processor review now records classpath coordinates, declared input
 ## Forge generated-output verification foundation (in progress)
 
 A native read-only verifier now checks declared processor output files under a managed instance. It rejects traversal, absolute paths, duplicate targets, symlinks, non-regular files and unexpected size bounds; missing outputs are reported explicitly. The verifier does not execute processors or establish that file contents are semantically correct. It is a post-operation validation primitive for a future audited executor, not evidence that Forge is playable.
+
+
+## Forge generated-output verification foundation (in progress)
+
+Added a read-only verifier for expected processor outputs. It checks that each declared output exists as a non-empty regular file inside the managed instance, rejects traversal and symlinked path components, detects duplicate declarations, and enforces configurable size bounds. This is a post-operation integrity check only: no processor is executed or authorized by this verifier. Operation-specific output expectations and a constrained executor remain pending.
