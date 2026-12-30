@@ -9,7 +9,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
@@ -29,18 +28,19 @@ internal data class VyreInputEvent(
 internal class VyreInputBridge {
     private val queue = ConcurrentLinkedQueue<VyreInputEvent>()
     private val sequence = AtomicLong(0)
-    private val pressed = ConcurrentHashMapCompat<String, Boolean>()
+    private val pressed = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    fun press(binding: String) {
-        if (pressed.putIfAbsent(binding)) enqueue(binding, "down")
+    fun press(controlId: String, binding: String) {
+        if (pressed.putIfAbsent(controlId, binding) == null) enqueue(binding, "down")
     }
 
-    fun release(binding: String) {
-        if (pressed.remove(binding)) enqueue(binding, "up")
+    fun release(controlId: String) {
+        val binding = pressed.remove(controlId) ?: return
+        enqueue(binding, "up")
     }
 
     fun releaseAll() {
-        pressed.keys().forEach { release(it) }
+        pressed.keys.toList().forEach { release(it) }
     }
 
     fun drain(maxEvents: Int = 256): List<VyreInputEvent> {
@@ -71,13 +71,6 @@ internal class VyreInputBridge {
         sequence.incrementAndGet()
     }
 
-    private class ConcurrentHashMapCompat<K, V> {
-        private val map = java.util.concurrent.ConcurrentHashMap<K, V>()
-        fun putIfAbsent(key: K): Boolean = map.putIfAbsent(key, true as V) == null
-        fun remove(key: K): Boolean = map.remove(key) != null
-        fun keys(): List<K> = map.keys().toList()
-        fun size(): Int = map.size
-    }
 }
 
 /**
@@ -98,6 +91,7 @@ internal class VyreInputOverlayView(
         val controls = layout.getJSONArray("controls")
         for (index in 0 until controls.length()) {
             val control = controls.getJSONObject(index)
+            val controlId = control.getString("id")
             val binding = control.getString("binding")
             val label = control.optString("label", binding).take(12)
             val button = TextView(context).apply {
@@ -118,12 +112,12 @@ internal class VyreInputOverlayView(
                 setOnTouchListener { view, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            input.press(binding)
+                            input.press(controlId, binding)
                             view.alpha = (opacity + 0.18f).coerceAtMost(1f)
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            input.release(binding)
+                            input.release(controlId)
                             view.alpha = opacity
                             view.performClick()
                             true
