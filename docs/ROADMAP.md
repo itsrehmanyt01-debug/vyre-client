@@ -227,3 +227,10 @@ Added a read-only verifier for expected processor outputs. It checks that each d
 ## Forge processor path manifest (in progress)
 
 Added a non-executable manifest builder that resolves processor tool/classpath Maven coordinates to managed `libraries/` paths and identifies declared `{ROOT}` input/output files. All resolved paths are constrained to the instance-relative namespace; traversal, absolute and malformed paths are rejected. Raw arguments are retained for future task-specific handlers. This is still planning metadata, not a processor executor or proof that inputs exist.
+
+
+### Forge processor input verification
+- The desktop host now inspects each processor tool JAR, classpath JAR and declared ROOT input under the managed instance directory.
+- It rejects traversal, symbolic links, non-regular files and paths resolving outside the instance; reports observed file sizes and SHA-1 hashes.
+- Output destinations are inspected separately and are never created or overwritten by this check.
+- This is a local presence/integrity observation, not proof against a trusted expected checksum. Processor execution remains disabled; no installer-supplied code or command is run.
