@@ -1,0 +1,300 @@
+package com.vyre.client
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.zip.ZipFile
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private val worker = Executors.newSingleThreadExecutor()
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = true
+        web.settings.allowContentAccess = false
+        web.settings.allowFileAccessFromFileURLs = false
+        web.settings.allowUniversalAccessFromFileURLs = false
+        web.settings.javaScriptCanOpenWindowsAutomatically = false
+        web.webChromeClient = WebChromeClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                !request.url.toString().startsWith("file:///android_asset/www/")
+        }
+        web.addJavascriptInterface(AndroidBridge(), "vyreAndroid")
+        setContentView(web)
+        web.loadUrl("file:///android_asset/www/index.html")
+    }
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        web.removeJavascriptInterface("vyreAndroid")
+        web.destroy()
+        super.onDestroy()
+    }
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun getCapabilities(): String = JSONObject()
+            .put("available", true).put("platform", "android")
+            .put("modpackImport", true).put("gameFiles", false)
+            .put("javaRuntime", false).put("launch", false).toString()
+
+        @JavascriptInterface
+        fun importModrinthModpack(url: String, filename: String, sha512: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidModpackImporter(filesDir).import(url, filename, sha512)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Android modpack import failed")
+                }
+            }
+        }
+    }
+
+    private fun dispatch(id: String, success: Boolean, value: String) {
+        val payload = JSONObject().put("success", success).put("value", value)
+        runOnUiThread {
+            val script = "window.__vyreAndroidResolve && window.__vyreAndroidResolve(" +
+                JSONObject.quote(id) + ", " + payload.toString() + ");"
+            web.evaluateJavascript(script, null)
+        }
+    }
+}
+
+private class AndroidModpackImporter(private val appFiles: File) {
+    companion object {
+        private const val MAX_ARCHIVE = 512L * 1024 * 1024
+        private const val MAX_ENTRY = 256L * 1024 * 1024
+        private const val MAX_TOTAL = 1024L * 1024 * 1024
+        private val hosts = setOf("cdn.modrinth.com", "modrinth.com", "github.com",
+            "objects.githubusercontent.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com")
+    }
+
+    fun import(url: String, filename: String, sha512: String): JSONObject {
+        require(filename.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]{0,180}\\.mrpack", RegexOption.IGNORE_CASE))) {
+            "Invalid modpack filename"
+        }
+        require(sha512.matches(Regex("[a-fA-F0-9]{128}"))) { "A valid SHA-512 hash is required" }
+        val root = File(appFiles, "instances/default")
+        val packDir = File(root, "modpacks")
+        ensureDirectory(root)
+        ensureDirectory(packDir)
+        val archive = File(packDir, filename)
+        download(url, archive, MAX_ARCHIVE)
+        require(hash(archive, "SHA-512") == sha512.lowercase(Locale.ROOT)) {
+            "Modpack archive SHA-512 verification failed"
+        }
+
+        ZipFile(archive).use { zip ->
+            val entries = HashMap<String, java.util.zip.ZipEntry>()
+            var total = 0L
+            val enumeration = zip.entries()
+            var count = 0
+            while (enumeration.hasMoreElements()) {
+                val entry = enumeration.nextElement()
+                require(++count <= 10000) { "Modpack contains too many ZIP entries" }
+                val name = safePath(entry.name.removeSuffix("/"))
+                if (name.isEmpty()) continue
+                val key = name.lowercase(Locale.ROOT)
+                require(!entries.containsKey(key)) { "Modpack contains duplicate ZIP paths" }
+                if (!entry.isDirectory) {
+                    require(entry.size in 0..MAX_ENTRY) { "Modpack contains an oversized ZIP entry" }
+                    total += entry.size
+                    require(total <= MAX_TOTAL) { "Modpack expands beyond the allowed size limit" }
+                }
+                entries[key] = entry
+            }
+            val manifestEntry = entries["modrinth.index.json"]
+                ?: throw IllegalArgumentException("This is not a valid Modrinth .mrpack archive")
+            val manifestText = zip.getInputStream(manifestEntry).use { input ->
+                val bytes = input.readNBytes(2 * 1024 * 1024 + 1)
+                require(bytes.size <= 2 * 1024 * 1024) { "Modpack manifest is too large" }
+                bytes.toString(Charsets.UTF_8)
+            }
+            val manifest = JSONObject(manifestText)
+            require(manifest.optInt("formatVersion") == 1 && manifest.optString("game") == "minecraft") {
+                "Unsupported Modrinth modpack format"
+            }
+            val dependencies = manifest.getJSONObject("dependencies")
+            val gameVersion = dependencies.getString("minecraft")
+            require(gameVersion.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+-]{0,127}"))) { "Invalid Minecraft version" }
+            val overrides = safePath(manifest.getString("overrides")) + "/"
+            val installed = ArrayList<String>()
+            var skipped = 0
+            val files = manifest.getJSONArray("files")
+            require(files.length() <= 2000) { "Modpack contains too many file dependencies" }
+
+            for (index in 0 until files.length()) {
+                val item = files.getJSONObject(index)
+                val client = item.optJSONObject("env")?.optString("client", "required") ?: "required"
+                if (client == "optional" || client == "unsupported") { if (client == "optional") skipped++; continue }
+                require(client == "required") { "Unsupported client file requirement" }
+                val relative = safePath(item.getString("path"))
+                val expected = item.getJSONObject("hashes").getString("sha1").lowercase(Locale.ROOT)
+                require(expected.matches(Regex("[a-f0-9]{40}"))) { "Invalid mod dependency SHA-1" }
+                val sources = item.getJSONArray("downloads")
+                require(sources.length() in 1..20) { "Mod dependency has no download source" }
+                val destination = safeDestination(root, relative)
+                if (destination.exists()) {
+                    require(destination.isFile && !destination.isSymbolicLink()) { "Mod destination is unsafe" }
+                    skipped++
+                    continue
+                }
+                ensureDirectory(destination.parentFile!!)
+                val temporary = File(destination.parentFile, destination.name + ".vyre-part")
+                var installedFile = false
+                var lastError: Exception? = null
+                for (sourceIndex in 0 until sources.length()) {
+                    try {
+                        download(sources.getString(sourceIndex), temporary, MAX_ENTRY)
+                        require(hash(temporary, "SHA-1") == expected) { "Mod dependency SHA-1 verification failed" }
+                        require(temporary.renameTo(destination)) { "Could not finalize mod dependency file" }
+                        installedFile = true
+                        installed.add(relative)
+                        break
+                    } catch (error: Exception) {
+                        temporary.delete()
+                        lastError = error
+                    }
+                }
+                if (!installedFile) throw IllegalStateException("Could not download verified mod file: " + relative, lastError)
+            }
+
+            val zipEntries = zip.entries()
+            while (zipEntries.hasMoreElements()) {
+                val entry = zipEntries.nextElement()
+                if (entry.isDirectory || !entry.name.startsWith(overrides)) continue
+                val relative = safePath(entry.name.removePrefix(overrides))
+                val destination = safeDestination(root, relative)
+                if (destination.exists()) {
+                    require(destination.isFile && !destination.isSymbolicLink()) { "Modpack override destination is unsafe" }
+                    skipped++
+                    continue
+                }
+                ensureDirectory(destination.parentFile!!)
+                val temporary = File(destination.parentFile, destination.name + ".vyre-part")
+                zip.getInputStream(entry).use { input ->
+                    FileOutputStream(temporary).use { output ->
+                        val buffer = ByteArray(8192)
+                        var size = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            size += read
+                            require(size <= MAX_ENTRY) { "Modpack override exceeds size limit" }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                require(temporary.renameTo(destination)) { "Could not finalize modpack config file" }
+                installed.add(relative)
+            }
+            return JSONObject().put("name", manifest.optString("name", filename))
+                .put("gameVersion", gameVersion)
+                .put("loader", when {
+                    dependencies.has("fabric-loader") -> "Fabric"
+                    dependencies.has("quilt-loader") -> "Quilt"
+                    dependencies.has("forge") || dependencies.has("neoforge") -> "Forge/NeoForge (not playable yet)"
+                    else -> "Vanilla"
+                })
+                .put("installedFiles", installed.size).put("skippedFiles", skipped)
+                .put("playable", false)
+                .put("message", "Modpack files imported to Android storage. Android Java runtime and Minecraft launch support are still in development.")
+        }
+    }
+
+    private fun safePath(value: String): String {
+        require(value.isNotBlank() && !value.startsWith("/") && !value.contains('\\')) { "Unsafe modpack file path" }
+        require(value.split("/").all { part ->
+            part.isNotBlank() && part != "." && part != ".." && !part.endsWith(".") && !part.endsWith(" ") &&
+                !part.contains(Regex("[<>:\"|?*\\u0000-\\u001f]")) &&
+                !part.matches(Regex("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?"))
+        }) { "Unsafe modpack file path" }
+        return value
+    }
+
+    private fun safeDestination(root: File, relative: String): File {
+        val destination = File(root, relative).canonicalFile
+        require(destination.path.startsWith(root.canonicalPath + File.separator)) { "Modpack path escapes its instance" }
+        return destination
+    }
+
+    private fun ensureDirectory(directory: File) {
+        if (directory.exists()) require(directory.isDirectory && !directory.isSymbolicLink()) { "Android modpack directory is unsafe" }
+        else require(directory.mkdirs()) { "Could not create Android modpack directory" }
+    }
+
+    private fun File.isSymbolicLink(): Boolean = try { canonicalFile.path != absoluteFile.path } catch (_: Exception) { true }
+
+    private fun hash(file: File, algorithm: String): String {
+        val digest = MessageDigest.getInstance(algorithm)
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) { val read = input.read(buffer); if (read < 0) break; digest.update(buffer, 0, read) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun download(source: String, destination: File, maxBytes: Long) {
+        var current = URL(source)
+        for (redirect in 0..5) {
+            require(current.protocol == "https" && current.host.lowercase(Locale.ROOT) in hosts && current.userInfo == null) {
+                "Modpack download URL is not trusted"
+            }
+            val connection = current.openConnection() as HttpURLConnection
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "VYRE-CLIENT-Android")
+            try {
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    require(redirect < 5) { "Too many download redirects" }
+                    current = URL(current, connection.getHeaderField("Location") ?: error("Invalid download redirect"))
+                    continue
+                }
+                require(status in 200..299) { "Modpack download failed (HTTP " + status + ")" }
+                val length = connection.contentLengthLong
+                require(length in 1..maxBytes) { "Modpack download has an unsafe or oversized length" }
+                destination.parentFile?.let { ensureDirectory(it) }
+                FileOutputStream(destination).use { output ->
+                    BufferedInputStream(connection.inputStream).use { input ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            require(total <= maxBytes && total <= length) { "Modpack download exceeded its declared size" }
+                            output.write(buffer, 0, read)
+                        }
+                        require(total == length) { "Modpack download was truncated" }
+                    }
+                }
+                return
+            } finally { connection.disconnect() }
+        }
+        throw IllegalStateException("Could not download modpack")
+    }
+}
