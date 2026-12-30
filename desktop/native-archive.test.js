@@ -119,3 +119,20 @@ test('extracts only explicitly allowlisted archive entries', async t => {
   assert.equal(await readFile(path.join(paths.outputDirectory, 'install_profile.json'), 'utf8'), '{"minecraft":"1.20.1"}');
   await assert.rejects(readFile(path.join(paths.outputDirectory, 'unexpected.bin')));
 });
+
+
+test('extracts only files beneath explicitly allowlisted archive prefixes', async t => {
+  const paths = await fixture(t);
+  await writeFile(paths.archivePath, makeZip([
+    ['config/joined.tsrg', 'mapping', 8],
+    ['config/nested/extra.tsrg', 'extra', 8],
+    ['config-other/ignored.txt', 'ignored', 8],
+    ['unrelated.txt', 'ignored', 0]
+  ]));
+  const result = await extractNativeArchive({ ...paths, includePrefixes: ['config'] });
+  assert.equal(result.extracted, 2);
+  assert.equal(await readFile(path.join(paths.outputDirectory, 'config/joined.tsrg'), 'utf8'), 'mapping');
+  assert.equal(await readFile(path.join(paths.outputDirectory, 'config/nested/extra.tsrg'), 'utf8'), 'extra');
+  await assert.rejects(readFile(path.join(paths.outputDirectory, 'config-other/ignored.txt')));
+  await assert.rejects(readFile(path.join(paths.outputDirectory, 'unrelated.txt')));
+});
