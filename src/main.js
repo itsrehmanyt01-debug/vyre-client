@@ -8,13 +8,16 @@ import { searchCurseForge, getCurseForgeFiles, createCurseForgeInstallFile, getC
 import { getMinecraftManifest } from './services/mojang.js';
 import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
+import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
+import { createForgeProcessorPlan } from './services/forge-processors.js';
+import { resolveForgeProcessorArtifactPlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
-import { getMinecraftLaunchContext } from './services/native-bridge.js';
+import { getMinecraftLaunchContext, inspectForgeInstallerWithNativeHost } from './services/native-bridge.js';
 const app=document.querySelector('#app');
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
@@ -66,11 +69,37 @@ async function versions(){
     try{
      const caps=await getNativeCapabilities();
      const installableLoader=loader.value==='Vanilla'||loader.value==='Fabric';
+     let forgeBuilds=[];
+     if(loader.value==='Forge'){
+       forgeBuilds=await getForgeVersions(b.dataset.v);
+     }
      detail.innerHTML=`<article class="panel install-preview"><div class="section-head"><div><span class="eyebrow">VERSION SELECTED</span><h3>Minecraft ${esc(b.dataset.v)}</h3></div><span class="coming">${caps.available?esc(caps.platform):'BROWSER PREVIEW'}</span></div>
       <p>Prepare official version metadata, inherited libraries and verified game files for this instance.</p>
-      <p class="subnote">Vanilla and Fabric install flows are connected. Fabric uses the official Fabric metadata service and blocks installation unless every Maven library has a verified SHA-1 and exact file size. Forge, NeoForge, Quilt and OptiFine remain unavailable.</p>
-      <p class="subnote">${loader.value==='Vanilla'?'Vanilla installation is selected.':loader.value==='Fabric'?'Fabric installation is selected.':'You selected '+esc(loader.value)+'. This loader is not available yet; choose Vanilla or Fabric.'}</p>
+      <p class="subnote">Vanilla and Fabric installation paths are connected. Forge now has a verified installer download and safe metadata-inspection path, but processor execution and playable Forge installation are not complete. NeoForge, Quilt and OptiFine remain unavailable as automatic loaders.</p>
+      <p class="subnote">${loader.value==='Vanilla'?'Vanilla installation is selected.':loader.value==='Fabric'?'Fabric installation is selected.':loader.value==='Forge'?'Choose an official Forge build to download and inspect its embedded metadata.':'You selected '+esc(loader.value)+'. This loader is not available yet; choose Vanilla, Fabric or Forge inspection.'}</p>
+      ${loader.value==='Forge'?`<label>OFFICIAL FORGE BUILD</label><select id="forge-build">${forgeBuilds.map(item=>'<option value="'+esc(item.forgeVersion)+'">'+esc(item.forgeVersion)+' · '+esc(item.channel)+'</option>').join('')}</select><button class="primary" id="inspect-forge" ${caps.gameFiles&&forgeBuilds.length?'':'disabled'}>DOWNLOAD & INSPECT FORGE</button>`:''}
       <button class="primary" id="install-version" ${caps.gameFiles&&installableLoader?'':'disabled'}>${caps.gameFiles&&installableLoader?'INSTALL '+(loader.value==='Fabric'?'FABRIC':'VANILLA')+' WITH VYRE':'LOADER NOT AVAILABLE'}</button><div class="release-list" id="install-status"></div></article>`;
+     if(loader.value==='Forge'){
+       const inspectButton=$('#inspect-forge'),status=$('#install-status');
+       if(inspectButton)inspectButton.onclick=async()=>{
+         inspectButton.disabled=true;status.textContent='Resolving official Forge installer checksum and size…';
+         try{
+           const forgeVersion=$('#forge-build').value;
+           const descriptor=await resolveForgeInstallerIntegrity(b.dataset.v,forgeVersion);
+           const downloadPlan=createForgeInstallerFilePlan(descriptor,{instanceId:'default'});
+           status.textContent='Downloading verified Forge installer JAR…';
+           const downloaded=await installGameFilesWithNativeHost(downloadPlan);
+           status.textContent='Installer verified. Reading only install_profile.json and version.json…';
+           const archive=await inspectForgeInstallerWithNativeHost({instanceId:'default',gameVersion:b.dataset.v,forgeVersion});
+           const forgeProfile=parseForgeInstallerProfile({...archive,gameVersion:b.dataset.v,forgeVersion});
+           const processorPlan=createForgeProcessorPlan(forgeProfile,{side:'client'});
+           const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
+           status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+forgeProfile.libraries.length+' game libraries validated; '+processorArtifacts.downloads.length+' processor dependencies verified. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
+         }catch(error){status.textContent=error.message;}
+         finally{inspectButton.disabled=false;}
+       };
+     }
+     if(!installableLoader)return;
      $('#install-version').onclick=async()=>{const button=$('#install-version'),status=$('#install-status');button.disabled=true;status.textContent='Preparing verified '+loader.value+' metadata…';try{
        const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
        if(!platform)throw new Error('This native platform is not supported for game file installation.');
