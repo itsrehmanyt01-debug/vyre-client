@@ -39,7 +39,7 @@ const version=$('#version'),loader=$('#loader'),ram=$('#ram');version.value=get(
 function saveProfile(){set('vyre-version',version.value);set('vyre-loader',loader.value);set('vyre-ram',ram.value);$('#ram-value').textContent=Number(ram.value).toLocaleString()+' MB'}
 version.addEventListener('change',saveProfile);loader.addEventListener('change',saveProfile);ram.addEventListener('input',saveProfile);saveProfile();
 const titles={home:'Your next world awaits.',versions:'Choose your Minecraft version.',mods:'Discover projects on Modrinth.',curseforge:'Browse CurseForge projects.',performance:'Tune your performance profile.',accounts:'Manage game accounts.',cosmetics:'Make your character yours.',settings:'Launcher preferences.'};
-function go(p){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));title.textContent=titles[p];home.hidden=p!=='home';work.hidden=p==='home';work.innerHTML='';if(p==='mods')mods();if(p==='curseforge')curseforge();if(p==='versions')versions();if(p==='performance')performance();if(p==='accounts')accounts();if(p==='cosmetics')notice('PLAYER CUSTOMIZATION','Skins & capes','Custom skin and cape management is planned; file changes are not active.');if(p==='settings')settings()}
+function go(p){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));title.textContent=titles[p];home.hidden=p!=='home';work.hidden=p==='home';work.innerHTML='';if(p==='mods')mods();if(p==='curseforge')curseforge();if(p==='versions')versions();if(p==='performance')performance();if(p==='accounts')accounts();if(p==='cosmetics')cosmetics();if(p==='settings')settings()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#play-btn').onclick=async()=>{try{if(!['Vanilla','Fabric','Quilt','NeoForge'].includes(loader.value))throw new Error('The selected '+loader.value+' profile is not installed yet. VYRE currently supports Vanilla, Fabric, Quilt and NeoForge preparation.');const caps=await getNativeCapabilities();if(!caps.launch)throw new Error('Play is available only in a supported native VYRE desktop build.');const profile=getActiveProfile(readProfiles(),get('vyre-active-profile',''));if(!profile)throw new Error('Create or select an offline profile in Accounts first.');if(profile.type!=='offline')throw new Error('This profile type is not supported by the current launch adapter.');const javaExecutable=get('vyre-java-'+version.value,'');if(!javaExecutable)throw new Error('Install this Minecraft version first so VYRE can provision its Java runtime.');const context=await getMinecraftLaunchContext('default',version.value,profile.name);const mainClass=String(context.metadata.mainClass||'');const isFabric=mainClass.startsWith('net.fabricmc.loader.');const isQuilt=mainClass==='org.quiltmc.loader.impl.launch.knot.KnotClient';const isNeoForge=mainClass==='cpw.mods.bootstraplauncher.BootstrapLauncher'&&(String(context.metadata.id||'').toLowerCase().includes('neoforge')||context.metadata.vyreNeoForgeProfile===true);if(loader.value==='NeoForge'&&context.metadata.vyreNeoForgeProcessorsPending)throw new Error('This NeoForge installer requires processor operations. VYRE has safely prepared the files but does not execute installer-supplied processor code yet.');if(loader.value==='Fabric'&&!isFabric)throw new Error('This version is not installed with Fabric. Install the selected Fabric profile first.');if(loader.value==='Quilt'&&!isQuilt)throw new Error('This version is not installed with Quilt. Install the selected Quilt profile first.');if(loader.value==='NeoForge'&&!isNeoForge)throw new Error('This version is not installed with NeoForge. Install the selected NeoForge profile first.');if(loader.value==='Vanilla'&&(isFabric||isQuilt||isNeoForge))throw new Error('This version contains loader metadata. Select the matching loader before launching.');if(loader.value==='Fabric'&&isQuilt)throw new Error('This instance contains Quilt metadata, not Fabric.');if(loader.value==='Quilt'&&isFabric)throw new Error('This instance contains Fabric metadata, not Quilt.');const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':'linux';const launchConfig=createMinecraftLaunchConfig(context.metadata,{platform:{os:platform,arch:'x64'},gameDirectory:context.gameDirectory,assetsDirectory:context.assetsDirectory,nativesDirectory:context.nativesDirectory,clientJar:context.clientJar,librariesDirectory:context.librariesDirectory,javaExecutable,playerName:profile.name,uuid:context.uuid,accessToken:'0',userType:'legacy'});const result=await launchWithNativeHost(launchConfig,{cwd:context.cwd});showProcess(result.processId);note('Minecraft process started: '+result.processId);}catch(e){note(e.message)}};
 function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span class="eyebrow">${k}</span><h3>${h}</h3></div></div><article class="panel notice-panel"><p>${d}</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -381,6 +381,42 @@ function refreshActiveProfile(){
  if(label)label.innerHTML=active?esc(active.name)+'<small>Local offline profile</small>':'Local profile<small>No profile selected</small>';
  if(active&&active.id!==get('vyre-active-profile',''))set('vyre-active-profile',active.id);
 }
+
+function cosmetics(){
+ work.innerHTML=`<div class="section-head"><div><span class="eyebrow">PLAYER CUSTOMIZATION</span><h3>Skin & cape studio</h3></div><span class="coming">LOCAL PREVIEW</span></div>
+ <p class="subnote">Preview your PNG files locally before using them. This preview does not upload, equip or sync cosmetics to Minecraft or your account. Online skin/cape changes require a supported authenticated account integration.</p>
+ <div class="result-grid">
+  <article class="panel"><span class="eyebrow">PLAYER SKIN</span><h3>Skin preview</h3><p>Choose a classic or slim Minecraft skin PNG (64×64 or legacy 64×32).</p><input id="skin-file" type="file" accept="image/png" class="cosmetic-file"><div id="skin-preview" class="cosmetic-preview">Choose a PNG to preview your skin.</div><button class="secondary" id="skin-download" disabled>DOWNLOAD ORIGINAL PNG</button></article>
+  <article class="panel"><span class="eyebrow">CAPE TEXTURE</span><h3>Cape preview</h3><p>Choose a cape texture PNG (64×32). This is a file preview only.</p><input id="cape-file" type="file" accept="image/png" class="cosmetic-file"><div id="cape-preview" class="cosmetic-preview">Choose a PNG to preview your cape.</div><button class="secondary" id="cape-download" disabled>DOWNLOAD ORIGINAL PNG</button></article>
+ </div>
+ <article class="panel notice-panel"><span class="eyebrow">ACCOUNT INTEGRATION</span><h3>Equip skin / cape in-game</h3><p>Not active yet. VYRE still needs secure Microsoft/Ely.by account authentication and the provider-supported skin/cape upload flow. We will not ask for passwords or expose tokens.</p><span class="coming">ONLINE AUTH REQUIRED</span></article>`;
+ const setup=(kind,expected,buttonId)=>{
+  const input=$('#'+kind+'-file'),preview=$('#'+kind+'-preview'),download=$('#'+buttonId);
+  let objectUrl=null;
+  input.onchange=async()=>{
+   download.disabled=true;
+   if(objectUrl)URL.revokeObjectURL(objectUrl);
+   const file=input.files?.[0];if(!file){preview.textContent='No file selected.';return;}
+   if(file.size>2*1024*1024){preview.textContent='File is too large (maximum 2 MB).';input.value='';return;}
+   if(file.type!=='image/png'||!file.name.toLowerCase().endsWith('.png')){preview.textContent='Please choose a PNG image.';input.value='';return;}
+   try{
+    const url=URL.createObjectURL(file),img=new Image();objectUrl=url;
+    img.onload=()=>{
+     if(img.naturalWidth!==expected[0]||img.naturalHeight!==expected[1]){
+      preview.textContent='Wrong dimensions: expected '+expected.join('×')+' px; got '+img.naturalWidth+'×'+img.naturalHeight+'.';URL.revokeObjectURL(url);objectUrl=null;return;
+     }
+     preview.innerHTML='';img.alt=kind==='skin'?'Minecraft skin texture preview':'Minecraft cape texture preview';img.className='cosmetic-image';preview.append(img);
+     download.disabled=false;download.onclick=()=>{const a=document.createElement('a');a.href=url;a.download=file.name;a.click();};
+    };
+    img.onerror=()=>{preview.textContent='Could not read this PNG image.';URL.revokeObjectURL(url);objectUrl=null;};
+    img.src=url;
+   }catch{preview.textContent='Could not preview this image.';}
+  };
+ };
+ setup('skin',[64,64],'skin-download');
+ setup('cape',[64,32],'cape-download');
+}
+
 function accounts(){
  const profiles=readProfiles(),active=getActiveProfile(profiles,get('vyre-active-profile',''));
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">PLAYER IDENTITY</span><h3>Game profiles</h3></div><span class="coming">DEVICE-LOCAL</span></div>
