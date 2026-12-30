@@ -1,0 +1,234 @@
+package com.vyre.client
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** Safe bridge to the app-private Android Java runtime. */
+internal class VyreAndroidJavaRuntimeBridge(private val filesDir: File) {
+    data class Runtime(val home: File, val executable: File, val major: Int, val versionOutput: String)
+
+    fun open(requiredMajor: Int): Runtime {
+        require(requiredMajor in setOf(8, 17, 21, 25)) { "Unsupported Android Java runtime" }
+        val home = File(filesDir, "runtimes/android/java-" + requiredMajor).canonicalFile
+        val java = File(home, "bin/java").canonicalFile
+        require(java.path.startsWith(home.path + File.separator) && java.isFile && java.canExecute()) {
+            "Required Java runtime is not installed or executable"
+        }
+        val output = File(filesDir, ".vyre-java-probe-" + requiredMajor + ".log")
+        try {
+            val process = ProcessBuilder(java.absolutePath, "-version")
+                .directory(filesDir).redirectErrorStream(true).redirectOutput(output).start()
+            if (!process.waitFor(12, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                error("Java runtime probe timed out")
+            }
+            val text = if (output.isFile && output.length() < 16384) output.readText().take(16384) else ""
+            require(process.exitValue() == 0) { "Java runtime failed its version probe" }
+            val detected = Regex("""version\s+"?(?:1\.)?(\d+)""").find(text)
+                ?.groupValues?.get(1)?.toIntOrNull()
+            require(detected == requiredMajor) { "Installed Java runtime does not match Minecraft metadata" }
+            return Runtime(home, java, requiredMajor, text.trim())
+        } finally {
+            output.delete()
+        }
+    }
+}
+
+/**
+ * Resolves official Mojang version metadata into a deterministic launch command.
+ * It does not execute Minecraft until the Android LWJGL/native renderer exists.
+ */
+internal class VyreAndroidGameBootstrap(private val filesDir: File) {
+    private val root = File(filesDir, "instances/default").canonicalFile
+
+    fun prepare(versionId: String, playerName: String): JSONObject {
+        require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid Minecraft version" }
+        require(playerName.matches(Regex("[A-Za-z0-9_]{3,16}"))) { "Offline player name must be 3–16 valid characters" }
+        val versionDir = File(root, "versions/" + versionId).canonicalFile
+        require(versionDir.path.startsWith(root.path + File.separator)) { "Invalid version path" }
+        val metadataFile = File(versionDir, versionId + ".json")
+        val clientJar = File(versionDir, versionId + ".jar")
+        require(metadataFile.isFile && clientJar.isFile) { "Install the selected Minecraft version first" }
+        val metadata = JSONObject(metadataFile.readText(Charsets.UTF_8))
+        require(metadata.optString("id") == versionId) { "Installed version metadata mismatch" }
+
+        val javaMajor = metadata.optJSONObject("javaVersion")?.optInt("majorVersion", 0)
+            ?.takeIf { it > 0 } ?: fallbackJavaMajor(versionId)
+        val runtime = VyreAndroidJavaRuntimeBridge(filesDir).open(javaMajor)
+        val libraries = collectLibraries(metadata)
+        val classpathFiles = (libraries + clientJar).distinctBy { it.canonicalPath }
+        require(classpathFiles.all { it.isFile }) { "A required Minecraft library is missing" }
+        val classpath = classpathFiles.joinToString(File.pathSeparator) { it.absolutePath }
+        require(classpath.length <= 180000) { "Minecraft classpath exceeds safe process limits" }
+
+        val assetId = metadata.optJSONObject("assetIndex")?.optString("id").orEmpty()
+        val assets = File(root, "assets").canonicalFile
+        require(assetId.isNotBlank() && File(assets, "indexes/" + assetId + ".json").isFile) {
+            "Minecraft assets are incomplete"
+        }
+        val gameDir = File(root, "game").canonicalFile
+        if (!gameDir.exists()) require(gameDir.mkdirs()) { "Cannot create game directory" }
+        val uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + playerName).toByteArray(Charsets.UTF_8))
+            .toString().replace("-", "")
+        val replacements = mapOf(
+            "\${auth_player_name}" to playerName,
+            "\${version_name}" to versionId,
+            "\${game_directory}" to gameDir.absolutePath,
+            "\${assets_root}" to assets.absolutePath,
+            "\${assets_index_name}" to assetId,
+            "\${auth_uuid}" to uuid,
+            "\${auth_access_token}" to "0",
+            "\${user_type}" to "legacy",
+            "\${version_type}" to metadata.optString("type", "release"),
+            "\${user_properties}" to "{}",
+            "\${natives_directory}" to File(root, "natives/" + versionId).absolutePath,
+            "\${launcher_name}" to "VYRE",
+            "\${launcher_version}" to "0.1.0"
+        )
+
+        val jvm = JSONArray()
+        val game = JSONArray()
+        val modern = metadata.optJSONObject("arguments")
+        if (modern != null) {
+            appendArguments(modern.optJSONArray("jvm"), jvm, replacements)
+            appendArguments(modern.optJSONArray("game"), game, replacements)
+        } else {
+            jvm.put("-Djava.library.path=" + replacements["\${natives_directory}"])
+            tokenize(metadata.optString("minecraftArguments")).forEach { game.put(expand(it, replacements)) }
+        }
+        jvm.put("-Dfile.encoding=UTF-8")
+        jvm.put("-Djava.awt.headless=true")
+        if (!hasOption(game, "--username")) game.put("--username").put(playerName)
+        if (!hasOption(game, "--uuid")) game.put("--uuid").put(uuid)
+        if (!hasOption(game, "--accessToken")) game.put("--accessToken").put("0")
+
+        val mainClass = metadata.optString("mainClass")
+        require(mainClass.matches(Regex("[A-Za-z0-9_$.]{1,240}"))) { "Invalid Minecraft main class" }
+        val command = JSONArray().put(runtime.executable.absolutePath)
+        for (i in 0 until jvm.length()) command.put(jvm.getString(i))
+        command.put("-cp").put(classpath).put(mainClass)
+        for (i in 0 until game.length()) command.put(game.getString(i))
+
+        return JSONObject()
+            .put("version", versionId)
+            .put("javaMajor", javaMajor)
+            .put("javaExecutable", runtime.executable.absolutePath)
+            .put("javaProbePassed", true)
+            .put("mainClass", mainClass)
+            .put("libraryCount", libraries.size)
+            .put("classpathEntries", classpathFiles.size)
+            .put("jvmArgumentCount", jvm.length())
+            .put("gameArgumentCount", game.length())
+            .put("command", command)
+            .put("accountMode", "offline")
+            .put("launchReady", false)
+            .put("blockedReason", "Android-compatible LWJGL/native window and Minecraft rendering backend is not integrated")
+    }
+
+    private fun collectLibraries(metadata: JSONObject): List<File> {
+        val list = metadata.optJSONArray("libraries") ?: JSONArray()
+        val output = ArrayList<File>()
+        for (i in 0 until list.length()) {
+            val lib = list.optJSONObject(i) ?: continue
+            if (!rulesAllow(lib.optJSONArray("rules"))) continue
+            val path = lib.optJSONObject("downloads")?.optJSONObject("artifact")?.optString("path")
+                ?.takeIf { it.isNotBlank() } ?: mavenPath(lib.optString("name"))
+            if (path.isBlank()) continue
+            val file = File(root, "libraries/" + path).canonicalFile
+            val libRoot = File(root, "libraries").canonicalFile
+            require(file.path.startsWith(libRoot.path + File.separator)) { "Unsafe library path" }
+            if (file.isFile) output.add(file)
+        }
+        return output
+    }
+
+    private fun mavenPath(coordinate: String): String {
+        val p = coordinate.split(":")
+        if (p.size < 3) return ""
+        if (!p[0].matches(Regex("[A-Za-z0-9_.-]+")) ||
+            !p[1].matches(Regex("[A-Za-z0-9_.-]+")) ||
+            !p[2].matches(Regex("[A-Za-z0-9_.+-]+"))) return ""
+        val group = p[0].replace('.', '/')
+        val suffix = if (p.size > 3) "-" + p[3] else ""
+        return group + "/" + p[1] + "/" + p[2] + "/" + p[1] + "-" + p[2] + suffix + ".jar"
+    }
+
+    private fun appendArguments(source: JSONArray?, target: JSONArray, replacements: Map<String, String>) {
+        if (source == null) return
+        for (i in 0 until source.length()) {
+            when (val item = source.opt(i)) {
+                is String -> target.put(expand(item, replacements))
+                is JSONObject -> if (rulesAllow(item.optJSONArray("rules"))) {
+                    when (val value = item.opt("value")) {
+                        is String -> target.put(expand(value, replacements))
+                        is JSONArray -> for (j in 0 until value.length()) {
+                            target.put(expand(value.optString(j), replacements))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun rulesAllow(rules: JSONArray?): Boolean {
+        if (rules == null || rules.length() == 0) return true
+        var allowed = false
+        for (i in 0 until rules.length()) {
+            val rule = rules.optJSONObject(i) ?: continue
+            val os = rule.optJSONObject("os")?.optString("name").orEmpty()
+            val matches = os.isBlank() || os == "linux"
+            if (matches) allowed = rule.optString("action") == "allow"
+        }
+        return allowed
+    }
+
+    private fun expand(value: String, replacements: Map<String, String>): String {
+        var result = value
+        replacements.forEach { (key, replacement) -> result = result.replace(key, replacement) }
+        require(!Regex("""\$\{[^}]+}""").containsMatchIn(result)) { "Unsupported Minecraft argument placeholder" }
+        return result
+    }
+
+    private fun tokenize(value: String): List<String> {
+        val out = ArrayList<String>()
+        val token = StringBuilder()
+        var quoted = false
+        var escaped = false
+        for (c in value) {
+            when {
+                escaped -> { token.append(c); escaped = false }
+                c == '\\' -> escaped = true
+                c == '"' -> quoted = !quoted
+                c.isWhitespace() && !quoted -> {
+                    if (token.isNotEmpty()) { out.add(token.toString()); token.setLength(0) }
+                }
+                else -> token.append(c)
+            }
+        }
+        require(!quoted && !escaped) { "Malformed legacy Minecraft arguments" }
+        if (token.isNotEmpty()) out.add(token.toString())
+        return out
+    }
+
+    private fun hasOption(args: JSONArray, option: String): Boolean {
+        for (i in 0 until args.length()) if (args.optString(i) == option) return true
+        return false
+    }
+
+    private fun fallbackJavaMajor(version: String): Int {
+        val m = Regex("""^(?:1\.)?(\d+)(?:\.(\d+))?""").find(version)
+        val major = m?.groupValues?.get(1)?.toIntOrNull() ?: return 17
+        val minor = m?.groupValues?.get(2)?.toIntOrNull() ?: 0
+        return when {
+            major >= 26 -> 25
+            major == 1 && minor <= 16 -> 8
+            major == 1 && minor == 17 -> 16
+            major == 1 && minor < 20 -> 17
+            major == 1 && minor == 20 && (Regex("""^1\.20\.(\d+)""").find(version)?.groupValues?.get(1)?.toIntOrNull() ?: 99) <= 4 -> 17
+            else -> 21
+        }
+    }
+}
