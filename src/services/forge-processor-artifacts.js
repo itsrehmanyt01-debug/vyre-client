@@ -116,7 +116,7 @@ export function createForgeProcessorDependencyFilePlan(artifactPlan, { instanceI
       !Array.isArray(artifactPlan.downloads) || artifactPlan.downloads.length > 200 ||
       typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
       instanceId === '.' || instanceId === '..' ||
-      typeof gameVersion !== 'string' || !/^1\\.\\d+(?:\\.\\d+)?$/.test(gameVersion)) {
+      typeof gameVersion !== 'string' || !/^1\.\d+(?:\.\d+)?$/.test(gameVersion)) {
     throw new Error('A verified Forge processor artifact plan and safe instance ID are required');
   }
   const seen = new Set();
