@@ -272,3 +272,8 @@ The shared installer prepares the Mojang client/assets/libraries plus the NeoFor
 Added a fail-closed sandbox capability gate and tests. Linux checks whether bubblewrap is installed but deliberately does not treat its presence as proof of isolation; the complete mount policy, network namespace, writable-output allowlist and resource controls still need qualification. Windows remains blocked until a native AppContainer/restricted-token helper is available; Job Objects alone are not sufficient. Resource-limit validation is bounded for the future runner. The execution entry point always refuses to launch processors, so there is no unsafe unsandboxed fallback.
 
 This milestone does not enable Forge processors or make Forge playable. Next work is the audited Linux bubblewrap policy and Windows native isolation helper, followed by installer-specific processor handlers and real install/launch validation.
+
+
+## Forge processor task classification (in progress)
+
+Added a diagnostic task catalogue for the documented InstallerTools task names (including MCP_DATA, mapping, extraction and bundler tasks). The preflight now identifies whether a processor uses the recognized InstallerTools artifact and a known task name, or whether it is unknown/untrusted. Recognition is explicitly not execution permission: all processors remain blocked until each operation has a separately audited implementation and the operating-system sandbox is qualified. No third-party processor JAR is launched by this change.
