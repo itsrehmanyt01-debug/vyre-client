@@ -178,3 +178,43 @@ test('normalizes client/server Forge processor data and rejects malformed values
     forgeVersion: '47.2.0'
   }), /Invalid Forge processor data entry/);
 });
+
+
+test('parses Forge installer tool libraries separately from game libraries', async () => {
+  const { parseForgeInstallerProfile } = await import('./forge-loader.js');
+  const metadata = {
+    id: '1.20.1-forge-47.2.0',
+    inheritsFrom: '1.20.1',
+    mainClass: 'cpw.mods.modlauncher.Launcher',
+    libraries: []
+  };
+  const result = parseForgeInstallerProfile({
+    installProfile: {
+      minecraft: '1.20.1',
+      version: '1.20.1-47.2.0',
+      libraries: [
+        {
+          name: 'net.minecraftforge:installertools:1.4.0',
+          downloads: { artifact: {
+            path: 'net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar',
+            url: 'https://maven.minecraftforge.net/net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar',
+            sha1: 'a'.repeat(40),
+            size: 1024
+          } }
+        },
+        { name: 'net.minecraftforge:unresolved-tool:1.0' }
+      ]
+    },
+    versionMetadata: metadata,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0'
+  });
+  assert.deepEqual(result.processorLibraries, [{
+    coordinate: 'net.minecraftforge:installertools:1.4.0',
+    path: 'net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar',
+    url: 'https://maven.minecraftforge.net/net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar',
+    sha1: 'a'.repeat(40),
+    size: 1024
+  }]);
+  assert.deepEqual(result.unresolvedProcessorLibraries, ['net.minecraftforge:unresolved-tool:1.0']);
+});
