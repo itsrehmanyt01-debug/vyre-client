@@ -152,7 +152,8 @@ export function parseForgeInstallerProfile({
     throw new Error('Forge version metadata JSON is required');
   }
   const expectedId = installProfile.id || profileVersion;
-  if (metadata.id !== expectedId && metadata.id !== profileVersion) {
+  const acceptedIds = new Set([expectedId, profileVersion, `${game}-forge-${forge}`]);
+  if (!acceptedIds.has(metadata.id)) {
     throw new Error('Forge version metadata ID does not match the installer profile');
   }
   if (metadata.inheritsFrom !== game) {
