@@ -9,7 +9,7 @@ test('filters official NeoForge versions for the selected Minecraft version',asy
 });
 test('uses legacy Forge-named NeoForge Maven coordinate for Minecraft 1.20.1',()=>{
  const descriptor=createNeoForgeInstallerDescriptor('1.20.1','1.20.1-47.1.106');
- assert.match(descriptor.url,/net\\/neoforged\\/forge\\/1.20.1-47.1.106\\/forge-1.20.1-47.1.106-installer.jar$/);
+ assert.ok(descriptor.url.includes('/net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106-installer.jar'));
 });
 test('resolves exact installer size and SHA-1 and creates a managed file plan',async()=>{
  const descriptor=createNeoForgeInstallerDescriptor('1.21.1','21.1.172');
