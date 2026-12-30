@@ -15,8 +15,12 @@ function parseVersion(value) {
 }
 
 export function resolveMinecraftJavaRequirement(versionMetadata) {
-  const declared = versionMetadata?.javaVersion?.majorVersion;
-  if (Number.isInteger(declared) && declared >= 8 && declared <= 99) {
+  const declaredMetadata = versionMetadata?.javaVersion;
+  if (declaredMetadata !== undefined && declaredMetadata !== null) {
+    const declared = declaredMetadata?.majorVersion;
+    if (!Number.isInteger(declared) || declared < 8 || declared > 99) {
+      throw new Error('Minecraft metadata contains an invalid Java runtime requirement');
+    }
     return { majorVersion: declared, source: 'mojang-metadata' };
   }
 
