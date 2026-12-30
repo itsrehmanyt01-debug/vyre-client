@@ -138,7 +138,8 @@ export async function extractNativeArchive({ archivePath, outputDirectory, exclu
 
   const results = [];
   for (const entry of entries) {
-    if (excluded.some(prefix => entry.name === prefix || entry.name.startsWith(prefix + '/'))) continue;\n    if (included && !included.has(entry.name)) continue;
+    if (excluded.some(prefix => entry.name === prefix || entry.name.startsWith(prefix + '/'))) continue;
+    if (included && !included.has(entry.name)) continue;
     const destination = path.resolve(root, ...entry.name.split('/'));
     const relative = path.relative(root, destination);
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Native extraction path escapes destination');
