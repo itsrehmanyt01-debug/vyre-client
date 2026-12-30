@@ -67,3 +67,24 @@ Modrinth resource packs and shaders can be installed into their standard instanc
 The desktop Modrinth view supports SHA-512 and byte-size verified installs of compatible Fabric/Quilt mods, resource packs into `resourcepacks/`, and shader packs into `shaderpacks/`. Modrinth modpack releases can be downloaded and verified into `modpacks/` as .mrpack archives. Modrinth .mrpack import parses the manifest, installs required dependencies with SHA-1/size checks, applies client overrides without overwriting existing files, and prepares Vanilla/Fabric/Quilt metadata plus Java. The current workflow imports into the default instance; dedicated multi-instance management and optional-file selection are still pending. Forge/NeoForge packs remain blocked until processor execution is safely sandboxed. Managed files use per-folder ownership receipts; uninstall support is scoped to VYRE-managed files only.
 
 The Cosmetics page supports local pixel painting and PNG export for valid skin/cape texture dimensions. It is not an online account skin/cape uploader.
+
+
+## VYRE Android engine track (in development)
+
+VYRE is implementing its own Android launcher/runtime integration rather than embedding another launcher's application or engine. Minecraft's game code remains the official Mojang-distributed game; VYRE owns the surrounding Java runtime provisioning, version/library installation, loader metadata integration, process lifecycle, Android rendering/input bridge and control editor.
+
+### Implemented foundation
+- VYRE-branded keyboard/mouse control-layout editor in the launcher UI.
+- Default WASD, jump, sneak, sprint, inventory, drop, left-click and right-click layout.
+- Drag-to-position controls, key/mouse binding selection, opacity adjustment, add/remove controls, multiple named layouts, local persistence and default reset.
+- Versioned layout schema with strict bounds, binding allowlist, duplicate-ID checks and layout-count limits.
+
+### Not yet implemented or verified on Android
+- Native in-game overlay attached to a Minecraft rendering surface; the current editor edits and saves layouts only.
+- Android Java 8/17/21 runtime downloads, ABI-specific runtime extraction and verification.
+- Android Minecraft client/library/assets provisioning and launch lifecycle.
+- Android LWJGL/OpenGL rendering bridge and keyboard/mouse event injection.
+- Android Fabric and Quilt installation/launch adapters. Desktop Fabric/Quilt support does not imply Android support.
+- Physical-device gameplay testing across Minecraft versions and GPU/Android combinations.
+
+The runtime compatibility plan targets Java 8 for older Minecraft releases, Java 17 for the 1.17–1.20.4 generation, and Java 21 for 1.20.5+; exact version metadata and platform ABI requirements must still be checked before provisioning. No Android launch capability is advertised until the full runtime, renderer and input path is implemented and tested.
