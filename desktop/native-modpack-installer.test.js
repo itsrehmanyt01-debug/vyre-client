@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { deflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { inspectModrinthModpack } from './native-modpack-installer.js';
 
 function crc32(buffer) {
@@ -61,8 +62,9 @@ async function fixture(t, entries) {
   t.after(() => rm(root, { recursive: true, force: true }));
   const instance = path.join(root, 'instance');
   await mkdir(path.join(instance, 'modpacks'), { recursive: true });
-  await writeFile(path.join(instance, 'modpacks', 'test.mrpack'), makeZip(entries));
-  return instance;
+  const archive = makeZip(entries);
+  await writeFile(path.join(instance, 'modpacks', 'test.mrpack'), archive);
+  return { instance, expectedSha512: createHash('sha512').update(archive).digest('hex') };
 }
 
 test('inspects a valid Modrinth modpack manifest', async t => {
@@ -72,11 +74,11 @@ test('inspects a valid Modrinth modpack manifest', async t => {
     files: [{ path: 'mods/example.jar', hashes: { sha1: 'a'.repeat(40) }, downloads: ['https://cdn.modrinth.com/data/example.jar'] }],
     overrides: 'overrides'
   };
-  const instance = await fixture(t, [
+  const { instance, expectedSha512 } = await fixture(t, [
     ['modrinth.index.json', JSON.stringify(manifest)],
     ['overrides/config/test.txt', 'hello']
   ]);
-  const result = await inspectModrinthModpack({ instanceDirectory: instance, archiveFilename: 'test.mrpack' });
+  const result = await inspectModrinthModpack({ instanceDirectory: instance, archiveFilename: 'test.mrpack', expectedSha512 });
   assert.equal(result.name, 'Test Pack');
   assert.equal(result.gameVersion, '1.20.1');
   assert.equal(result.dependencies['fabric-loader'], '0.15.0');
@@ -93,7 +95,7 @@ test('rejects ZIP path traversal before importing a pack', async t => {
     ['overrides/../../outside.txt', 'nope']
   ]);
   await assert.rejects(
-    inspectModrinthModpack({ instanceDirectory: instance, archiveFilename: 'test.mrpack' }),
+    inspectModrinthModpack({ instanceDirectory: instance, archiveFilename: 'test.mrpack', expectedSha512 }),
     /unsafe file path/
   );
 });
