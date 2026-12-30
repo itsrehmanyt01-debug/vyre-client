@@ -90,7 +90,7 @@ test('rejects ZIP path traversal before importing a pack', async t => {
     formatVersion: 1, game: 'minecraft', versionId: 'bad', name: 'Bad Pack',
     dependencies: { minecraft: '1.20.1' }, files: [], overrides: 'overrides'
   };
-  const instance = await fixture(t, [
+  const { instance, expectedSha512 } = await fixture(t, [
     ['modrinth.index.json', JSON.stringify(manifest)],
     ['overrides/../../outside.txt', 'nope']
   ]);
