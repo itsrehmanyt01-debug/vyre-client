@@ -109,7 +109,8 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
         require(mainClass.matches(Regex("[A-Za-z0-9_$.]{1,240}"))) { "Invalid Minecraft main class" }
         val command = JSONArray().put(runtime.executable.absolutePath)
         for (i in 0 until jvm.length()) command.put(jvm.getString(i))
-        command.put("-cp").put(classpath).put(mainClass)
+        if (!hasOption(jvm, "-cp")) command.put("-cp").put(classpath)
+        command.put(mainClass)
         for (i in 0 until game.length()) command.put(game.getString(i))
 
         return JSONObject()
