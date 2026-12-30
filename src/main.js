@@ -45,36 +45,45 @@ function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span clas
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function mods(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div>
- <div class="searchbar"><input id="q" placeholder="Search Sodium, minimap, shaders…"><select id="kind"><option>mod</option><option>modpack</option><option>shader</option><option>resourcepack</option></select><button class="primary" id="search">SEARCH</button></div>
- <p class="subnote">Browse Modrinth projects. Verified one-click installation is currently available for compatible Java mods in supported desktop builds. Modpacks, resource packs and shaders are discoverable; their install workflows are still being completed.</p>
+ <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
+ <p class="subnote">Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modpacks are downloaded as verified .mrpack archives into the instance modpacks folder; automatic profile import and loader setup are not yet available.</p>
  <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>`;
  const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
  async function run(){
   btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching Modrinth…</article>';
   try{
-   const data=await searchProjects({query:q.value,facets:[[`project_type:${kind.value}`]],limit:18});
+   const type=kind.value,data=await searchProjects({query:q.value,facets:[[`project_type:${type}`]],limit:18});
    if(!data.hits.length){results.innerHTML='<article class="panel">No results found.</article>';return;}
    results.innerHTML=data.hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${esc(p.title.slice(0,1).toUpperCase())}</span><span class="project-type">${esc(p.project_type)}</span></div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p><div class="result-meta">↓ ${Number(p.downloads).toLocaleString()} downloads · ★ ${p.follows}</div><button class="secondary release-btn" data-id="${esc(p.project_id)}" data-slug="${esc(p.slug||p.project_id)}">CHECK RELEASES</button><div class="release-list" id="r-${esc(p.project_id)}"></div></article>`).join('');
    results.querySelectorAll('.release-btn').forEach(button=>button.onclick=async()=>{
     const out=$('#r-'+CSS.escape(button.dataset.id));button.disabled=true;out.textContent='Checking compatible releases…';
     try{
-     const selectedLoader=loader.value==='Vanilla'?[]:[loader.value.toLowerCase()];
-     const releases=await getProjectVersions(button.dataset.id,{gameVersion:version.value,loaders:selectedLoader});
-     const compatible=releases.filter(item=>item.game_versions?.includes(version.value)&&(!selectedLoader.length||item.loaders?.includes(selectedLoader[0])));
-     if(!compatible.length){out.textContent='No exact release for '+version.value+' / '+loader.value+'.';return;}
-     out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-mod-btn" data-index="${index}">VERIFY & INSTALL</button></div>`).join('');
-     out.querySelectorAll('.install-mod-btn').forEach(installButton=>installButton.onclick=async()=>{
-      if(kind.value!=='mod'){note('Direct install is currently enabled for mods only; this project type is browse-only for now.');return;}
-      if(loader.value==='Vanilla'){note('Select Fabric, Quilt, Forge or NeoForge before installing a mod.');return;}
-      if(!['Fabric','Quilt'].includes(loader.value)){note('Mod installation is currently enabled for Fabric and Quilt instances only.');return;}
-      if(!globalThis.confirm('Resolve required dependencies, verify SHA-512 and install this mod into the default instance?'))return;
-      installButton.disabled=true;installButton.textContent='RESOLVING…';
+     const needsLoader=type==='mod',selectedLoader=needsLoader?loader.value.toLowerCase():null;
+     const releases=await getProjectVersions(button.dataset.id,{gameVersion:version.value,loaders:needsLoader&&loader.value!=='Vanilla'?[selectedLoader]:[]});
+     const compatible=releases.filter(item=>item.game_versions?.includes(version.value)&&(!needsLoader||loader.value==='Vanilla'||item.loaders?.includes(selectedLoader)));
+     if(!compatible.length){out.textContent='No compatible release for '+version.value+(needsLoader?' / '+loader.value:'')+'.';return;}
+     out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-content-btn" data-index="${index}">${type==='modpack'?'DOWNLOAD .MRPACK':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL'}</button></div>`).join('');
+     out.querySelectorAll('.install-content-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
+      if(needsLoader&&!['Fabric','Quilt'].includes(loader.value)){note('Select a Fabric or Quilt instance before installing mods.');return;}
+      const selected=compatible[index],file=selected.files?.find(x=>x.primary)||selected.files?.[0];
+      if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0){note('This release has no usable SHA-512 and size metadata.');return;}
+      if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack')){note('This Modrinth release is not a .mrpack archive.');return;}
+      if(!globalThis.confirm(type==='modpack'?'Download and verify this .mrpack archive into the default instance modpacks folder? It will not be imported automatically.':'Verify and install this file into the default Minecraft instance?'))return;
+      installButton.disabled=true;installButton.textContent='VERIFYING…';
       try{
-       const plan=await resolvePerformanceInstallPlan({gameVersion:version.value,loader:loader.value,selectedProjects:[{slug:button.dataset.slug,name:button.closest('.result-card').querySelector('h4').textContent}],getProjectVersions,getVersion:getModrinthVersion});
+       let files;
+       if(type==='mod'){
+        const plan=await resolvePerformanceInstallPlan({gameVersion:version.value,loader:loader.value,selectedProjects:[{slug:button.dataset.slug,name:button.closest('.result-card').querySelector('h4').textContent}],getProjectVersions,getVersion:getModrinthVersion});
+        files=plan.files;
+       }else{
+        files=[{filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,projectId:selected.project_id,versionId:selected.id,gameVersion:version.value}];
+       }
+       const targetDirectory=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':type==='shader'?'shaderpacks':'modpacks';
        installButton.textContent='DOWNLOADING…';
-       const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files:plan.files});
-       installButton.textContent='INSTALLED';note('Installed '+installed.installed+' verified mod file(s), including required dependencies.');
-      }catch(error){installButton.disabled=false;installButton.textContent='RETRY INSTALL';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
+       const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files,targetDirectory});
+       installButton.textContent='SAVED';
+       note(type==='modpack'?'Saved and SHA-512 verified the .mrpack archive. Import/launch workflow is still pending.':'Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
+      }catch(error){installButton.disabled=false;installButton.textContent='RETRY';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
      });
     }catch(error){out.textContent=error.message;}
     finally{button.disabled=false;}
