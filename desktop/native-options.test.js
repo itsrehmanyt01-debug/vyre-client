@@ -40,7 +40,7 @@ test("rejects malformed profile values", async () => {
 test("writes OptiFine-only optionsof.txt and preserves existing OptiFine settings", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-optifine-options-"));
   try {
-    await writeFile(path.join(root, "optionsof.txt"), "ofSmoothFps:true\\nofCustomSky:true\\nofOtherOption:keep\\n");
+    await writeFile(path.join(root, "optionsof.txt"), "ofSmoothFps:true\nofCustomSky:true\nofOtherOption:keep\n");
     const result = await applyOptiFinePerformanceProfile({ instanceDirectory: root, settings: { ofSmoothFps: "false", ofDynamicLights: "0" } });
     const content = await readFile(path.join(root, "optionsof.txt"), "utf8");
     assert.equal(result.updated, 2);
@@ -57,7 +57,7 @@ test("rejects unknown OptiFine keys and symlinked optionsof file", async () => {
   try {
     await assert.rejects(applyOptiFinePerformanceProfile({ instanceDirectory: root, settings: { arbitrary: "true" } }), /Unsupported or unsafe OptiFine option/);
     const external = path.join(root, "external.txt");
-    await writeFile(external, "ofSmoothFps:true\\n");
+    await writeFile(external, "ofSmoothFps:true\n");
     await symlink(external, path.join(root, "optionsof.txt"));
     await assert.rejects(applyOptiFinePerformanceProfile({ instanceDirectory: root, settings: { ofSmoothFps: "false" } }), /OptiFine options file is unsafe/);
   } finally { await rm(root, { recursive: true, force: true }); }
