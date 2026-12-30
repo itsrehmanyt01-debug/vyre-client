@@ -42,3 +42,12 @@ test('malformed processor arguments are rejected', () => {
   assert.throws(() => readForgeProcessorTask(['--task', 42]), /argument list/);
   assert.equal(readForgeProcessorTask(['--task', '../bad']), null);
 });
+
+
+test('recognizes singular mapping task names used by Forge installers without enabling execution',()=>{
+ for(const task of ['CHAIN_MAPPING','MERGE_MAPPING','PROCESS_MINECRAFT_JAR']){
+  const result=classifyForgeProcessorTask('net.minecraftforge:installertools:1.4.0',['--task',task]);
+  assert.equal(result.knownTask,true,task);
+  assert.equal(result.executionEnabled,false,task);
+ }
+});
