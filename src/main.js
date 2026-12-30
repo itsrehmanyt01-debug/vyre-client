@@ -48,10 +48,31 @@ async function mods(){
  <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
  <p class="subnote">${window.vyreAndroid?'Android: .mrpack required mods and client configs can be imported into app storage. Minecraft Java runtime and Play support are still in development.':'Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup.'} Forge/NeoForge packs remain Coming Soon.</p>
  <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>
- <article class="panel notice-panel" id="local-content-import"><span class="eyebrow">YOUR OWN FILES</span><h3>Import local mods & packs</h3><p>Select your own files from this device. Mods use .jar; resource packs and shader packs use .zip. VYRE will not overwrite existing files.</p><div class="searchbar"><select id="local-content-target"><option value="mods">Mods (.jar)</option><option value="resourcepacks">Resource packs (.zip)</option><option value="shaderpacks">Shaders (.zip)</option></select><input id="local-content-files" type="file" multiple><button class="primary" id="local-content-import-btn">IMPORT SELECTED</button></div><div class="release-list" id="local-content-status">Desktop app required. Android file import will be enabled in a later Android build.</div></article>`;
+ <article class="panel notice-panel" id="local-content-import"><span class="eyebrow">YOUR OWN FILES</span><h3>Import local mods & packs</h3><p>Select your own files from this device. Mods use .jar; resource packs and shader packs use .zip. VYRE will not overwrite existing files.</p><div class="searchbar"><select id="local-content-target"><option value="mods">Mods (.jar)</option><option value="resourcepacks">Resource packs (.zip)</option><option value="shaderpacks">Shaders (.zip)</option></select><input id="local-content-files" type="file" multiple><button class="primary" id="local-content-import-btn">IMPORT SELECTED</button></div><div class="release-list" id="local-content-status">Desktop or Android native app required for local file import.</div></article>`;
  const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
  const localImportButton=$('#local-content-import-btn'),localFiles=$('#local-content-files'),localTarget=$('#local-content-target'),localStatus=$('#local-content-status');
- if(window.vyreNative&&typeof window.vyreNative.importLocalContent==='function'){
+ if(window.vyreAndroid&&typeof window.vyreAndroid.pickAndImportLocalContent==='function'){
+  localFiles.hidden=true;
+  localImportButton.onclick=async()=>{
+   localImportButton.disabled=true;localImportButton.textContent='OPENING FILE PICKER…';localStatus.textContent='Choose up to 20 .jar or .zip files from Android storage.';
+   const callbackId='local-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+   try{
+    const result=await new Promise((resolve,reject)=>{
+     window.__vyreAndroidPending=window.__vyreAndroidPending||{};
+     window.__vyreAndroidPending[callbackId]={resolve,reject};
+     window.__vyreAndroidResolve=(id,payload)=>{
+      const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
+      delete window.__vyreAndroidPending[id];
+      if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
+      else pending.reject(new Error(payload?.value||'Android file import failed'));
+     };
+     window.vyreAndroid.pickAndImportLocalContent(localTarget.value,callbackId);
+    });
+    localStatus.textContent='Imported '+result.imported+' file(s) into '+result.targetDirectory+'. '+(result.files||[]).join(', ')+'. '+result.message;
+   }catch(error){localStatus.textContent=error.message;}
+   finally{localImportButton.disabled=false;localImportButton.textContent='IMPORT SELECTED';}
+  };
+ }else if(window.vyreNative&&typeof window.vyreNative.importLocalContent==='function'){
   localImportButton.onclick=async()=>{
    const selected=[...(localFiles.files||[])];if(!selected.length){localStatus.textContent='Choose one or more files first.';return;}
    if(selected.length>20){localStatus.textContent='Choose no more than 20 files at once.';return;}
@@ -70,7 +91,7 @@ async function mods(){
    }catch(error){localStatus.textContent=error.message;}
    finally{localImportButton.disabled=false;localImportButton.textContent='IMPORT SELECTED';}
   };
- }else{localImportButton.disabled=true;localStatus.textContent='Custom local-file import requires the updated desktop build. Android import support is still in development.';}
+ }else{localImportButton.disabled=true;localStatus.textContent='Custom local-file import requires the updated native VYRE build.';}
 
  async function run(){
   btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching Modrinth…</article>';
