@@ -64,6 +64,13 @@ test('reports missing files and rejects symbolic links and traversal', async t =
   await assert.rejects(() => verifyForgeProcessorInputs({ instanceDirectory: root, manifest: unsafe }), /Unsafe Forge processor/);
 });
 
+test('rejects Windows-style backslash paths on every platform', async t => {
+  const root = await fixture(t);
+  const unsafe = manifest();
+  unsafe.steps[0].inputs[0].relativePath = 'versions\\\\1.20.1\\\\client.jar';
+  await assert.rejects(() => verifyForgeProcessorInputs({ instanceDirectory: root, manifest: unsafe }), /Unsafe Forge processor/);
+});
+
 test('rejects executable or malformed manifests', async t => {
   const root = await fixture(t);
   await assert.rejects(() => verifyForgeProcessorInputs({
