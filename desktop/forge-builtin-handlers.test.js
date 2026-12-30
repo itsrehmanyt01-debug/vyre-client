@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, lstat, rm, writeFile, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { runForgeBuiltinProcessorTask } from './forge-builtin-handlers.js';
 
 async function withInstance(run) {
@@ -255,5 +256,76 @@ test('EXTRACT_FILES rejects mismatched pairs, traversal and symlinked output par
         '--from', 'safe.txt', '--to', '{ROOT}/linked/escape.txt'
       ] }), /unsafe/);
     } finally { await rm(outside, { recursive: true, force: true }); }
+  });
+});
+
+
+function makeMojangFetch({ mapping = 'official mappings', mappingUrl = 'https://launcher.mojang.com/v1/objects/test/client.txt', sha1, size } = {}) {
+  const mappingBytes = Buffer.from(mapping);
+  const digest = sha1 ?? createHash('sha1').update(mappingBytes).digest('hex');
+  const expectedSize = size ?? mappingBytes.length;
+  const versionJson = {
+    id: '1.20.1',
+    downloads: {
+      client_mappings: { url: mappingUrl, sha1: digest, size: expectedSize },
+      server_mappings: { url: 'https://launcher.mojang.com/v1/objects/test/server.txt', sha1: digest, size: expectedSize }
+    }
+  };
+  const manifest = {
+    versions: [{ id: '1.20.1', url: 'https://launchermeta.mojang.com/v1/packages/test/1.20.1.json' }]
+  };
+  return async url => {
+    const parsed = new URL(url);
+    let bytes;
+    if (parsed.pathname.endsWith('version_manifest.json')) bytes = Buffer.from(JSON.stringify(manifest));
+    else if (parsed.pathname.endsWith('1.20.1.json')) bytes = Buffer.from(JSON.stringify(versionJson));
+    else if (parsed.pathname.endsWith('client.txt') || parsed.pathname.endsWith('server.txt')) bytes = mappingBytes;
+    else throw new Error('Unexpected test URL ' + url);
+    return { ok: true, url, arrayBuffer: async () => bytes };
+  };
+}
+
+test('DOWNLOAD_MOJMAPS fetches official metadata and verifies mapping SHA-1 and exact size', async () => {
+  await withInstance(async root => {
+    const result = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.neoforged:installertools:2.0.0',
+      args: ['--task', 'DOWNLOAD_MOJMAPS', '--version', '1.20.1', '--side', 'client', '--output', '{ROOT}/config/client.txt'],
+      instanceDirectory: root,
+      fetchImpl: makeMojangFetch()
+    });
+    assert.equal(result.version, '1.20.1');
+    assert.equal(result.side, 'client');
+    assert.equal(result.source, 'official-mojang');
+    assert.equal(await readFile(path.join(root, 'config/client.txt'), 'utf8'), 'official mappings');
+  });
+});
+
+test('DOWNLOAD_MOJMAPS rejects invalid hashes, sizes, versions, sides and untrusted origins', async () => {
+  await withInstance(async root => {
+    const base = {
+      toolCoordinate: 'net.minecraftforge:installertools:1.4.0',
+      instanceDirectory: root
+    };
+    const args = ['--task', 'DOWNLOAD_MOJMAPS', '--version', '1.20.1', '--side', 'client', '--output', '{ROOT}/mapping.txt'];
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args, fetchImpl: makeMojangFetch({ sha1: '0'.repeat(40) }) }), /SHA-1 verification failed/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args, fetchImpl: makeMojangFetch({ size: 999 }) }), /size or SHA-1 verification failed/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: [...args.slice(0, 3), 'not-a-side', ...args.slice(4)], fetchImpl: makeMojangFetch() }), /valid Minecraft version and client\/server side/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args, fetchImpl: makeMojangFetch({ mappingUrl: 'https://evil.example/mappings.txt' }) }), /untrusted client mappings URL/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: [...args.slice(0, 3), '999.0', ...args.slice(4)], fetchImpl: makeMojangFetch() }), /valid Minecraft version/);
+    await assert.rejects(lstat(path.join(root, 'mapping.txt')), { code: 'ENOENT' });
+  });
+});
+
+test('DOWNLOAD_MOJMAPS preserves existing output files', async () => {
+  await withInstance(async root => {
+    const output = path.join(root, 'mapping.txt');
+    await writeFile(output, 'keep this');
+    await assert.rejects(runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.minecraftforge:installertools:1.4.0',
+      args: ['--task', 'DOWNLOAD_MOJMAPS', '--version', '1.20.1', '--side', 'server', '--output', '{ROOT}/mapping.txt'],
+      instanceDirectory: root,
+      fetchImpl: makeMojangFetch()
+    }), /refuses to overwrite/);
+    assert.equal(await readFile(output, 'utf8'), 'keep this');
   });
 });
