@@ -71,6 +71,24 @@ async function mods(){
       if(!globalThis.confirm(type==='modpack'?'Download, verify and import this Modrinth modpack into the default desktop instance? Required mod files and overrides will be installed.':'Verify and install this file into the default Minecraft instance?'))return;
       installButton.disabled=true;installButton.textContent='VERIFYING…';
       try{
+       if(type==='modpack'&&window.vyreAndroid&&typeof window.vyreAndroid.importModrinthModpack==='function'){
+        installButton.textContent='IMPORTING ON ANDROID…';
+        const callbackId='mrpack-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+        const imported=await new Promise((resolve,reject)=>{
+         window.__vyreAndroidPending=window.__vyreAndroidPending||{};
+         window.__vyreAndroidPending[callbackId]={resolve,reject};
+         window.__vyreAndroidResolve=(id,payload)=>{
+          const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
+          delete window.__vyreAndroidPending[id];
+          if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
+          else pending.reject(new Error(payload?.value||'Android modpack import failed'));
+         };
+         window.vyreAndroid.importModrinthModpack(file.url,file.filename,file.hashes.sha512,callbackId);
+        });
+        installButton.textContent='FILES IMPORTED';
+        note('Imported '+imported.name+' for Minecraft '+imported.gameVersion+': '+imported.installedFiles+' files installed, '+imported.skippedFiles+' existing/optional files skipped. '+imported.message);
+        return;
+       }
        if(type==='modpack'){
         installButton.textContent='SAVING ARCHIVE…';
         await installPerformanceModsWithNativeHost({instanceId:'default',files:[{
