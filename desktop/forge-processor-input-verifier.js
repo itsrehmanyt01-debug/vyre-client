@@ -109,7 +109,7 @@ export async function verifyForgeProcessorInputs({ instanceDirectory, manifest }
       toolPath: step.toolPath,
       files,
       outputs,
-      ready: files.every(file => file.exists) && outputs.every(output => output.parentExists),
+      ready: files.every(file => file.exists),
       executionEnabled: false
     });
   }
