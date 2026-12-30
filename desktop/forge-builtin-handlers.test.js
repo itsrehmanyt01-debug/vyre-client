@@ -42,7 +42,7 @@ test('rejects traversal, absolute paths, unknown tasks and unrelated tool artifa
     const base = { toolCoordinate: 'net.minecraftforge:installertools:1.4.0', instanceDirectory: root };
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: ['--task', 'CREATE_DIR', '--target', '{ROOT}/../escape'] }), /Unsafe/);
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: ['--task', 'CREATE_DIR', '--target', '/tmp/escape'] }), /rooted/);
-    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: ['--task', 'MCP_DATA', '--input', 'x'] }), /not implemented/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: ['--task', 'UNRECOGNIZED_TASK'] }), /not implemented/);
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, toolCoordinate: 'com.example:installertools:1.0', args: ['--task', 'CREATE_DIR', '--target', '{ROOT}/safe'] }), /official InstallerTools/);
   });
 });
