@@ -11,13 +11,15 @@ internal class VyreAndroidJavaRuntimeBridge(private val filesDir: File) {
     data class Runtime(val home: File, val executable: File, val major: Int, val versionOutput: String)
 
     fun open(requiredMajor: Int): Runtime {
-        require(requiredMajor in setOf(8, 17, 21, 25)) { "Unsupported Android Java runtime" }
-        val home = File(filesDir, "runtimes/android/java-" + requiredMajor).canonicalFile
+        require(requiredMajor in 8..25) { "Minecraft requires Java $requiredMajor, newer than VYRE's available Android runtimes" }
+        val selectedMajor = listOf(8, 17, 21, 25).firstOrNull { it >= requiredMajor }
+            ?: throw IllegalStateException("No Android Java runtime can satisfy Java $requiredMajor")
+        val home = File(filesDir, "runtimes/android/java-" + selectedMajor).canonicalFile
         val java = File(home, "bin/java").canonicalFile
         require(java.path.startsWith(home.path + File.separator) && java.isFile && java.canExecute()) {
             "Required Java runtime is not installed or executable"
         }
-        val output = File(filesDir, ".vyre-java-probe-" + requiredMajor + ".log")
+        val output = File(filesDir, ".vyre-java-probe-" + selectedMajor + ".log")
         try {
             val process = ProcessBuilder(java.absolutePath, "-version")
                 .directory(filesDir).redirectErrorStream(true).redirectOutput(output).start()
@@ -29,8 +31,10 @@ internal class VyreAndroidJavaRuntimeBridge(private val filesDir: File) {
             require(process.exitValue() == 0) { "Java runtime failed its version probe" }
             val detected = Regex("""version\s+"?(?:1\.)?(\d+)""").find(text)
                 ?.groupValues?.get(1)?.toIntOrNull()
-            require(detected == requiredMajor) { "Installed Java runtime does not match Minecraft metadata" }
-            return Runtime(home, java, requiredMajor, text.trim())
+            require(detected == selectedMajor && detected >= requiredMajor) {
+                "Installed Java runtime cannot satisfy Minecraft's Java $requiredMajor requirement"
+            }
+            return Runtime(home, java, selectedMajor, text.trim())
         } finally {
             output.delete()
         }
