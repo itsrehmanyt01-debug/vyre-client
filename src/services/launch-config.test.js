@@ -46,6 +46,25 @@ test('supports legacy minecraftArguments metadata', () => {
   assert.deepEqual(result.gameArgs, ['--username', 'Player', '--gameDir', options.gameDirectory]);
 });
 
+test('builds a shell-free Quilt client launch configuration from merged loader metadata', () => {
+  const quilt = {
+    id: '1.20.1',
+    mainClass: 'org.quiltmc.loader.impl.launch.knot.KnotClient',
+    libraries: [{ name: 'org.quiltmc:quilt-loader:0.27.1',
+      downloads: { artifact: { path: 'org/quiltmc/quilt-loader/0.27.1/quilt-loader-0.27.1.jar' } } }],
+    arguments: {
+      jvm: ['-Dquilt.loader=true', '-cp', '${classpath}'],
+      game: ['--username', '${auth_player_name}', '--quilt']
+    }
+  };
+  const result = createMinecraftLaunchConfig(quilt, options);
+  assert.equal(result.mainClass, 'org.quiltmc.loader.impl.launch.knot.KnotClient');
+  assert.deepEqual(result.gameArgs, ['--username', 'Player', '--quilt']);
+  assert.ok(result.jvmArgs.includes('-Dquilt.loader=true'));
+  assert.ok(result.args.includes('org.quiltmc.loader.impl.launch.knot.KnotClient'));
+  assert.equal(result.args.includes('&&'), false);
+});
+
 test('rejects missing launch inputs and unsafe library paths', () => {
   assert.throws(() => createMinecraftLaunchConfig(base, { ...options, accessToken: '' }), /accessToken/);
   const unsafe = { ...base, libraries: [{ downloads: { artifact: { path: '../escape.jar' } } }] };
