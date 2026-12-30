@@ -234,3 +234,8 @@ Added a non-executable manifest builder that resolves processor tool/classpath M
 - It rejects traversal, symbolic links, non-regular files and paths resolving outside the instance; reports observed file sizes and SHA-1 hashes.
 - Output destinations are inspected separately and are never created or overwritten by this check.
 - This is a local presence/integrity observation, not proof against a trusted expected checksum. Processor execution remains disabled; no installer-supplied code or command is run.
+
+
+## Forge processor output destination preflight
+
+The native read-only verifier now blocks readiness when a declared output directory does not exist or when the output file already exists. It reports each destination issue as `parent-missing` or `already-exists`, so a future processor handler cannot silently assume it may create directories or overwrite user data. Output paths remain constrained to the managed instance and symlink checks still apply. This is a preflight guard only: processors remain disabled, and no output is created or modified.
