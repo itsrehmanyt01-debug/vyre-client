@@ -20,6 +20,7 @@ const bridge = Object.freeze({
   applyOptiFinePerformance: payload => ipcRenderer.invoke('vyre:performance:optifine', payload),
   extractNativeLibraries: payload => ipcRenderer.invoke('vyre:natives:extract', payload),
   inspectForgeInstaller: payload => ipcRenderer.invoke('vyre:forge:inspect-installer', payload),
+  verifyForgeProcessorInputs: payload => ipcRenderer.invoke('vyre:forge:verify-inputs', payload),
   saveMinecraftVersionMetadata: payload => ipcRenderer.invoke('vyre:version:save', payload)
 });
 
