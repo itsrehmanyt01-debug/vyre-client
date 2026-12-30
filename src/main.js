@@ -59,8 +59,8 @@ async function mods(){
     const out=$('#r-'+CSS.escape(button.dataset.id));button.disabled=true;out.textContent='Checking compatible releases…';
     try{
      const needsLoader=type==='mod',selectedLoader=needsLoader?loader.value.toLowerCase():null;
-     const releases=await getProjectVersions(button.dataset.id,{gameVersion:version.value,loaders:needsLoader&&loader.value!=='Vanilla'?[selectedLoader]:[]});
-     const compatible=releases.filter(item=>item.game_versions?.includes(version.value)&&(!needsLoader||loader.value==='Vanilla'||item.loaders?.includes(selectedLoader)));
+     const releases=await getProjectVersions(button.dataset.id,type==='modpack'?{}:{gameVersion:version.value,loaders:needsLoader&&loader.value!=='Vanilla'?[selectedLoader]:[]});
+     const compatible=releases.filter(item=>type==='modpack'||(item.game_versions?.includes(version.value)&&(!needsLoader||loader.value==='Vanilla'||item.loaders?.includes(selectedLoader))));
      if(!compatible.length){out.textContent='No compatible release for '+version.value+(needsLoader?' / '+loader.value:'')+'.';return;}
      out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-content-btn" data-index="${index}">${type==='modpack'?'DOWNLOAD & IMPORT':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL'}</button></div>`).join('');
      out.querySelectorAll('.install-content-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
