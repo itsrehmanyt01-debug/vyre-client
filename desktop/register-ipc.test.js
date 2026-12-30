@@ -170,3 +170,22 @@ test("routes Vanilla performance settings only to the selected managed instance"
     instanceId: "../escape", settings: { renderDistance: "4" }
   }), /Invalid Vanilla performance profile/);
 });
+
+
+test("routes OptiFine options only to the selected managed instance", async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: "file:///app/index.html", userDataPath: "/tmp/vyre-test",
+    applyOptiFineOptions: async request => { calls.push(request); return { saved: true, updated: Object.keys(request.settings).length }; }
+  });
+  const event = { senderFrame: { url: "file:///app/index.html" } };
+  const result = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyOptiFinePerformance)(event, {
+    instanceId: "default", settings: { ofSmoothFps: "false", ofDynamicLights: "0" }
+  });
+  assert.deepEqual(result, { saved: true, updated: 2 });
+  assert.match(calls[0].instanceDirectory, /instances[\\/]+default$/);
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.applyOptiFinePerformance)(event, {
+    instanceId: "../escape", settings: { ofSmoothFps: "false" }
+  }), /Invalid OptiFine performance profile/);
+});
