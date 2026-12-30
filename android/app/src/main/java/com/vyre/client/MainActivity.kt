@@ -29,6 +29,7 @@ import java.util.zip.ZipFile
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var engineSurface: VyreEngineSurface? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var pendingContentCallback: String? = null
     private var pendingContentTarget: String? = null
@@ -94,7 +95,18 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        engineSurface?.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (engineSurface != null && web.parent == null) engineSurface?.onResume()
+    }
+
     override fun onDestroy() {
+        engineSurface?.onPause()
         worker.shutdownNow()
         web.removeJavascriptInterface("vyreAndroid")
         web.destroy()
@@ -112,7 +124,37 @@ class MainActivity : Activity() {
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
             .put("forgeLaunch", false).put("neoForgeLaunch", false)
+            .put("enginePreview", true).put("glesVersion", 2)
             .put("runtimeDiagnostics", true).put("deviceAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown").toString()
+
+        @JavascriptInterface
+        fun openVyreEnginePreview(callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            runOnUiThread {
+                try {
+                    val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
+                    setContentView(surface)
+                    surface.onResume()
+                    dispatch(callbackId, true, JSONObject()
+                        .put("renderer", "VYRE GLES2 preview")
+                        .put("surfaceReady", true)
+                        .put("minecraftRendering", false)
+                        .put("message", "Native VYRE render surface started. This preview is not Minecraft gameplay.").toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not start VYRE renderer preview")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun closeVyreEnginePreview(callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            runOnUiThread {
+                engineSurface?.onPause()
+                setContentView(web)
+                dispatch(callbackId, true, "VYRE renderer preview closed")
+            }
+        }
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
