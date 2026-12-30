@@ -107,7 +107,7 @@ class MainActivity : Activity() {
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
             .put("nativeInputOverlay", false).put("androidGameRuntime", false).put("renderingBridge", false)
-            .put("gameFiles", false)
+            .put("gameFiles", true).put("androidGameFileInstall", true)
             .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
@@ -141,6 +141,19 @@ class MainActivity : Activity() {
                     dispatch(callbackId, true, result.toString())
                 } catch (error: Exception) {
                     dispatch(callbackId, false, error.message ?: "Android Java runtime installation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun installMinecraftVersion(versionId: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidMinecraftInstaller(filesDir).install(versionId)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Minecraft game file installation failed")
                 }
             }
         }
