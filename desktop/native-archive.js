@@ -85,7 +85,8 @@ export async function extractNativeArchive({ archivePath, outputDirectory, exclu
   await mkdir(root, { recursive: true });
   const rootInfo = await lstat(root);
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Native extraction root must be a real directory');
-  const excluded = excludes.map(safeArchivePath);\n  const included = includes === null ? null : new Set(includes.map(safeArchivePath));
+  const excluded = excludes.map(safeArchivePath);
+  const included = includes === null ? null : new Set(includes.map(safeArchivePath));
   const seen = new Set();
   const entries = [];
   let cursor = centralOffset;
