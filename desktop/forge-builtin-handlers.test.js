@@ -261,15 +261,16 @@ test('EXTRACT_FILES rejects mismatched pairs, traversal and symlinked output par
 
 
 
-function makeBundlerEntries({ payload = 'nested server jar', listedHash, listedPath = '1.20.1/server-1.20.1.jar', format = '1.0' } = {}) {
+function makeBundlerEntries({ payload = 'nested server jar', listedHash, listedPath = '1.20.1/server-1.20.1.jar', format = '1.0', includePayload = true } = {}) {
   const bytes = Buffer.from(payload);
   const hash = listedHash ?? createHash('sha256').update(bytes).digest('hex');
-  return [
+  const entries = [
     ['META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\r\nBundler-Format: ' + format + '\r\n\r\n'],
     ['META-INF/versions.list', hash + '\t1.20.1\t' + listedPath + '\n'],
-    ['META-INF/versions/' + listedPath, bytes],
     ['META-INF/unrelated.txt', 'must not extract']
   ];
+  if (includePayload) entries.push(['META-INF/versions/' + listedPath, bytes]);
+  return entries;
 }
 
 test('BUNDLER_EXTRACT verifies and extracts only the declared main version JAR', async () => {
@@ -308,7 +309,7 @@ test('BUNDLER_EXTRACT rejects bad format, hashes, unsafe paths, missing payload 
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /Bundler-Format 1.0/);
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '../escape.jar' })));
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /unsafe bundled JAR path|Unsafe path in native archive/);
-    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '1.20.1/missing.jar' })));
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '1.20.1/missing.jar', includePayload: false })));
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /selected version JAR is missing/);
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries()));
     await mkdir(path.join(root, 'out'), { recursive: true });
