@@ -1,4 +1,15 @@
 const FORGE_MAVEN_ROOT = 'https://maven.minecraftforge.net/';
+const NEOFORGE_MAVEN_ROOT = 'https://maven.neoforged.net/releases/';
+
+function repositoryForGroup(group) {
+  if (group === 'net.minecraftforge' || group.startsWith('net.minecraftforge.')) {
+    return { root: FORGE_MAVEN_ROOT, source: 'official-forge-maven' };
+  }
+  if (group === 'net.neoforged' || group.startsWith('net.neoforged.')) {
+    return { root: NEOFORGE_MAVEN_ROOT, source: 'official-neoforged-maven' };
+  }
+  throw new Error('No approved official Forge/NeoForge Maven repository for processor coordinate');
+}
 
 function parseCoordinate(coordinate) {
   if (typeof coordinate !== 'string' || coordinate.length > 300) {
@@ -10,16 +21,17 @@ function parseCoordinate(coordinate) {
     throw new Error('Invalid Forge processor dependency coordinate');
   }
   const [group, artifact, version, classifier] = parts;
+  const repository = repositoryForGroup(group);
   const groupPath = group.split('.').join('/');
   const filename = artifact + '-' + version + (classifier ? '-' + classifier : '') + '.jar';
   const path = groupPath + '/' + artifact + '/' + version + '/' + filename;
-  return { coordinate, path, url: new URL(path, FORGE_MAVEN_ROOT).href };
+  return { coordinate, path, url: new URL(path, repository.root).href, source: repository.source };
 }
 
 /** Build a canonical Forge Maven artifact descriptor from a validated coordinate. */
 export function createForgeProcessorLibraryDescriptor(coordinate) {
   const descriptor = parseCoordinate(coordinate);
-  return { ...descriptor, sha1Url: descriptor.url + '.sha1', source: 'official-forge-maven' };
+  return { ...descriptor, sha1Url: descriptor.url + '.sha1' };
 }
 
 /**
