@@ -35,10 +35,15 @@ internal class VyreEngineCore(
         worker.execute {
             try {
                 gameBackend.initialize()
-                state.set(State.RUNNING)
+                if (state.get() == State.STARTING) state.set(State.RUNNING)
                 val tickNanos = 1_000_000_000L / TICKS_PER_SECOND
                 var nextTick = System.nanoTime()
-                while (state.get() == State.RUNNING) {
+                while (state.get() == State.RUNNING || state.get() == State.PAUSED) {
+                    if (state.get() == State.PAUSED) {
+                        TimeUnit.MILLISECONDS.sleep(10)
+                        nextTick = System.nanoTime() + tickNanos
+                        continue
+                    }
                     input.drain().forEach { event ->
                         gameBackend.onInput(event)
                         deliveredInputEvents++
