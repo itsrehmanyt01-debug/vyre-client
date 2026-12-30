@@ -212,3 +212,8 @@ This closes an observability gap before designing an executor. It is not a sandb
 ## Forge processor output-path audit (in progress)
 
 The read-only processor review now records classpath coordinates, declared input arguments and output targets. It recognizes output paths rooted at the managed instance placeholder and flags traversal or unresolved/absolute output locations for manual review. Inline task/output flags are also reported. This remains an inventory only: every processor stays blocked, no installer code is executed, and a recognized managed path is not proof that the processor is safe. An audited operation-specific executor and real Forge launch validation are still required.
+
+
+## Forge generated-output verification foundation (in progress)
+
+A native read-only verifier now checks declared processor output files under a managed instance. It rejects traversal, absolute paths, duplicate targets, symlinks, non-regular files and unexpected size bounds; missing outputs are reported explicitly. The verifier does not execute processors or establish that file contents are semantically correct. It is a post-operation validation primitive for a future audited executor, not evidence that Forge is playable.
