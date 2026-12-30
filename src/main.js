@@ -78,7 +78,7 @@ async function mods(){
          projectId:selected.project_id,versionId:selected.id,gameVersion:version.value
         }],targetDirectory:'modpacks'});
         installButton.textContent='READING MANIFEST…';
-        const pack=await inspectModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename});
+        const pack=await inspectModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename,expectedSha512:file.hashes.sha512});
         const gameVersion=pack.gameVersion,dependencies=pack.dependencies||{};
         let packLoader='Vanilla',fabricProfile=null,quiltProfile=null;
         if(dependencies.forge||dependencies.neoforge){
@@ -126,7 +126,7 @@ async function mods(){
         set('vyre-java-'+gameVersion,runtimeResult.javaExecutable);
         installButton.textContent='INSTALLING MODPACK CONTENT…';
         const imported=await installModrinthModpackWithNativeHost({
-         instanceId:'default',archiveFilename:file.filename,expectedGameVersion:gameVersion
+         instanceId:'default',archiveFilename:file.filename,expectedGameVersion:gameVersion,expectedSha512:file.hashes.sha512
         });
         installButton.textContent='IMPORTED';
         note('Imported '+pack.name+': '+imported.downloaded+' mods/files and '+imported.installedOverrides+' config files. '+imported.optionalSkipped+' optional files skipped. '+gameResult.installed+' game files and Java '+runtimePlan.majorVersion+' ready. Choose your offline profile and Play.');
