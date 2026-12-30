@@ -2,7 +2,7 @@ import './style.css';
 import { searchProjects, getProjectVersions, getVersion as getModrinthVersion } from './services/modrinth.js';
 import { getSuggestedMods } from './data/performance-presets.js';
 import { getPerformanceProfileSlugs, PERFORMANCE_PROFILE_LABELS } from './data/performance-profiles.js';
-import { VANILLA_PROFILE_LABELS, getVanillaPerformanceProfile, getOptiFineInstallInfo } from './services/vanilla-performance.js';
+import { VANILLA_PROFILE_LABELS, getVanillaPerformanceProfile, getOptiFinePerformanceProfile, getOptiFineInstallInfo } from './services/vanilla-performance.js';
 import { resolvePerformanceInstallPlan } from './services/performance-engine.js';
 import { searchCurseForge, getCurseForgeFiles, createCurseForgeInstallFile, getCurseForgeLoaderType, CURSEFORGE_PROXY_CONFIGURED } from './services/curseforge.js';
 import { getMinecraftManifest } from './services/mojang.js';
@@ -10,7 +10,7 @@ import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
@@ -147,12 +147,12 @@ async function performance(){
   const info=getOptiFineInstallInfo(selectedVersion);
   work.innerHTML='<div class="section-head"><div><span class="eyebrow">OPTIFINE COMPATIBILITY</span><h3>Minecraft '+esc(info.gameVersion)+'</h3></div><span class="coming">OFFICIAL SOURCE</span></div><article class="panel notice-panel"><h3>OptiFine installer route</h3><p>OptiFine publishes separate installer JARs for supported Minecraft versions. Check the exact '+esc(info.gameVersion)+' section on the official downloads page and choose its matching release.</p><a class="secondary" href="'+esc(info.downloadsUrl)+'" target="_blank" rel="noopener noreferrer">OPEN OFFICIAL OPTIFINE DOWNLOADS ↗</a><p class="subnote">'+esc(info.note)+'</p><span class="coming">AUTOMATIC INSTALL · NOT YET IMPLEMENTED</span></article><article class="panel"><h3>OptiFine graphics profiles</h3><p>These profiles update the selected version’s options.txt in the default VYRE instance. First install the exact matching OptiFine release into that same instance; this action does not install OptiFine.</p><div class="result-grid" id="optifine-profiles">'+VANILLA_PROFILE_LABELS.map(profile=>'<article class="result-card"><span class="project-type">OPTIFINE SETTINGS</span><h4>'+esc(profile.label)+'</h4><p>'+esc(profile.description)+'</p><button class="primary optifine-profile-apply" data-profile="'+esc(profile.id)+'">APPLY PROFILE</button></article>').join('')+'</div><div class="release-list" id="optifine-profile-status">Install OptiFine manually first, then choose a profile.</div></article><article class="panel"><h3>Compatibility rules</h3><p>OptiFine is not a Fabric loader. Keep it in its own clean Vanilla-derived instance. Forge compatibility depends on the exact OptiFine/Forge pair listed by the OptiFine release.</p></article>';
   work.querySelectorAll('.optifine-profile-apply').forEach(button=>button.onclick=async()=>{
-   const profile=getVanillaPerformanceProfile(selectedVersion,button.dataset.profile);
+   const profile=getOptiFinePerformanceProfile(selectedVersion,button.dataset.profile);
    const preview=Object.entries(profile.settings).map(([key,value])=>key+': '+value).join(' · ');
    const status=document.querySelector('#optifine-profile-status');
    if(!globalThis.confirm('Apply '+button.textContent+' options to the default '+selectedVersion+' instance? Make sure the matching OptiFine version is already installed there.'))return;
    button.disabled=true;button.textContent='APPLYING…';status.textContent='Writing version-compatible graphics settings…';
-   try{const result=await applyVanillaPerformanceWithNativeHost({instanceId:'default',settings:profile.settings});status.textContent='Applied '+result.updated+' settings. '+preview;button.textContent='APPLIED';note('OptiFine-compatible '+profile.profile+' settings applied.');}
+   try{const result=await applyOptiFinePerformanceWithNativeHost({instanceId:'default',settings:profile.settings});status.textContent='Applied '+result.updated+' OptiFine settings to optionsof.txt. '+preview;button.textContent='APPLIED';note('OptiFine '+profile.profile+' settings applied.');}
    catch(error){status.textContent=error.message;button.disabled=false;button.textContent='RETRY APPLY';}
   });
   return;
