@@ -42,3 +42,16 @@ export function getOptiFineInstallInfo(gameVersion) {
     note: "OptiFine releases and installer links are published on the official downloads page. VYRE does not scrape ad redirects or execute an unverified installer JAR."
   };
 }
+
+
+const OPTIFINE_PROFILES = {
+  balanced: { ofSmoothFps: "false", ofSmoothWorld: "true", ofLazyChunkLoading: "true", ofChunkUpdates: "1", ofDynamicUpdates: "false", ofAnimatedWater: "0", ofAnimatedLava: "0", ofRain: "3", ofClouds: "3", ofTrees: "1", ofDroppedItems: "1", ofConnectedTextures: "1", ofNaturalTextures: "false", ofCustomSky: "false", ofRandomEntities: "false", ofDynamicLights: "1" },
+  maxFps: { ofSmoothFps: "false", ofSmoothWorld: "true", ofLazyChunkLoading: "true", ofChunkUpdates: "1", ofDynamicUpdates: "false", ofAnimatedWater: "0", ofAnimatedLava: "0", ofRain: "3", ofClouds: "3", ofTrees: "1", ofDroppedItems: "1", ofConnectedTextures: "1", ofNaturalTextures: "false", ofCustomSky: "false", ofRandomEntities: "false", ofDynamicLights: "0" },
+  lowMemory: { ofSmoothFps: "false", ofSmoothWorld: "true", ofLazyChunkLoading: "true", ofChunkUpdates: "1", ofDynamicUpdates: "false", ofAnimatedWater: "0", ofAnimatedLava: "0", ofRain: "3", ofClouds: "3", ofTrees: "1", ofDroppedItems: "1", ofConnectedTextures: "1", ofNaturalTextures: "false", ofCustomSky: "false", ofRandomEntities: "false", ofDynamicLights: "0" }
+};
+export function getOptiFinePerformanceProfile(gameVersion, profile) {
+  const vanilla = getVanillaPerformanceProfile(gameVersion, profile);
+  const settings = { ...OPTIFINE_PROFILES[profile] };
+  if (!settings) throw new Error("Unknown OptiFine performance profile");
+  return { gameVersion, profile, settings, format: "optifine-options" };
+}
