@@ -17,7 +17,7 @@ import { createForgeProcessorPathManifest } from './services/forge-processor-pat
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess, inspectModrinthModpackWithNativeHost, installModrinthModpackWithNativeHost } from './services/native-bridge.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess, inspectModrinthModpackWithNativeHost, installModrinthModpackWithNativeHost, importLocalContentWithNativeHost } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
@@ -47,8 +47,31 @@ async function mods(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div>
  <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
  <p class="subnote">${window.vyreAndroid?'Android: .mrpack required mods and client configs can be imported into app storage. Minecraft Java runtime and Play support are still in development.':'Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup.'} Forge/NeoForge packs remain Coming Soon.</p>
- <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>`;
+ <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>
+ <article class="panel notice-panel" id="local-content-import"><span class="eyebrow">YOUR OWN FILES</span><h3>Import local mods & packs</h3><p>Select your own files from this device. Mods use .jar; resource packs and shader packs use .zip. VYRE will not overwrite existing files.</p><div class="searchbar"><select id="local-content-target"><option value="mods">Mods (.jar)</option><option value="resourcepacks">Resource packs (.zip)</option><option value="shaderpacks">Shaders (.zip)</option></select><input id="local-content-files" type="file" multiple><button class="primary" id="local-content-import-btn">IMPORT SELECTED</button></div><div class="release-list" id="local-content-status">Desktop app required. Android file import will be enabled in a later Android build.</div></article>
  const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
+ const localImportButton=$('#local-content-import-btn'),localFiles=$('#local-content-files'),localTarget=$('#local-content-target'),localStatus=$('#local-content-status');
+ if(window.vyreNative&&typeof window.vyreNative.importLocalContent==='function'){
+  localImportButton.onclick=async()=>{
+   const selected=[...(localFiles.files||[])];if(!selected.length){localStatus.textContent='Choose one or more files first.';return;}
+   if(selected.length>20){localStatus.textContent='Choose no more than 20 files at once.';return;}
+   localImportButton.disabled=true;localImportButton.textContent='IMPORTING…';localStatus.textContent='Reading selected files…';
+   try{
+    const files=[];
+    for(const file of selected){
+     if(file.size>128*1024*1024)throw new Error(file.name+' is larger than 128 MB.');
+     const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+     for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+     files.push({filename:file.name,base64:btoa(binary)});
+    }
+    const result=await importLocalContentWithNativeHost({instanceId:'default',targetDirectory:localTarget.value,files});
+    localStatus.textContent='Imported '+result.imported+' file(s) into '+result.targetDirectory+'. '+result.files.join(', ');
+    localFiles.value='';
+   }catch(error){localStatus.textContent=error.message;}
+   finally{localImportButton.disabled=false;localImportButton.textContent='IMPORT SELECTED';}
+  };
+ }else{localImportButton.disabled=true;localStatus.textContent='Custom local-file import requires the updated desktop build. Android import support is still in development.';}
+
  async function run(){
   btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching Modrinth…</article>';
   try{
