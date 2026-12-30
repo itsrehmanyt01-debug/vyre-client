@@ -10,6 +10,7 @@ import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
+import { createForgeProcessorPreflight } from './services/forge-processor-preflight.js';
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
@@ -93,6 +94,8 @@ async function versions(){
            const archive=await inspectForgeInstallerWithNativeHost({instanceId:'default',gameVersion:b.dataset.v,forgeVersion});
            const forgeProfile=parseForgeInstallerProfile({...archive,gameVersion:b.dataset.v,forgeVersion});
            const processorPlan=createForgeProcessorPlan(forgeProfile,{side:'client'});
+           const processorReview=createForgeProcessorPreflight(processorPlan);
+           status.textContent=processorReview.summary+' Reviewed '+processorReview.operationCount+' operation(s); execution remains disabled.';
            const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
            if(processorArtifacts.downloads.length){
              status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies…';
