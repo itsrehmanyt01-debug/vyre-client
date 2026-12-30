@@ -170,7 +170,7 @@ export function parseForgeInstallerProfile({
     const url = requireHttps(artifact.url, 'Forge library artifact');
     if (url.search || url.hash || !/^[a-f0-9]{40}$/i.test(artifact.sha1 || '') ||
         !Number.isSafeInteger(artifact.size) || artifact.size <= 0 ||
-        typeof artifact.path !== 'string' || artifact.path.includes('\\\\') || artifact.path.startsWith('/') ||
+        typeof artifact.path !== 'string' || artifact.path.includes('\\') || artifact.path.startsWith('/') ||
         artifact.path.split('/').some(part => !part || part === '.' || part === '..')) {
       throw new Error(`Forge library integrity metadata is invalid: ${library.name}`);
     }
