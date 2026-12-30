@@ -190,26 +190,26 @@ export async function saveVersionMetadataWithNativeHost({ instanceId, versionId,
 
 
 /** Install a pre-verified Modrinth performance plan into a managed instance. */
-export async function installPerformanceModsWithNativeHost({ instanceId, files } = {}) {
+export async function installPerformanceModsWithNativeHost({ instanceId, files, targetDirectory = 'mods' } = {}) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.installPerformanceMods !== 'function') {
     throw new Error('Native performance mod installer is available only in a supported VYRE desktop build.');
   }
-  if (typeof instanceId !== 'string' || !Array.isArray(files) || !files.length) {
+  if (typeof instanceId !== 'string' || !Array.isArray(files) || !files.length || !['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory)) {
     throw new Error('A valid instance and verified performance mod file list are required');
   }
-  return bridge.installPerformanceMods({ instanceId, files });
+  return bridge.installPerformanceMods({ instanceId, files, targetDirectory });
 }
 
 
 /** Remove only unchanged performance mods recorded in the native ownership receipt. */
-export async function uninstallPerformanceModsWithNativeHost({instanceId}={}) {
+export async function uninstallPerformanceModsWithNativeHost({instanceId,targetDirectory='mods'}={}) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.uninstallPerformanceMods !== 'function') {
     throw new Error('Managed performance mod removal is available only in a supported VYRE desktop build.');
   }
   if (typeof instanceId !== 'string' || !instanceId) throw new Error('A valid instance is required');
-  return bridge.uninstallPerformanceMods({ instanceId });
+  return bridge.uninstallPerformanceMods({ instanceId, targetDirectory });
 }
 
 
