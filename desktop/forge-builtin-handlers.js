@@ -226,20 +226,20 @@ export async function runForgeBuiltinProcessorTask({
         throw new Error('Forge BUNDLER_EXTRACT bundle is missing valid manifest or versions.list metadata');
       }
       const manifest = await readFile(manifestPath, 'utf8');
-      const format = manifest.split(/\\r?\\n/).find(line => /^Bundler-Format:/i.test(line));
+      const format = manifest.split(/\r?\n/).find(line => /^Bundler-Format:/i.test(line));
       if (!format || format.split(':').slice(1).join(':').trim() !== '1.0') {
         throw new Error('Forge BUNDLER_EXTRACT only supports Bundler-Format 1.0');
       }
-      const rows = (await readFile(listPath, 'utf8')).split(/\\r?\\n/).filter(Boolean);
+      const rows = (await readFile(listPath, 'utf8')).split(/\r?\n/).filter(Boolean);
       if (!rows.length || rows.length > 1000) throw new Error('Forge BUNDLER_EXTRACT versions.list is empty or too large');
       const entries = rows.map(line => {
-        const fields = line.split('\\t');
+        const fields = line.split('\t');
         if (fields.length !== 3 || !/^[a-f0-9]{64}$/i.test(fields[0]) ||
             !/^[A-Za-z0-9_.+-]{1,256}$/.test(fields[1])) {
           throw new Error('Forge BUNDLER_EXTRACT contains an invalid versions.list row');
         }
         const archivePath = fields[2];
-        if (!archivePath || archivePath.length > 1024 || archivePath.includes('\\\\') ||
+        if (!archivePath || archivePath.length > 1024 || archivePath.includes('\\') ||
             archivePath.startsWith('/') || /^[a-z]:/i.test(archivePath) ||
             archivePath.split('/').some(part => !part || part === '.' || part === '..')) {
           throw new Error('Forge BUNDLER_EXTRACT contains an unsafe bundled JAR path');
