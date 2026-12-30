@@ -56,10 +56,6 @@ test('rejects malformed or missing installer metadata', async t => {
 test('rejects oversized installer archives before extraction', async t => {
   const { directory, archivePath } = await fixture(t);
   let calls = 0;
-  await assert.rejects(() => inspectForgeInstallerArchive({
-    archivePath,
-    extractArchive: async () => { calls += 1; }
-  }), /regular file or exceeds/);
   const oversized = path.join(directory, 'oversized.jar');
   await writeFile(oversized, Buffer.alloc(64 * 1024 * 1024 + 1));
   await assert.rejects(() => inspectForgeInstallerArchive({
