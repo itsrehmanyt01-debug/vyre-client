@@ -31,7 +31,10 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
         )
     }
 
+    private var downloadedTotal = 0L
+
     fun install(versionId: String): JSONObject {
+        downloadedTotal = 0L
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid Minecraft version ID" }
         val root = File(appFiles, "instances/default")
         ensureDirectory(root)
@@ -147,6 +150,8 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
 
     private fun downloadVerified(url: String, target: File, expectedSha1: String, expectedSize: Long) {
         if (target.isFile && target.length() == expectedSize && sha1(target) == expectedSha1.lowercase(Locale.ROOT)) return
+        downloadedTotal += expectedSize
+        require(downloadedTotal <= MAX_TOTAL) { "Minecraft installation exceeds the 3 GiB safety limit" }
         ensureDirectory(target.parentFile ?: error("Invalid Minecraft target directory"))
         val temp = File(target.parentFile, target.name + ".vyre-part")
         if (temp.exists()) temp.delete()
