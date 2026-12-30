@@ -18,6 +18,7 @@ const bridge = Object.freeze({
   installModrinthModpack: payload => ipcRenderer.invoke('vyre:modpack:install', payload),
   installPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:install', payload),
   uninstallPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:uninstall', payload),
+  importLocalContent: payload => ipcRenderer.invoke('vyre:content:import-local', payload),
   applyVanillaPerformance: payload => ipcRenderer.invoke('vyre:performance:vanilla', payload),
   applyOptiFinePerformance: payload => ipcRenderer.invoke('vyre:performance:optifine', payload),
   extractNativeLibraries: payload => ipcRenderer.invoke('vyre:natives:extract', payload),
