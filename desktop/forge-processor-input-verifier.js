@@ -3,7 +3,7 @@ import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 function safeRelative(value) {
-  if (typeof value !== 'string' || !value || value.includes('\\\\') || value.startsWith('/') ||
+  if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') ||
       /^[a-z]:/i.test(value) || value.split('/').some(part => !part || part === '.' || part === '..')) {
     throw new Error('Unsafe Forge processor verification path');
   }
