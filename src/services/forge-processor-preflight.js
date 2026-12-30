@@ -1,3 +1,5 @@
+import { classifyForgeProcessorTask } from './forge-processor-task-catalog.js';
+
 const OUTPUT_FLAGS = new Set(['--output', '--output-file', '--out']);
 const INPUT_FLAGS = new Set(['--input', '--input-file', '--in']);
 const TASK_FLAGS = new Set(['--task', '--operation']);
@@ -44,7 +46,8 @@ export function createForgeProcessorPreflight(processorPlan) {
       throw new Error('Invalid Forge processor step in preflight');
     }
 
-    let task = null;
+    const taskClassification = classifyForgeProcessorTask(step.jar, step.args);
+    let task = taskClassification.task;
     const inputs = [];
     const outputs = [];
     const outputTargets = [];
@@ -69,6 +72,7 @@ export function createForgeProcessorPreflight(processorPlan) {
       tool: step.jar,
       classpath: [...step.classpath],
       task,
+      taskClassification,
       inputs,
       outputs,
       outputTargets,
@@ -76,7 +80,9 @@ export function createForgeProcessorPreflight(processorPlan) {
       unresolvedOutputCount,
       argumentCount: step.args.length,
       status: 'blocked',
-      reason: 'Installer-provided processor code and arguments are untrusted; no sandboxed executor is enabled.'
+      reason: taskClassification.classification === 'recognized-installer-task'
+        ? 'Task name is recognized, but installer-provided JAR execution is still blocked until an audited handler and OS sandbox are available.'
+        : 'Processor task is unknown or not explicitly declared; installer-provided code and arguments remain blocked.'
     };
   });
 
