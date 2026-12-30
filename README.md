@@ -10,7 +10,7 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Native Android APK project and WebView host are added, with a dedicated GitHub Actions debug-APK build.
 - Modrinth `.mrpack` import downloads and SHA-512 verifies the archive, validates ZIP paths, verifies required mod files by SHA-1, and imports client overrides into app-private instance storage.
 - Android Java 8/17/21/25 runtime installer is implemented with pinned SHA-256, ABI validation, safe extraction and JVM smoke test.
-- VYRE-owned Android OpenGL ES 2.0 renderer bootstrap and a scoped LWJGL-shaped compatibility facade are implemented. The facade maps a documented GLES2-compatible subset (shader/program, uniforms, vertex attributes, draw calls, buffers and texture bindings) to Android GLES20 and rejects unsupported fixed-function calls with explicit errors. This is not a drop-in org.lwjgl replacement and is not yet a Minecraft renderer.
+- VYRE-owned Android OpenGL ES 2.0 renderer bootstrap, scoped LWJGL-shaped compatibility facade, and Android display/window lifecycle adapter are implemented. The facade maps a documented GLES2-compatible subset (shader/program, uniforms, vertex attributes, draw calls, buffers and texture bindings) to Android GLES20 and rejects unsupported fixed-function calls with explicit errors. This is not a drop-in org.lwjgl replacement and is not yet a Minecraft renderer. The display adapter provides immersive landscape mode, launcher-state restoration, real display metrics, surface-size/context-generation diagnostics, and Activity pause/resume handling; Android remains a single-activity surface rather than a desktop-resizable window.
 - Android Vanilla Minecraft game-file provisioning is implemented: official Mojang version metadata, client JAR, library artifacts, asset index and asset objects are downloaded into app-private storage and SHA-1 verified.
 - Android game-file provisioning currently supports Vanilla only. Android Fabric/Quilt setup, native rendering, game launch and physical-device gameplay testing remain incomplete; installed files are not yet playable.
 
@@ -85,9 +85,9 @@ VYRE is implementing its own Android launcher/runtime integration rather than em
 ### Not yet implemented or verified on Android
 - Native in-game overlay attached to a Minecraft rendering surface; the current editor edits and saves layouts only.
 - Android Java runtime downloads, ABI-specific runtime extraction and verification (implemented; physical-device validation pending).
-- VYRE-owned GLES2 native surface, preview and scoped LWJGL-shaped-to-GLES2 facade (implemented; physical-device GPU validation pending; not Minecraft rendering).
+- VYRE-owned GLES2 native surface, preview, scoped LWJGL-shaped-to-GLES2 facade, and Android display/window lifecycle adapter (implemented; physical-device GPU/orientation/context-loss validation pending; not Minecraft rendering).
 - Android Vanilla Minecraft client/library/assets provisioning (implemented; physical-device validation pending) and launch lifecycle.
-- Full/drop-in LWJGL 2/3 compatibility, broader GLES3 profile, Minecraft rendering integration and keyboard/mouse event injection. The current facade covers only a scoped GLES2-compatible subset, and the preview validates VYRE's own surface/render loop—not Minecraft.
+- Full/drop-in LWJGL 2/3 compatibility, broader GLES3 profile, Minecraft rendering integration and keyboard/mouse event injection. The current facade covers only a scoped GLES2-compatible subset, and the preview validates VYRE's own surface/render loop—not Minecraft. Display diagnostics expose Android pixel size, density, refresh rate, orientation, EGL surface size, context recreation count and rendered-frame count; frame pacing remains platform-managed by GLSurfaceView/EGL.
 - Android Fabric and Quilt installation/launch adapters. Desktop Fabric/Quilt support does not imply Android support.
 - Physical-device gameplay testing across Minecraft versions and GPU/Android combinations.
 
