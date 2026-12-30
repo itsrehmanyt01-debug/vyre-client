@@ -117,7 +117,7 @@ import { createForgeProcessorDependencyFilePlan } from './forge-processor-artifa
 
 test('creates instance-scoped library download plan for verified processor tools', () => {
   const artifactPlan = resolveForgeProcessorArtifacts(profile, plan, { artifacts });
-  const filePlan = createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: 'default' });
+  const filePlan = createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: 'default', gameVersion: '1.20.1' });
   assert.equal(filePlan.root, 'instances/default');
   assert.equal(filePlan.fileCount, 2);
   assert.equal(filePlan.files[0].path, 'libraries/net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar');
@@ -128,7 +128,7 @@ test('creates instance-scoped library download plan for verified processor tools
 
 test('rejects unsafe instance IDs and duplicate processor dependency paths', () => {
   const artifactPlan = resolveForgeProcessorArtifacts(profile, plan, { artifacts });
-  assert.throws(() => createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: '../escape' }), /safe instance ID/);
+  assert.throws(() => createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: '../escape', gameVersion: '1.20.1' }), /safe instance ID/);
   assert.throws(() => createForgeProcessorDependencyFilePlan({
     ...artifactPlan,
     downloads: [artifacts[0], artifacts[0]]
