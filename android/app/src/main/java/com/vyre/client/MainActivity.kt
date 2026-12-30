@@ -446,7 +446,10 @@ private class AndroidLocalContentImporter(private val activity: Activity) {
     }
 
     private fun ensureDirectory(directory: File) {
-        if (directory.exists()) require(directory.isDirectory && directory.canonicalFile == directory.absoluteFile.normalize()) {
+        val base = activity.filesDir.canonicalFile.path + File.separator
+        val canonical = directory.canonicalFile
+        require(canonical.path.startsWith(base)) { "Android content destination escapes private app storage" }
+        if (directory.exists()) require(directory.isDirectory && canonical.path == directory.absoluteFile.path) {
             "Android content destination is unsafe"
         } else require(directory.mkdirs()) { "Could not create Android content folder" }
     }
