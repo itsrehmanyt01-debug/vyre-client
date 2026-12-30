@@ -166,7 +166,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getAndroidDisplayDiagnostics(): String = JSONObject()
             .put("display", displayController.diagnostics())
-            .put("surface", engineSurface?.diagnostics() ?: JSONObject())
+            .put("surface", engineSurface?.diagnostics()?.toString() ?: "{}")
             .toString()
 
         @JavascriptInterface
