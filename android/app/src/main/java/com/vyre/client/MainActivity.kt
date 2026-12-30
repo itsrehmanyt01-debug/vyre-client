@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -110,8 +111,41 @@ class MainActivity : Activity() {
             .put("javaRuntime", false).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
-            .put("forgeLaunch", false).put("neoForgeLaunch", false).toString()
+            .put("forgeLaunch", false).put("neoForgeLaunch", false)
+            .put("runtimeDiagnostics", true).put("deviceAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown").toString()
 
+        @JavascriptInterface
+        fun getAndroidRuntimeEnvironment(): String {
+            val root = File(filesDir, "instances/default")
+            val runtimeRoot = File(filesDir, "runtimes/android")
+            fun preparePrivateDirectory(directory: File): Boolean {
+                return try {
+                    val base = filesDir.canonicalFile
+                    val canonical = directory.canonicalFile
+                    if (!canonical.path.startsWith(base.path + File.separator)) return false
+                    if (!directory.exists()) directory.mkdirs()
+                    directory.isDirectory && directory.canonicalFile.path == canonical.path
+                } catch (_: Exception) { false }
+            }
+            val storageReady = preparePrivateDirectory(root) && preparePrivateDirectory(runtimeRoot)
+            val abis = org.json.JSONArray()
+            Build.SUPPORTED_ABIS.forEach { abis.put(it) }
+            val arm64Available = Build.SUPPORTED_ABIS.contains("arm64-v8a")
+            return JSONObject()
+                .put("platform", "android")
+                .put("sdkInt", Build.VERSION.SDK_INT)
+                .put("supportedAbis", abis)
+                .put("primaryAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
+                .put("arm64RuntimeTargetAvailable", arm64Available)
+                .put("privateStorageReady", storageReady)
+                .put("javaRuntimeInstalled", false)
+                .put("minecraftFilesInstalled", false)
+                .put("rendererReady", false)
+                .put("inputBridgeReady", false)
+                .put("launchReady", false)
+                .put("status", "diagnostics-only")
+                .toString()
+        }
         @JavascriptInterface
         fun pickAndImportLocalContent(targetDirectory: String, callbackId: String) {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
