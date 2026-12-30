@@ -31,7 +31,8 @@ const $=s=>document.querySelector(s), title=$('#page-title'),work=$('#workspace'
 let timer;function note(s){toast.textContent=s;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2800)}
 let activeProcessId=null;
 const processPanel=$('#process-panel'),processState=$('#process-state'),processIdLabel=$('#process-id'),processLog=$('#process-log'),stopGame=$('#stop-game');
-function appendProcessLog(line){const current=processLog.textContent==='Console output will appear here.'?'':processLog.textContent;processLog.textContent=(current+line+'\n').slice(-30000);processLog.scrollTop=processLog.scrollHeight}
+function appendProcessLog(line){const current=processLog.textContent==='Console output will appear here.'?'':processLog.textContent;processLog.textContent=(current+line+'
+').slice(-30000);processLog.scrollTop=processLog.scrollHeight}
 function showProcess(processId){activeProcessId=String(processId);processPanel.hidden=false;processState.textContent='Running';processIdLabel.textContent=activeProcessId;processLog.textContent='';stopGame.disabled=false;appendProcessLog('VYRE started Minecraft process '+activeProcessId)}
 onMinecraftProcessEvent(event=>{if(!event||String(event.processId)!==activeProcessId)return;if(event.type==='stdout')appendProcessLog(event.data);else if(event.type==='stderr')appendProcessLog('[stderr] '+event.data);else if(event.type==='error'){processState.textContent='Failed';stopGame.disabled=true;appendProcessLog('[error] '+event.message)}else if(event.type==='exit'){processState.textContent=event.exitCode===0?'Exited':'Stopped / crashed';stopGame.disabled=true;appendProcessLog('[process exited] code='+event.exitCode+' signal='+(event.signal||'none'))}});
 stopGame.onclick=async()=>{if(!activeProcessId)return;stopGame.disabled=true;processState.textContent='Stopping…';try{const result=await stopMinecraftProcess(activeProcessId);processState.textContent=result.state==='running'?'Still running':result.state==='failed'?'Failed':'Stopped';appendProcessLog('Stop request: '+result.state)}catch(e){processState.textContent='Stop failed';appendProcessLog('[stop error] '+e.message);stopGame.disabled=false}};
@@ -529,7 +530,10 @@ function settings(){
       if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
       else pending.reject(new Error(payload?.value||'VYRE renderer preview failed'));
      };
-     const savedLayouts=parseControlLayouts(get('vyre-control-layouts',''));\n     const activeLayoutId=get('vyre-active-control-layout','vyre-default');\n     const activeLayout=savedLayouts.find(item=>item.id===activeLayoutId)||savedLayouts[0];\n     window.vyreAndroid.openVyreEnginePreviewWithControls(JSON.stringify(activeLayout),callbackId);
+     const savedLayouts=parseControlLayouts(get('vyre-control-layouts',''));
+     const activeLayoutId=get('vyre-active-control-layout','vyre-default');
+     const activeLayout=savedLayouts.find(item=>item.id===activeLayoutId)||savedLayouts[0];
+     window.vyreAndroid.openVyreEnginePreviewWithControls(JSON.stringify(activeLayout),callbackId);
     });
     engineStatus.textContent='Native VYRE GLES2 surface and your saved keyboard/mouse button layout are running. Tap buttons to generate input events; use BACK TO VYRE to return. Minecraft gameplay is not connected yet.';
    }catch(error){engineStatus.textContent='Renderer preview failed: '+error.message;}
