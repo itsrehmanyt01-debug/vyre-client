@@ -36,7 +36,8 @@ function makeZip(entries) {
     record.writeUInt32LE(0x02014b50, 0);
     record.writeUInt16LE(20, 4);
     record.writeUInt16LE(20, 6);
-    record.writeUInt16LE(8, 8);
+    record.writeUInt16LE(0, 8);
+    record.writeUInt16LE(8, 10);
     record.writeUInt32LE(crc, 16);
     record.writeUInt32LE(compressed.length, 20);
     record.writeUInt32LE(data.length, 24);
