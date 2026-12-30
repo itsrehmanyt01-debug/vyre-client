@@ -6,25 +6,26 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** A normalized keyboard/mouse event for VYRE's future Minecraft input backend. */
+/** Normalized, bounded input events for VYRE's future GLFW/LWJGL game backend. */
 internal data class VyreInputEvent(
     val kind: String,
     val code: String,
     val action: String,
-    val eventTimeNanos: Long
+    val eventTimeNanos: Long,
+    val nativeCode: Int
 ) {
     fun toJson() = JSONObject()
         .put("kind", kind).put("code", code).put("action", action)
-        .put("eventTimeNanos", eventTimeNanos)
+        .put("eventTimeNanos", eventTimeNanos).put("nativeCode", nativeCode)
 }
-
 
 internal object VyreControlLayoutValidator {
     private val allowed = setOf(
@@ -44,11 +45,10 @@ internal object VyreControlLayoutValidator {
         require(name.isNotEmpty() && name.length <= 40) { "Invalid control layout name" }
         val opacity = source.optDouble("opacity", Double.NaN)
         require(opacity.isFinite() && opacity in 0.2..1.0) { "Invalid control opacity" }
-        val controls = source.optJSONArray("controls")
-            ?: throw IllegalArgumentException("Control list is missing")
+        val controls = source.optJSONArray("controls") ?: throw IllegalArgumentException("Control list is missing")
         require(controls.length() in 1..40) { "Control layout must contain 1–40 buttons" }
         val ids = HashSet<String>()
-        val safeControls = org.json.JSONArray()
+        val safeControls = JSONArray()
         for (i in 0 until controls.length()) {
             val item = controls.optJSONObject(i) ?: throw IllegalArgumentException("Invalid control")
             val controlId = item.optString("id")
@@ -64,8 +64,7 @@ internal object VyreControlLayoutValidator {
             require(listOf(x,y,w,h).all { it.isFinite() } &&
                 x >= 0 && y >= 0 && w in 5.0..40.0 && h in 5.0..30.0 &&
                 x + w <= 100 && y + h <= 100) { "Control is outside safe layout bounds" }
-            safeControls.put(JSONObject()
-                .put("id", controlId)
+            safeControls.put(JSONObject().put("id", controlId)
                 .put("label", item.optString("label", binding).take(12))
                 .put("binding", binding).put("x", x).put("y", y).put("w", w).put("h", h))
         }
@@ -75,9 +74,10 @@ internal object VyreControlLayoutValidator {
 }
 
 internal class VyreInputBridge {
-    private val queue = ConcurrentLinkedQueue<VyreInputEvent>()
+    private val queue = ArrayBlockingQueue<VyreInputEvent>(2048)
     private val sequence = AtomicLong(0)
-    private val pressed = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val dropped = AtomicLong(0)
+    private val pressed = ConcurrentHashMap<String, String>()
 
     fun press(controlId: String, binding: String) {
         if (pressed.putIfAbsent(controlId, binding) == null) enqueue(binding, "down")
@@ -92,6 +92,7 @@ internal class VyreInputBridge {
         pressed.keys.toList().forEach { release(it) }
     }
 
+    /** Called by VYRE's game loop; every down event is paired with an up event. */
     fun drain(maxEvents: Int = 256): List<VyreInputEvent> {
         val result = ArrayList<VyreInputEvent>()
         while (result.size < maxEvents) result.add(queue.poll() ?: break)
@@ -100,9 +101,10 @@ internal class VyreInputBridge {
 
     fun diagnostics(): JSONObject = JSONObject()
         .put("queuedEvents", queue.size)
-        .put("pressedControls", pressed.size())
+        .put("pressedControls", pressed.size)
         .put("sequence", sequence.get())
-        .put("eventFormat", "normalized-key-mouse-v1")
+        .put("droppedEvents", dropped.get())
+        .put("eventFormat", "normalized-key-mouse-glfw-v1")
 
     private fun enqueue(binding: String, action: String) {
         val mouse = binding.startsWith("MOUSE_")
@@ -116,16 +118,37 @@ internal class VyreInputBridge {
             "JUMP" -> "SPACE"
             else -> binding
         }
-        queue.offer(VyreInputEvent(if (mouse) "mouse" else "key", code, action, System.nanoTime()))
+        val nativeCode = if (mouse) when (code) {
+            "MOUSE_LEFT" -> 0
+            "MOUSE_RIGHT" -> 1
+            "MOUSE_MIDDLE" -> 2
+            else -> -1
+        } else when (code) {
+            "SPACE" -> 32
+            "SHIFT" -> 340
+            "CTRL" -> 341
+            "TAB" -> 258
+            "ESC" -> 256
+            "ENTER" -> 257
+            "F1" -> 290
+            "F2" -> 291
+            "F3" -> 292
+            "F5" -> 294
+            "F11" -> 300
+            else -> code.singleOrNull()?.code ?: -1
+        }
+        if (nativeCode < 0) return
+        val event = VyreInputEvent(if (mouse) "mouse" else "key", code, action, System.nanoTime(), nativeCode)
+        if (!queue.offer(event)) {
+            queue.poll()
+            dropped.incrementAndGet()
+            queue.offer(event)
+        }
         sequence.incrementAndGet()
     }
-
 }
 
-/**
- * Touch-only Pojav-style button surface. It emits press/release events, never
- * a joystick or pointer-look control. Layout is validated before construction.
- */
+/** Touch buttons only: no joystick and no virtual pointer-look control. */
 internal class VyreInputOverlayView(
     context: Context,
     private val layout: JSONObject,
