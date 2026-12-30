@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private var engineSurface: VyreEngineSurface? = null
     private lateinit var displayController: VyreAndroidDisplayController
     private var previewActive = false
+    internal val vyreInputBridge = VyreInputBridge()
+    private var inputOverlay: VyreInputOverlayView? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var pendingContentCallback: String? = null
     private var pendingContentTarget: String? = null
@@ -102,6 +104,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        vyreInputBridge.releaseAll()
         engineSurface?.onPause()
         super.onPause()
     }
@@ -125,7 +128,8 @@ class MainActivity : Activity() {
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
-            .put("nativeInputOverlay", false).put("androidGameRuntime", false).put("renderingBridge", false)
+            .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
+            .put("minecraftInputConnected", false).put("androidGameRuntime", false).put("renderingBridge", false)
             .put("gameFiles", true).put("androidGameFileInstall", true)
             .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
@@ -137,44 +141,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun openVyreEnginePreview(callbackId: String) {
-            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
-            runOnUiThread {
-                try {
-                    val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
-                    displayController.enterGameDisplay(landscape = true)
-                    previewActive = true
-                    val container = FrameLayout(this@MainActivity)
-                    container.addView(surface, FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-                    ))
-                    val backButton = Button(this@MainActivity).apply {
-                        text = "BACK TO VYRE"
-                        setOnClickListener {
-                            closeEnginePreview()
-                        }
-                    }
-                    val buttonParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.TOP or Gravity.END
-                    ).apply { setMargins(24, 24, 24, 24) }
-                    container.addView(backButton, buttonParams)
-                    setContentView(container)
-                    surface.onResume()
-                    dispatch(callbackId, true, JSONObject()
-                        .put("renderer", "VYRE GLES2 preview")
-                        .put("surfaceReady", surface.diagnostics().optBoolean("surfaceReady"))
-                        .put("display", displayController.diagnostics())
-                        .put("surface", surface.diagnostics())
-                        .put("minecraftRendering", false)
-                        .put("message", "Native VYRE render surface started. This preview is not Minecraft gameplay.").toString())
-                } catch (error: Exception) {
-                    previewActive = false
-                    displayController.restoreLauncherDisplay()
-                    engineSurface?.onPause()
-                    setContentView(web)
-                    dispatch(callbackId, false, error.message ?: "Could not start VYRE renderer preview")
-                }
-            }
+            startEnginePreview(DEFAULT_CONTROL_LAYOUT_JSON, callbackId)
+        }
+
+        @JavascriptInterface
+        fun openVyreEnginePreviewWithControls(layoutJson: String, callbackId: String) {
+            startEnginePreview(layoutJson, callbackId)
         }
 
         @JavascriptInterface
@@ -191,6 +163,9 @@ class MainActivity : Activity() {
             .put("display", displayController.diagnostics())
             .put("surface", engineSurface?.diagnostics() ?: JSONObject())
             .toString()
+
+        @JavascriptInterface
+        fun getAndroidInputDiagnostics(): String = vyreInputBridge.diagnostics()
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
@@ -292,7 +267,60 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startEnginePreview(layoutJson: String, callbackId: String) {
+        if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+        runOnUiThread {
+            try {
+                val layout = VyreControlLayoutValidator.parse(layoutJson)
+                val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
+                displayController.enterGameDisplay(landscape = true)
+                previewActive = true
+                val container = FrameLayout(this@MainActivity)
+                container.addView(surface, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                ))
+                inputOverlay?.releasePressedControls()
+                inputOverlay = VyreInputOverlayView(this@MainActivity, layout, vyreInputBridge)
+                container.addView(inputOverlay, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                ))
+                val backButton = Button(this@MainActivity).apply {
+                    text = "BACK TO VYRE"
+                    setOnClickListener { closeEnginePreview() }
+                }
+                val buttonParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END
+                ).apply { setMargins(24, 24, 24, 24) }
+                container.addView(backButton, buttonParams)
+                setContentView(container)
+                surface.onResume()
+                dispatch(callbackId, true, JSONObject()
+                    .put("renderer", "VYRE GLES2 preview")
+                    .put("surfaceReady", surface.diagnostics().optBoolean("surfaceReady"))
+                    .put("display", displayController.diagnostics())
+                    .put("surface", surface.diagnostics())
+                    .put("input", vyreInputBridge.diagnostics())
+                    .put("controls", layout.getJSONArray("controls").length())
+                    .put("minecraftRendering", false)
+                    .put("minecraftInputConnected", false)
+                    .put("message", "Native renderer preview and touch keyboard/mouse overlay started. Input events are queued for VYRE's game input backend; Minecraft gameplay is not connected yet.").toString())
+            } catch (error: Exception) {
+                previewActive = false
+                vyreInputBridge.releaseAll()
+                inputOverlay = null
+                displayController.restoreLauncherDisplay()
+                engineSurface?.onPause()
+                setContentView(web)
+                dispatch(callbackId, false, error.message ?: "Could not start VYRE renderer/input preview")
+            }
+        }
+    }
+
     private fun closeEnginePreview() {
+        inputOverlay?.releasePressedControls()
+        inputOverlay = null
+        vyreInputBridge.releaseAll()
         engineSurface?.onPause()
         previewActive = false
         displayController.restoreLauncherDisplay()
@@ -304,6 +332,7 @@ class MainActivity : Activity() {
         if (previewActive) closeEnginePreview() else super.onBackPressed()
     }
 
+    private val DEFAULT_CONTROL_LAYOUT_JSON = """{"schemaVersion":1,"id":"vyre-default","name":"VYRE Default","opacity":0.78,"controls":[{"id":"forward","label":"W","binding":"W","x":14,"y":57,"w":10,"h":10},{"id":"left","label":"A","binding":"A","x":4,"y":69,"w":10,"h":10},{"id":"back","label":"S","binding":"S","x":14,"y":69,"w":10,"h":10},{"id":"right","label":"D","binding":"D","x":24,"y":69,"w":10,"h":10},{"id":"jump","label":"SPACE","binding":"SPACE","x":25,"y":84,"w":20,"h":9},{"id":"sneak","label":"SHIFT","binding":"SHIFT","x":4,"y":84,"w":18,"h":9},{"id":"inventory","label":"E","binding":"E","x":88,"y":62,"w":9,"h":9},{"id":"drop","label":"Q","binding":"Q","x":78,"y":62,"w":9,"h":9},{"id":"attack","label":"LMB","binding":"MOUSE_LEFT","x":80,"y":36,"w":16,"h":12},{"id":"use","label":"RMB","binding":"MOUSE_RIGHT","x":80,"y":51,"w":16,"h":12},{"id":"sprint","label":"CTRL","binding":"CTRL","x":4,"y":91,"w":18,"h":8}]}"""
     private fun dispatch(id: String, success: Boolean, value: String) {
         val payload = JSONObject().put("success", success).put("value", value)
         runOnUiThread {
