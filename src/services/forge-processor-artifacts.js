@@ -1,3 +1,5 @@
+import { resolveForgeProcessorLibraryIntegrity } from './forge-processor-library-integrity.js';
+
 const COORDINATE_PATTERN = /^[A-Za-z0-9_.+-]+:[A-Za-z0-9_.+-]+:[A-Za-z0-9_.+-]+(?::[A-Za-z0-9_.+-]+)?$/;
 
 function validateArtifact(artifact) {
@@ -75,4 +77,31 @@ export function resolveForgeProcessorArtifacts(profile, processorPlan, {
     executable: false,
     note: 'Verified download plan only; processor commands remain disabled.'
   };
+}
+
+
+/**
+ * Resolve only installer-declared, coordinate-only processor libraries from the
+ * canonical Forge Maven repository, then match the complete verified catalogue
+ * against the processor plan. Unknown coordinates remain hard failures.
+ */
+export async function resolveForgeProcessorArtifactPlan(profile, processorPlan, {
+  fetchImpl = fetch, signal
+} = {}) {
+  if (!profile || profile.installProfileValidated !== true ||
+      !Array.isArray(profile.unresolvedProcessorLibraries)) {
+    throw new Error('A validated Forge profile with declared processor libraries is required');
+  }
+  const required = new Set(processorPlan?.requiredCoordinates ?? []);
+  const declaredMissing = profile.unresolvedProcessorLibraries.filter(
+    coordinate => required.has(coordinate)
+  );
+  const resolvedMissing = await resolveForgeProcessorLibraryIntegrity(declaredMissing, {
+    fetchImpl, signal
+  });
+  const combined = {
+    ...profile,
+    processorLibraries: [...(profile.processorLibraries ?? []), ...resolvedMissing]
+  };
+  return resolveForgeProcessorArtifacts(combined, processorPlan);
 }
