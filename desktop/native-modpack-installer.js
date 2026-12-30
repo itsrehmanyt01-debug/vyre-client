@@ -74,11 +74,24 @@ function parseZip(buffer) {
     safeRelative(name);
     const unixMode = madeBy >> 8 === 3 ? (externalAttrs >>> 16) & 0xffff : 0;
     if ((unixMode & 0xf000) === 0xa000) throw new Error('Modpack ZIP symbolic links are not allowed');
-    if (entries.has(name)) throw new Error('Modpack contains duplicate ZIP paths');
+    const collisionKey = name.toLowerCase();
+    if ([...entries.keys()].some(existing => existing.toLowerCase() === collisionKey)) throw new Error('Modpack contains duplicate ZIP paths');
     totalUncompressed += uncompressedSize;
     if (totalUncompressed > MAX_TOTAL_BYTES) throw new Error('Modpack expands beyond the allowed size limit');
     entries.set(name, { name, flags, method, crc, compressedSize, uncompressedSize, localOffset, directory });
     cursor = end;
+  }
+  for (const [name, entry] of entries) {
+    const parentParts = name.split('/');
+    parentParts.pop();
+    let parent = '';
+    for (const part of parentParts) {
+      parent = parent ? parent + '/' + part : part;
+      if (entries.has(parent) && !entries.get(parent).directory) throw new Error('Modpack ZIP path has a file/directory collision');
+    }
+    if (!entry.directory && [...entries.keys()].some(other => other.toLowerCase().startsWith((name + '/').toLowerCase()))) {
+      throw new Error('Modpack ZIP path has a file/directory collision');
+    }
   }
   return entries;
 }
@@ -88,8 +101,12 @@ function readZipEntry(buffer, entry) {
   if (offset + 30 > buffer.length || buffer.readUInt32LE(offset) !== 0x04034b50) {
     throw new Error('Modpack ZIP entry header is corrupt');
   }
+  const localFlags = buffer.readUInt16LE(offset + 6);
+  const localMethod = buffer.readUInt16LE(offset + 8);
   const nameLength = buffer.readUInt16LE(offset + 26);
   const extraLength = buffer.readUInt16LE(offset + 28);
+  const localName = buffer.subarray(offset + 30, offset + 30 + nameLength).toString('utf8').replace(/\\/$/, '');
+  if (localName !== entry.name || localMethod !== entry.method || (localFlags & 1)) throw new Error('Modpack ZIP local and central headers do not match');
   const start = offset + 30 + nameLength + extraLength;
   const end = start + entry.compressedSize;
   if (end > buffer.length) throw new Error('Modpack ZIP entry data is truncated');
