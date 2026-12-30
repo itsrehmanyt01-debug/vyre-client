@@ -110,7 +110,7 @@ function readZipEntry(buffer, entry) {
   const localMethod = buffer.readUInt16LE(offset + 8);
   const nameLength = buffer.readUInt16LE(offset + 26);
   const extraLength = buffer.readUInt16LE(offset + 28);
-  const localName = buffer.subarray(offset + 30, offset + 30 + nameLength).toString('utf8').replace(/\\/$/, '');
+  const localName = buffer.subarray(offset + 30, offset + 30 + nameLength).toString('utf8');
   if (localName !== entry.name || localMethod !== entry.method || (localFlags & 1)) throw new Error('Modpack ZIP local and central headers do not match');
   const start = offset + 30 + nameLength + extraLength;
   const end = start + entry.compressedSize;
