@@ -46,7 +46,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function mods(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div>
  <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
- <p class="subnote">Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modpacks are downloaded as verified .mrpack archives into the instance modpacks folder; automatic profile import and loader setup are not yet available.</p>
+ <p class="subnote">Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup. Forge/NeoForge packs remain Coming Soon.</p>
  <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>`;
  const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
  async function run(){
@@ -84,6 +84,7 @@ async function mods(){
         if(dependencies.forge||dependencies.neoforge){
          throw new Error('This pack requires Forge/NeoForge. Modpack import for these loaders stays Coming Soon until secure processor execution and gameplay testing are complete. The verified .mrpack archive has been saved.');
         }
+        if(dependencies['fabric-loader']&&dependencies['quilt-loader'])throw new Error('This pack declares multiple mod loaders and cannot be imported safely.');
         if(dependencies['fabric-loader']){
          packLoader='Fabric';
          const available=await getFabricLoaderVersions(gameVersion);
@@ -102,6 +103,7 @@ async function mods(){
         const caps=await getNativeCapabilities();
         const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
         if(!caps.gameFiles||!platform)throw new Error('Full modpack import is available only in the Windows/Linux native desktop build.');
+        if(![...version.options].some(option=>option.value===gameVersion)){const option=document.createElement('option');option.value=gameVersion;option.textContent=gameVersion;version.add(option);}
         version.value=gameVersion;loader.value=packLoader;saveProfile();
         installButton.textContent='INSTALLING GAME & LOADER…';
         const prepared=await prepareMinecraftInstallPlan({
@@ -110,7 +112,7 @@ async function mods(){
         const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
         installButton.textContent='EXTRACTING NATIVE LIBRARIES…';
         const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
-        const nativeResult=await extractNativeLibrariesWithNativeHost({
+        await extractNativeLibrariesWithNativeHost({
          instanceId:'default',versionId:gameVersion,archives:nativePlan.archives
         });
         await saveVersionMetadataWithNativeHost({instanceId:'default',versionId:gameVersion,metadata:prepared.metadata});
@@ -141,7 +143,7 @@ async function mods(){
        installButton.textContent='DOWNLOADING…';
        const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files,targetDirectory});
        installButton.textContent='SAVED';
-       note(type==='modpack'?'Saved and SHA-512 verified the .mrpack archive. Import/launch workflow is still pending.':'Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
+       note('Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
       }catch(error){installButton.disabled=false;installButton.textContent='RETRY';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
      });
     }catch(error){out.textContent=error.message;}
