@@ -1,27 +1,49 @@
 # VYRE CLIENT
 
-A cross-platform Minecraft Java launcher project for Android, Windows and Linux.
+A cross-platform Minecraft Java launcher project targeting Android, Windows and Linux.
 
-## Current milestone
-This repository starts with the VYRE interface and app shell. It is not yet a game-launching engine: Minecraft downloads, Microsoft authentication, Java runtime management, loader installation and native launch integration are separate milestones and must be implemented and tested per platform.
+## Current verified state
+
+VYRE is an active launcher foundation, not yet a fully production-ready Minecraft launcher.
+
+### Desktop (Windows + Linux)
+- Electron desktop host with context-isolated preload and allowlisted IPC.
+- Windows NSIS and Linux AppImage/DEB packaging workflows.
+- Verified Mojang game-file and Java-runtime download/install pipeline.
+- Vanilla offline launch wiring with shell-free process management.
+- Fabric and Quilt metadata/install/launch integration.
+- Forge and NeoForge installer inspection, verified dependency planning and restricted built-in processor handlers.
+- Forge processor execution remains fail-closed: arbitrary installer code is never run without a qualified OS sandbox.
+- Modrinth/CurseForge discovery foundations and loader-aware performance-mod profiles.
+- Native update manifest checking exists, but signed artifact publishing and end-to-end native update installation are not complete.
+
+### Not yet complete / not yet verified
+- Real Minecraft gameplay installation and launch testing on Windows and Linux.
+- Full Forge/NeoForge processor coverage and end-to-end playable profiles.
+- Automated OptiFine installer.
+- Microsoft and Ely.by authentication.
+- Complete modpack import/install/launch workflows and full skins/capes management.
+- Android native application, Java/runtime integration, APK packaging and device testing.
+- Signed release artifacts and production auto-update installation.
+- Installer size optimization (the 50–60 MB target is not yet validated).
+
+A green CI run confirms tests/builds/packages only. It does not prove that Minecraft gameplay works. Browser preview cannot launch Minecraft.
 
 ## Development
+
 - Node.js 20+
 - `npm install`
 - `npm run dev`
 
-## Build
+## Build and test
+
 - `npm run build`
+- `npm test`
+- `npm run desktop:package:win`
+- `npm run desktop:package:linux`
 
-## Planned milestones
-1. Responsive launcher UI and settings persistence.
-2. Version manifest and version selection.
-3. Java runtime provisioning and game file downloads.
-4. Fabric/Forge/NeoForge/Quilt installation with compatibility checks.
-5. Microsoft account authentication and offline profiles.
-6. Android, Windows and Linux native launch adapters.
-7. Modrinth integration, modpacks, resource packs and shaders.
-8. Performance profiles with clear compatibility and no fake FPS promises.
+## Security
 
-## Safety
-Never commit access tokens, OAuth secrets, Firebase private credentials or personal account data.
+- Never commit OAuth tokens, API secrets, signing keys or personal account data.
+- Do not execute installer-supplied processor commands outside a qualified sandbox.
+- Keep game instances and user data separate from replaceable application files.
