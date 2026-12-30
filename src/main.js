@@ -10,7 +10,7 @@ import { prepareMinecraftInstallPlan } from './services/minecraft-installer.js';
 import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibraryIntegrity } from './services/fabric-loader.js';
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
-import { resolveForgeProcessorArtifactPlan } from './services/forge-processor-artifacts.js';
+import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
@@ -94,7 +94,14 @@ async function versions(){
            const forgeProfile=parseForgeInstallerProfile({...archive,gameVersion:b.dataset.v,forgeVersion});
            const processorPlan=createForgeProcessorPlan(forgeProfile,{side:'client'});
            const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
-           status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+forgeProfile.libraries.length+' game libraries validated; '+processorArtifacts.downloads.length+' processor dependencies verified. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
+           if(processorArtifacts.downloads.length){
+             status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies into the managed libraries folder…';
+             const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default'});
+             const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
+             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+forgeProfile.libraries.length+' game libraries validated; '+dependencyResult.installed+' processor dependencies downloaded and verified. Processor execution, remaining Forge library installation and playable Forge setup are still pending.';
+           }else{
+             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; no extra processor dependencies required. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
+           }
          }catch(error){status.textContent=error.message;}
          finally{inspectButton.disabled=false;}
        };
