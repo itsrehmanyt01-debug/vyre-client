@@ -46,7 +46,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function mods(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div>
  <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
- <p class="subnote">Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup. Forge/NeoForge packs remain Coming Soon.</p>
+ <p class="subnote">${window.vyreAndroid?'Android: .mrpack required mods and client configs can be imported into app storage. Minecraft Java runtime and Play support are still in development.':'Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup.'} Forge/NeoForge packs remain Coming Soon.</p>
  <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>`;
  const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
  async function run(){
