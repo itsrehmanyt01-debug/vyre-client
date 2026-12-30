@@ -111,11 +111,12 @@ export async function resolveForgeProcessorArtifactPlan(profile, processorPlan, 
  * instance-relative file schema. Maven paths are rooted under libraries/.
  * This downloads tools only; it never executes installer processors.
  */
-export function createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId } = {}) {
+export function createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId, gameVersion } = {}) {
   if (!artifactPlan || artifactPlan.verified !== true || artifactPlan.executable !== false ||
       !Array.isArray(artifactPlan.downloads) || artifactPlan.downloads.length > 200 ||
       typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
-      instanceId === '.' || instanceId === '..') {
+      instanceId === '.' || instanceId === '..' ||
+      typeof gameVersion !== 'string' || !/^1\\.\\d+(?:\\.\\d+)?$/.test(gameVersion)) {
     throw new Error('A verified Forge processor artifact plan and safe instance ID are required');
   }
   const seen = new Set();
@@ -136,6 +137,7 @@ export function createForgeProcessorDependencyFilePlan(artifactPlan, { instanceI
   });
   return {
     instanceId,
+    gameVersion,
     root: 'instances/' + instanceId,
     files,
     fileCount: files.length,
