@@ -20,7 +20,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   saveVersionMetadata: 'vyre:version:save',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
-  applyVanillaPerformance: 'vyre:performance:vanilla',\n  applyOptiFinePerformance: 'vyre:performance:optifine'
+  applyVanillaPerformance: 'vyre:performance:vanilla',
+  applyOptiFinePerformance: 'vyre:performance:optifine'
 });
 
 function isTrustedRenderer(event, appUrl) {
