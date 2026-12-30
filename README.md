@@ -48,3 +48,10 @@ A green CI run confirms tests/builds/packages only. It does not prove that Minec
 - Never commit OAuth tokens, API secrets, signing keys or personal account data.
 - Do not execute installer-supplied processor commands outside a qualified sandbox.
 - Keep game instances and user data separate from replaceable application files.
+
+
+## Cosmetics preview status
+
+The desktop UI includes a local PNG preview for Minecraft skin textures (64×64 or legacy 64×32) and cape textures (64×32), with a 2 MB file-size limit and original-file download. This is a local preview utility only: it does **not** edit textures, upload/equip skins or capes, or sync them to a Minecraft account. Secure Microsoft/Ely.by authentication and provider-supported cosmetic upload APIs are still required for in-game account changes.
+
+Modrinth modpack, shader and resource-pack discovery is available, but their complete installation/import workflows are not yet implemented. Do not treat search results or a successful CI build as proof of in-game installation.
