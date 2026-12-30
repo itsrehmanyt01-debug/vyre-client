@@ -18,7 +18,7 @@ export const DEFAULT_CONTROL_LAYOUT = Object.freeze({
     {id:'drop',label:'Q',binding:'Q',type:'key',x:78,y:62,w:9,h:9},
     {id:'attack',label:'LMB',binding:'MOUSE_LEFT',type:'mouse',x:80,y:36,w:16,h:12},
     {id:'use',label:'RMB',binding:'MOUSE_RIGHT',type:'mouse',x:80,y:51,w:16,h:12},
-    {id:'sprint',label:'CTRL',binding:'CTRL',type:'key',x:4,y:95,w:18,h:8}
+    {id:'sprint',label:'CTRL',binding:'CTRL',type:'key',x:4,y:91,w:18,h:8}
   ]
 });
 
