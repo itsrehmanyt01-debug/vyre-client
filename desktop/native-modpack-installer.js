@@ -67,7 +67,9 @@ function parseZip(buffer) {
         compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff ||
         uncompressedSize > MAX_ENTRY_BYTES) throw new Error('Modpack contains an unsupported or oversized ZIP entry');
     const nameBytes = buffer.subarray(cursor + 46, cursor + 46 + nameLength);
-    const name = (flags & 0x800 ? nameBytes.toString('utf8') : nameBytes.toString('utf8')).replace(/\/$/, '');
+    const rawName = nameBytes.toString('utf8');
+    const directory = rawName.endsWith('/');
+    const name = directory ? rawName.slice(0, -1) : rawName;
     if (!name) { cursor = end; continue; }
     safeRelative(name);
     const unixMode = madeBy >> 8 === 3 ? (externalAttrs >>> 16) & 0xffff : 0;
@@ -75,7 +77,7 @@ function parseZip(buffer) {
     if (entries.has(name)) throw new Error('Modpack contains duplicate ZIP paths');
     totalUncompressed += uncompressedSize;
     if (totalUncompressed > MAX_TOTAL_BYTES) throw new Error('Modpack expands beyond the allowed size limit');
-    entries.set(name, { name, flags, method, crc, compressedSize, uncompressedSize, localOffset, directory: name.endsWith('/') });
+    entries.set(name, { name, flags, method, crc, compressedSize, uncompressedSize, localOffset, directory });
     cursor = end;
   }
   return entries;
@@ -178,7 +180,7 @@ async function downloadMetadata(file, fetchImpl) {
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_ENTRY_BYTES) {
     throw new Error('Modpack dependency has no safe, exact content length: ' + file.path);
   }
-  return { type: 'file', path: file.path, url: source, sha1: file.hashes.sha1.toLowerCase(), size };
+  return { type: 'file', path: file.path, url: finalUrl.href, sha1: file.hashes.sha1.toLowerCase(), size };
 }
 
 export async function inspectModrinthModpack({ instanceDirectory, archiveFilename } = {}) {
