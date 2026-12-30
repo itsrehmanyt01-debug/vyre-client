@@ -96,7 +96,8 @@ private class AndroidModpackImporter(private val appFiles: File) {
         private const val MAX_ENTRY = 256L * 1024 * 1024
         private const val MAX_TOTAL = 1024L * 1024 * 1024
         private val hosts = setOf("cdn.modrinth.com", "modrinth.com", "github.com",
-            "objects.githubusercontent.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com")
+            "objects.githubusercontent.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com",
+            "edge.forgecdn.net", "mediafilez.forgecdn.net", "media.forgecdn.net")
     }
 
     fun import(url: String, filename: String, sha512: String): JSONObject {
