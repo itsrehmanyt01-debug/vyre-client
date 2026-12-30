@@ -33,6 +33,8 @@ import java.util.zip.ZipFile
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var engineSurface: VyreEngineSurface? = null
+    private lateinit var displayController: VyreAndroidDisplayController
+    private var previewActive = false
     private val worker = Executors.newSingleThreadExecutor()
     private var pendingContentCallback: String? = null
     private var pendingContentTarget: String? = null
@@ -41,6 +43,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        displayController = VyreAndroidDisplayController(this)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -105,11 +108,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (engineSurface != null && web.parent == null) engineSurface?.onResume()
+        if (previewActive && engineSurface != null) engineSurface?.onResume()
     }
 
     override fun onDestroy() {
         engineSurface?.onPause()
+        displayController.restoreLauncherDisplay()
         worker.shutdownNow()
         web.removeJavascriptInterface("vyreAndroid")
         web.destroy()
@@ -128,6 +132,7 @@ class MainActivity : Activity() {
             .put("fabricLaunch", false).put("quiltLaunch", false)
             .put("forgeLaunch", false).put("neoForgeLaunch", false)
             .put("enginePreview", true).put("glesVersion", 2)
+            .put("displayCompatibility", true).put("windowLifecycle", true).put("displayDiagnostics", true)
             .put("runtimeDiagnostics", true).put("deviceAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown").toString()
 
         @JavascriptInterface
@@ -136,6 +141,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 try {
                     val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
+                    displayController.enterGameDisplay(landscape = true)
+                    previewActive = true
                     val container = FrameLayout(this@MainActivity)
                     container.addView(surface, FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
@@ -143,8 +150,7 @@ class MainActivity : Activity() {
                     val backButton = Button(this@MainActivity).apply {
                         text = "BACK TO VYRE"
                         setOnClickListener {
-                            surface.onPause()
-                            setContentView(web)
+                            closeEnginePreview()
                         }
                     }
                     val buttonParams = FrameLayout.LayoutParams(
@@ -156,7 +162,9 @@ class MainActivity : Activity() {
                     surface.onResume()
                     dispatch(callbackId, true, JSONObject()
                         .put("renderer", "VYRE GLES2 preview")
-                        .put("surfaceReady", true)
+                        .put("surfaceReady", surface.diagnostics().optBoolean("surfaceReady"))
+                        .put("display", displayController.diagnostics())
+                        .put("surface", surface.diagnostics())
                         .put("minecraftRendering", false)
                         .put("message", "Native VYRE render surface started. This preview is not Minecraft gameplay.").toString())
                 } catch (error: Exception) {
@@ -169,11 +177,16 @@ class MainActivity : Activity() {
         fun closeVyreEnginePreview(callbackId: String) {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             runOnUiThread {
-                engineSurface?.onPause()
-                setContentView(web)
+                closeEnginePreview()
                 dispatch(callbackId, true, "VYRE renderer preview closed")
             }
         }
+
+        @JavascriptInterface
+        fun getAndroidDisplayDiagnostics(): String = JSONObject()
+            .put("display", displayController.diagnostics())
+            .put("surface", engineSurface?.diagnostics() ?: JSONObject())
+            .toString()
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
@@ -273,6 +286,18 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun closeEnginePreview() {
+        engineSurface?.onPause()
+        previewActive = false
+        displayController.restoreLauncherDisplay()
+        setContentView(web)
+    }
+
+    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    override fun onBackPressed() {
+        if (previewActive) closeEnginePreview() else super.onBackPressed()
     }
 
     private fun dispatch(id: String, success: Boolean, value: String) {
