@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile, link } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { extractNativeArchive } from './native-archive.js';
 import path from 'node:path';
@@ -232,9 +232,10 @@ export async function runForgeBuiltinProcessorTask({
       throw new Error('Forge DOWNLOAD_MOJMAPS Minecraft version is missing from the official manifest');
     }
     const versionBytes = await fetchOfficial(
-      versionEntry.url, ['launchermeta.mojang.com'], 16 * 1024 * 1024, 'version metadata'
+      versionEntry.url, ['launchermeta.mojang.com', 'piston-meta.mojang.com'], 16 * 1024 * 1024, 'version metadata'
     );
     const metadata = JSON.parse(versionBytes.toString('utf8'));
+    if (metadata?.id !== version) throw new Error('Forge DOWNLOAD_MOJMAPS version metadata identity mismatch');
     const mapping = metadata?.downloads?.[side + '_mappings'];
     if (!mapping || typeof mapping.url !== 'string' ||
         !Number.isSafeInteger(mapping.size) || mapping.size < 1 || mapping.size > 64 * 1024 * 1024 ||
@@ -242,7 +243,7 @@ export async function runForgeBuiltinProcessorTask({
       throw new Error('Forge DOWNLOAD_MOJMAPS mapping metadata is missing valid SHA-1/size information');
     }
     const mappingBytes = await fetchOfficial(
-      mapping.url, ['launcher.mojang.com'], 64 * 1024 * 1024, side + ' mappings'
+      mapping.url, ['launcher.mojang.com', 'piston-data.mojang.com'], 64 * 1024 * 1024, side + ' mappings'
     );
     const digest = createHash('sha1').update(mappingBytes).digest('hex');
     if (mappingBytes.length !== mapping.size || digest.toLowerCase() !== mapping.sha1.toLowerCase()) {
@@ -263,7 +264,8 @@ export async function runForgeBuiltinProcessorTask({
       if (stagedInfo.isSymbolicLink() || !stagedInfo.isFile() || stagedInfo.size !== mapping.size) {
         throw new Error('Forge DOWNLOAD_MOJMAPS staged output failed validation');
       }
-      await rename(stagedFile, output.target);
+      await link(stagedFile, output.target);
+      await rm(stagedFile, { force: true });
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
