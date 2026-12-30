@@ -116,3 +116,87 @@ test('includes verified Fabric libraries and Fabric main class in the instance i
   assert.deepEqual(result.metadata.arguments.jvm, ['-Dfabric=true']);
   assert.equal(result.verified.fabricLibraries, true);
 });
+
+
+test('merges a validated Forge version profile and libraries into the normal verified install plan', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const baseMetadata = {
+    id: '1.20.1',
+    mainClass: 'net.minecraft.client.main.Main',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: [],
+    arguments: { game: ['--vanilla'], jvm: [] }
+  };
+  const forgeLibrary = {
+    name: 'net.minecraftforge:forge:1.20.1-47.2.0',
+    downloads: { artifact: {
+      path: 'net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0.jar',
+      url: 'https://maven.test/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0.jar',
+      sha1: 'c'.repeat(40), size: 456
+    } }
+  };
+  const forgeProfile = {
+    installProfileValidated: true,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0',
+    versionId: '1.20.1-forge-47.2.0',
+    libraries: [{ coordinate: forgeLibrary.name, path: forgeLibrary.downloads.artifact.path,
+      url: forgeLibrary.downloads.artifact.url, sha1: 'c'.repeat(40), size: 456 }],
+    metadata: {
+      id: '1.20.1-forge-47.2.0',
+      inheritsFrom: '1.20.1',
+      mainClass: 'cpw.mods.modlauncher.Launcher',
+      libraries: [forgeLibrary],
+      arguments: { game: ['--fml.forgeVersion', '47.2.0'], jvm: ['-Dforge.enabled=true'] }
+    }
+  };
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.20.1', url: 'https://meta.test/1.20.1.json' }]
+    });
+    if (url === 'https://meta.test/1.20.1.json') return response(url, baseMetadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  const result = await prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'forge-world', platform: { os: 'linux', arch: 'x64' },
+    forgeProfile, fetchImpl
+  });
+  assert.equal(result.metadata.id, '1.20.1-forge-47.2.0');
+  assert.equal(result.metadata.mainClass, 'cpw.mods.modlauncher.Launcher');
+  assert.equal(result.metadata.downloads.client.url, baseMetadata.downloads.client.url);
+  assert.equal(result.installPlan.files.some(file =>
+    file.path === forgeLibrary.downloads.artifact.path && file.sha1 === 'c'.repeat(40) && file.size === 456
+  ), true);
+  assert.deepEqual(result.metadata.arguments.game, ['--vanilla', '--fml.forgeVersion', '47.2.0']);
+  assert.equal(result.verified.forgeLibraries, true);
+});
+
+test('rejects unvalidated Forge profiles and simultaneous Fabric plus Forge profiles', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const metadata = {
+    id: '1.20.1',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: []
+  };
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.20.1', url: 'https://meta.test/1.20.1.json' }]
+    });
+    if (url === 'https://meta.test/1.20.1.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  await assert.rejects(() => prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'default', platform: { os: 'linux', arch: 'x64' },
+    forgeProfile: { gameVersion: '1.20.1', metadata: { inheritsFrom: '1.20.1' }, libraries: [] }, fetchImpl
+  }), /not been validated/);
+  await assert.rejects(() => prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'default', platform: { os: 'linux', arch: 'x64' },
+    fabricProfile: {}, forgeProfile: {}, fetchImpl
+  }), /Only one mod loader/);
+});
