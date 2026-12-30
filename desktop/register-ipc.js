@@ -22,6 +22,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   extractNatives: 'vyre:natives:extract',
   inspectForgeInstaller: 'vyre:forge:inspect-installer',
   verifyForgeProcessorInputs: 'vyre:forge:verify-inputs',
+  verifyForgeProcessorOutputs: 'vyre:forge:verify-outputs',
   saveVersionMetadata: 'vyre:version:save',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
