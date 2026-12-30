@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from "./native-options.js";
 
-test("applies only selected options and preserves unrelated existing settings", async () => {
+test("applies only selected vanilla options and preserves unrelated existing settings", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-options-"));
   try {
     await writeFile(path.join(root, "options.txt"), "sound:0.5\nkey_key.attack:key.mouse.left\nrenderDistance:16\ncustomSetting:keep\n");
@@ -19,7 +19,8 @@ test("applies only selected options and preserves unrelated existing settings", 
     assert.doesNotMatch(content, /renderDistance:16/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
-test("rejects unknown option keys and symlinked options files", async () => {
+
+test("rejects unknown vanilla option keys and symlinked options files", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-options-"));
   try {
     await assert.rejects(applyVanillaPerformanceProfile({ instanceDirectory: root, settings: { "launchCommand": "bad" } }), /Unsupported or unsafe/);
@@ -29,13 +30,13 @@ test("rejects unknown option keys and symlinked options files", async () => {
     await assert.rejects(applyVanillaPerformanceProfile({ instanceDirectory: root, settings: { renderDistance: "4" } }), /options file is unsafe/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
-test("rejects malformed profile values", async () => {
+
+test("rejects malformed vanilla profile values", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-options-"));
   try {
     await assert.rejects(applyVanillaPerformanceProfile({ instanceDirectory: root, settings: { renderDistance: "../escape" } }), /Unsupported or unsafe/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
-
 
 test("writes OptiFine-only optionsof.txt and preserves existing OptiFine settings", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "vyre-optifine-options-"));
