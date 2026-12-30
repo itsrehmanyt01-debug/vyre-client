@@ -207,3 +207,8 @@ Forge processors remain deliberately unexecuted. Some installer versions require
 The Forge installer flow now performs a read-only preflight over each selected client processor. It reports the processor tool coordinate, any explicit task/operation flag, output targets and argument count. Every operation is marked blocked: this report is for review only and does not authorize or execute installer-provided code.
 
 This closes an observability gap before designing an executor. It is not a sandbox and does not make any processor safe to run. Forge processor execution, generated-file verification, final launch metadata validation and real Windows/Linux launch testing remain pending.
+
+
+## Forge processor output-path audit (in progress)
+
+The read-only processor review now records classpath coordinates, declared input arguments and output targets. It recognizes output paths rooted at the managed instance placeholder and flags traversal or unresolved/absolute output locations for manual review. Inline task/output flags are also reported. This remains an inventory only: every processor stays blocked, no installer code is executed, and a recognized managed path is not proof that the processor is safe. An audited operation-specific executor and real Forge launch validation are still required.
