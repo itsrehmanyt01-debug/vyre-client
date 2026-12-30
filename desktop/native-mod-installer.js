@@ -70,16 +70,18 @@ async function download(entry,destination,{fetchImpl,signal}){
     if(hash.digest('hex')!==value.toLowerCase())throw new Error('Mod '+(algorithm==='sha512'?'SHA-512':'SHA-1')+' verification failed: '+entry.filename);
   }catch(error){await rm(destination,{force:true});throw error}
 }
-export async function installPerformanceMods({instanceDirectory,files,fetchImpl=fetch,signal}={}){
+export async function installPerformanceMods({instanceDirectory,files,targetDirectory='mods',fetchImpl=fetch,signal}={}){
   if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)||!Array.isArray(files)||!files.length||files.length>100)
     throw new Error('A managed instance directory and a bounded mod file list are required');
+  if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
+  if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
   const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
   if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory())throw new Error('Minecraft instance must be a real directory');
   const names=new Set();
   for(const entry of files){validate(entry);if(names.has(entry.filename))throw new Error('Duplicate mod filename: '+entry.filename);names.add(entry.filename)}
-  const mods=path.join(root,'mods');try{const info=await lstat(mods);if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Mods directory is unsafe')}catch(error){if(error.code!=='ENOENT')throw error;await mkdir(mods)}
+  const mods=path.join(root,targetDirectory);try{const info=await lstat(mods);if(info.isSymbolicLink()||!info.isDirectory())throw new Error('Mods directory is unsafe')}catch(error){if(error.code!=='ENOENT')throw error;await mkdir(mods)}
   const receipt=await readReceipt(mods);
-  const stage=await mkdtemp(path.join(os.tmpdir(),'vyre-mods-'));
+  const stage=await mkdtemp(path.join(os.tmpdir(),'vyre-content-'));
   const installed=[];
   try{
     for(const entry of files)await download(entry,path.join(stage,entry.filename),{fetchImpl,signal});
@@ -102,7 +104,7 @@ export async function uninstallManagedPerformanceMods({instanceDirectory}={}) {
   if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)) throw new Error('A managed instance directory is required');
   const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
   if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory()) throw new Error('Minecraft instance must be a real directory');
-  const mods=path.join(root,'mods');
+  const mods=path.join(root,targetDirectory);
   let modsInfo;try{modsInfo=await lstat(mods)}catch(error){if(error.code==='ENOENT')return {removed:0,skipped:0};throw error}
   if(modsInfo.isSymbolicLink()||!modsInfo.isDirectory()) throw new Error('Mods directory is unsafe');
   const receipt=await readReceipt(mods),remaining=[],removed=[],skipped=[];
