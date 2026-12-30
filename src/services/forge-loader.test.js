@@ -218,3 +218,27 @@ test('parses Forge installer tool libraries separately from game libraries', asy
   }]);
   assert.deepEqual(result.unresolvedProcessorLibraries, ['net.minecraftforge:unresolved-tool:1.0']);
 });
+
+
+test('rejects a single backslash in Forge processor artifact paths', async () => {
+  const { parseForgeInstallerProfile } = await import('./forge-loader.js');
+  const metadata = { id: '1.20.1-forge-47.2.0', inheritsFrom: '1.20.1', mainClass: 'cpw.mods.modlauncher.Launcher', libraries: [] };
+  assert.throws(() => parseForgeInstallerProfile({
+    installProfile: {
+      minecraft: '1.20.1',
+      version: '1.20.1-47.2.0',
+      libraries: [{
+        name: 'net.minecraftforge:tool:1.0',
+        downloads: { artifact: {
+          path: 'net\\forge\\tool.jar',
+          url: 'https://maven.minecraftforge.net/tool.jar',
+          sha1: 'a'.repeat(40),
+          size: 10
+        } }
+      }]
+    },
+    versionMetadata: metadata,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0'
+  }), /integrity metadata is invalid/);
+});
