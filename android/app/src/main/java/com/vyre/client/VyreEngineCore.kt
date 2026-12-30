@@ -19,6 +19,7 @@ internal class VyreEngineCore(
     enum class State { STOPPED, STARTING, RUNNING, PAUSED, STOPPING, FAILED }
 
     private val state = AtomicReference(State.STOPPED)
+    private val inputAdapter = VyreLwjglInputAdapter()
     private val worker = Executors.newSingleThreadExecutor { task ->
         Thread(task, "VYRE-GameLoop").apply { isDaemon = true }
     }
@@ -44,10 +45,9 @@ internal class VyreEngineCore(
                         nextTick = System.nanoTime() + tickNanos
                         continue
                     }
-                    input.drain().forEach { event ->
-                        gameBackend.onInput(event)
-                        deliveredInputEvents++
-                    }
+                    val pendingInput = input.drain()
+                    inputAdapter.dispatch(pendingInput, gameBackend)
+                    deliveredInputEvents += pendingInput.size
                     val now = System.nanoTime()
                     if (now >= nextTick) {
                         gameBackend.tick(1.0 / TICKS_PER_SECOND)
@@ -93,6 +93,7 @@ internal class VyreEngineCore(
     fun diagnostics(): JSONObject = JSONObject()
         .put("state", state.get().name.lowercase())
         .put("backendAvailable", backend != null)
+        .put("inputAdapterReady", true)
         .put("ticks", ticks)
         .put("targetTps", TICKS_PER_SECOND)
         .put("deliveredInputEvents", deliveredInputEvents)
@@ -107,9 +108,8 @@ internal class VyreEngineCore(
  * Version-specific Minecraft runtime integration point.
  * Implementations must keep GL calls on the owning render thread.
  */
-internal interface VyreGameBackend {
+internal interface VyreGameBackend : VyreLwjglInputCallbacks {
     fun initialize()
-    fun onInput(event: VyreInputEvent)
     fun tick(deltaSeconds: Double)
     fun shutdown()
 }
