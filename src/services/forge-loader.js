@@ -107,3 +107,110 @@ export async function resolveForgeInstallerIntegrity(gameVersion, forgeVersion, 
   if (!match) throw new Error('Forge installer has an invalid SHA-1 sidecar');
   return { ...descriptor, size, sha1: match[1].toLowerCase(), verifiedMetadata: true };
 }
+
+
+const FORGE_MAIN_CLASSES = new Set([
+  'net.minecraft.launchwrapper.Launch',
+  'cpw.mods.modlauncher.Launcher',
+  'cpw.mods.bootstraplauncher.BootstrapLauncher'
+]);
+
+function validateMavenCoordinate(value, label) {
+  if (typeof value !== 'string' || value.length > 300) throw new Error(`Invalid ${label} coordinate`);
+  const parts = value.split(':');
+  if (parts.length < 3 || parts.length > 4 || parts.some(part => !part || part === '.' || part === '..' || /[^A-Za-z0-9_.+-]/.test(part))) {
+    throw new Error(`Invalid ${label} coordinate`);
+  }
+  return value;
+}
+
+/**
+ * Validate the JSON metadata inside an official Forge installer without running
+ * its processor commands. The returned processors are descriptive only; the
+ * launcher must not execute them until a separately sandboxed processor engine
+ * has explicit allowlists and path/network controls.
+ */
+export function parseForgeInstallerProfile({
+  installProfile, versionMetadata, gameVersion, forgeVersion
+} = {}) {
+  const game = validateVersion(gameVersion, 'Minecraft version');
+  const forge = validateForgeBuild(forgeVersion);
+  if (!installProfile || typeof installProfile !== 'object' || Array.isArray(installProfile)) {
+    throw new Error('Forge installer profile JSON is required');
+  }
+  const profileMinecraft = installProfile.minecraft || installProfile.install?.minecraft;
+  if (profileMinecraft !== game) throw new Error('Forge installer profile targets a different Minecraft version');
+  const profileVersion = installProfile.version || installProfile.install?.version;
+  if (typeof profileVersion !== 'string' || !profileVersion.includes(forge)) {
+    throw new Error('Forge installer profile does not match the selected Forge build');
+  }
+
+  const metadata = installProfile.versionInfo && typeof installProfile.versionInfo === 'object'
+    ? installProfile.versionInfo
+    : versionMetadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new Error('Forge version metadata JSON is required');
+  }
+  const expectedId = installProfile.id || profileVersion;
+  if (metadata.id !== expectedId && metadata.id !== profileVersion) {
+    throw new Error('Forge version metadata ID does not match the installer profile');
+  }
+  if (metadata.inheritsFrom !== game) {
+    throw new Error('Forge version metadata does not inherit the selected Minecraft version');
+  }
+  if (!FORGE_MAIN_CLASSES.has(metadata.mainClass)) {
+    throw new Error('Forge version metadata has an unsupported client main class');
+  }
+  if (!Array.isArray(metadata.libraries)) throw new Error('Forge version metadata library list is missing');
+  const libraries = metadata.libraries.map(library => {
+    if (!library || typeof library !== 'object') throw new Error('Invalid Forge library entry');
+    validateMavenCoordinate(library.name, 'Forge library');
+    const artifact = library.downloads?.artifact;
+    if (!artifact) throw new Error(`Forge library is missing a verified artifact descriptor: ${library.name}`);
+    const url = requireHttps(artifact.url, 'Forge library artifact');
+    if (url.search || url.hash || !/^[a-f0-9]{40}$/i.test(artifact.sha1 || '') ||
+        !Number.isSafeInteger(artifact.size) || artifact.size <= 0 ||
+        typeof artifact.path !== 'string' || artifact.path.includes('\\\\') || artifact.path.startsWith('/') ||
+        artifact.path.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new Error(`Forge library integrity metadata is invalid: ${library.name}`);
+    }
+    return { coordinate: library.name, path: artifact.path, url: url.href, sha1: artifact.sha1.toLowerCase(), size: artifact.size };
+  });
+  const seen = new Set();
+  for (const library of libraries) {
+    if (seen.has(library.path)) throw new Error(`Duplicate Forge library path: ${library.path}`);
+    seen.add(library.path);
+  }
+
+  const processors = installProfile.processors ?? installProfile.install?.processors ?? [];
+  if (!Array.isArray(processors) || processors.length > 200) throw new Error('Invalid Forge processor list');
+  const normalizedProcessors = processors.map(processor => {
+    if (!processor || typeof processor !== 'object' || Array.isArray(processor)) throw new Error('Invalid Forge processor entry');
+    const sides = processor.sides ?? ['client', 'server'];
+    if (!Array.isArray(sides) || sides.some(side => !['client', 'server'].includes(side))) {
+      throw new Error('Forge processor contains an invalid side selector');
+    }
+    const jar = validateMavenCoordinate(processor.jar, 'Forge processor');
+    const classpath = processor.classpath ?? [];
+    const args = processor.args ?? [];
+    if (!Array.isArray(classpath) || classpath.length > 200 || !Array.isArray(args) || args.length > 500 ||
+        classpath.some(item => { try { validateMavenCoordinate(item, 'Forge processor classpath'); return false; } catch { return true; } }) ||
+        args.some(item => typeof item !== 'string' || item.length > 4096)) {
+      throw new Error('Forge processor arguments or classpath are invalid');
+    }
+    return { jar, sides: [...sides], classpath: [...classpath], args: [...args], executionEnabled: false };
+  });
+
+  return {
+    gameVersion: game,
+    forgeVersion: forge,
+    versionId: metadata.id,
+    mainClass: metadata.mainClass,
+    metadata,
+    libraries,
+    processors: normalizedProcessors,
+    requiresProcessors: normalizedProcessors.length > 0,
+    processorsExecuted: false,
+    installProfileValidated: true
+  };
+}
