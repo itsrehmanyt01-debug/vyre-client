@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var displayController: VyreAndroidDisplayController
     private var previewActive = false
     internal val vyreInputBridge = VyreInputBridge()
+    private val engineCore = VyreEngineCore(vyreInputBridge)
     private var inputOverlay: VyreInputOverlayView? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var pendingContentCallback: String? = null
@@ -104,6 +105,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        engineCore.pause()
         vyreInputBridge.releaseAll()
         engineSurface?.onPause()
         super.onPause()
@@ -111,10 +113,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        engineCore.resume()
         if (previewActive && engineSurface != null) engineSurface?.onResume()
     }
 
     override fun onDestroy() {
+        engineCore.stop()
         vyreInputBridge.releaseAll()
         engineSurface?.onPause()
         displayController.restoreLauncherDisplay()
@@ -166,7 +170,7 @@ class MainActivity : Activity() {
             .toString()
 
         @JavascriptInterface
-        fun getAndroidInputDiagnostics(): String = vyreInputBridge.diagnostics().toString()
+        fun getAndroidInputDiagnostics(): String = JSONObject().put("input", vyreInputBridge.diagnostics()).put("engine", engineCore.diagnostics()).toString()
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
