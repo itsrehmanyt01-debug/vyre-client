@@ -260,6 +260,64 @@ test('EXTRACT_FILES rejects mismatched pairs, traversal and symlinked output par
 });
 
 
+
+function makeBundlerEntries({ payload = 'nested server jar', listedHash, listedPath = '1.20.1/server-1.20.1.jar', format = '1.0' } = {}) {
+  const bytes = Buffer.from(payload);
+  const hash = listedHash ?? createHash('sha256').update(bytes).digest('hex');
+  return [
+    ['META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\\r\\nBundler-Format: ' + format + '\\r\\n\\r\\n'],
+    ['META-INF/versions.list', hash + '\\t1.20.1\\t' + listedPath + '\\n'],
+    ['META-INF/versions/' + listedPath, bytes],
+    ['META-INF/unrelated.txt', 'must not extract']
+  ];
+}
+
+test('BUNDLER_EXTRACT verifies and extracts only the declared main version JAR', async () => {
+  await withInstance(async root => {
+    const archive = path.join(root, 'server-bundle.jar');
+    const payload = 'verified nested server jar';
+    await writeFile(archive, makeStoredZip(makeBundlerEntries({ payload })));
+    const result = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.neoforged:installertools:2.0.0',
+      args: ['--task', 'BUNDLER_EXTRACT', '--input', '{ROOT}/server-bundle.jar',
+        '--output', '{ROOT}/versions/server.jar', '--jar-only'],
+      instanceDirectory: root
+    });
+    assert.equal(result.task, 'BUNDLER_EXTRACT');
+    assert.equal(result.bundledVersion, '1.20.1');
+    assert.equal(result.thirdPartyCodeExecuted, false);
+    assert.equal(await readFile(path.join(root, 'versions/server.jar'), 'utf8'), payload);
+    await assert.rejects(lstat(path.join(root, 'META-INF/unrelated.txt')), { code: 'ENOENT' });
+    const again = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.neoforged:installertools:2.0.0',
+      args: ['--task', 'BUNDLER_EXTRACT', '--input', '{ROOT}/server-bundle.jar',
+        '--output', '{ROOT}/versions/server.jar', '--jar-only'],
+      instanceDirectory: root
+    });
+    assert.equal(again.alreadyPresent, true);
+  });
+});
+
+test('BUNDLER_EXTRACT rejects bad format, hashes, unsafe paths, missing payload and overwrites', async () => {
+  await withInstance(async root => {
+    const base = { toolCoordinate: 'net.neoforged:installertools:2.0.0', instanceDirectory: root };
+    const args = ['--task', 'BUNDLER_EXTRACT', '--input', '{ROOT}/bundle.jar', '--output', '{ROOT}/out/server.jar', '--jar-only'];
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedHash: '0'.repeat(64) })));
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /SHA-256 verification failed/);
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ format: '2.0' })));
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /Bundler-Format 1.0/);
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '../escape.jar' })));
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /unsafe bundled JAR path/);
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '1.20.1/missing.jar' })));
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /selected version JAR is missing/);
+    await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries()));
+    await mkdir(path.join(root, 'out'), { recursive: true });
+    await writeFile(path.join(root, 'out/server.jar'), 'user data');
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /refuses to overwrite/);
+    assert.equal(await readFile(path.join(root, 'out/server.jar'), 'utf8'), 'user data');
+  });
+});
+
 function makeMojangFetch({ mapping = 'official mappings', mappingUrl = 'https://launcher.mojang.com/v1/objects/test/client.txt', sha1, size } = {}) {
   const mappingBytes = Buffer.from(mapping);
   const digest = sha1 ?? createHash('sha1').update(mappingBytes).digest('hex');
