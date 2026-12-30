@@ -179,30 +179,34 @@ export function registerVyreIpc({
   handle(VYRE_IPC_CHANNELS.inspectModrinthModpack, async payload => {
     const instanceId = payload?.instanceId;
     const archiveFilename = payload?.archiveFilename;
+    const expectedSha512 = payload?.expectedSha512;
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' || typeof archiveFilename !== 'string' ||
-        pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.mrpack')) {
+        pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.mrpack') ||
+        typeof expectedSha512 !== 'string' || !/^[a-f0-9]{128}$/i.test(expectedSha512)) {
       throw new Error('Invalid Modrinth modpack inspection request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
-    return inspectModrinthModpack({ instanceDirectory, archiveFilename });
+    return inspectModrinthModpack({ instanceDirectory, archiveFilename, expectedSha512 });
   });
 
   handle(VYRE_IPC_CHANNELS.installModrinthModpack, async payload => {
     const instanceId = payload?.instanceId;
     const archiveFilename = payload?.archiveFilename;
     const expectedGameVersion = payload?.expectedGameVersion;
+    const expectedSha512 = payload?.expectedSha512;
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' || typeof archiveFilename !== 'string' ||
         pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.mrpack') ||
-        typeof expectedGameVersion !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(expectedGameVersion)) {
+        typeof expectedGameVersion !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(expectedGameVersion) ||
+        typeof expectedSha512 !== 'string' || !/^[a-f0-9]{128}$/i.test(expectedSha512)) {
       throw new Error('Invalid Modrinth modpack installation request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     return installModrinthModpack({
-      instanceDirectory, archiveFilename, expectedGameVersion, installFiles: installGameFiles
+      instanceDirectory, archiveFilename, expectedGameVersion, expectedSha512, installFiles: installGameFiles
     });
   });
 
