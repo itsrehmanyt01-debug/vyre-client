@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getForgeVersions, createForgeInstallerDescriptor, resolveForgeInstallerIntegrity
+  getForgeVersions, createForgeInstallerDescriptor, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan
 } from './forge-loader.js';
 
 const response = (body, { status = 200, url = '', headers = {} } = {}) => ({
@@ -241,4 +241,26 @@ test('rejects a single backslash in Forge processor artifact paths', async () =>
     gameVersion: '1.20.1',
     forgeVersion: '47.2.0'
   }), /integrity metadata is invalid/);
+});
+
+
+test('builds an instance-scoped verified Forge installer file plan', () => {
+  const descriptor = createForgeInstallerDescriptor('1.20.1', '47.2.0');
+  const plan = createForgeInstallerFilePlan({
+    ...descriptor, size: 4096, sha1: 'a'.repeat(40), verifiedMetadata: true
+  }, { instanceId: 'default' });
+  assert.equal(plan.gameVersion, '1.20.1');
+  assert.deepEqual(plan.files[0], {
+    type: 'file',
+    path: 'forge-installers/forge-1.20.1-47.2.0-installer.jar',
+    url: descriptor.url,
+    sha1: 'a'.repeat(40),
+    size: 4096
+  });
+  assert.throws(() => createForgeInstallerFilePlan({
+    ...descriptor, size: 4096, sha1: 'a'.repeat(40), verifiedMetadata: true, url: 'https://evil.example/forge.jar'
+  }, { instanceId: 'default' }), /official Maven origin/);
+  assert.throws(() => createForgeInstallerFilePlan({
+    ...descriptor, size: 4096, sha1: 'a'.repeat(40), verifiedMetadata: true
+  }, { instanceId: '../escape' }), /verified Forge installer descriptor/);
 });
