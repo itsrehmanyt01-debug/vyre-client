@@ -183,3 +183,8 @@ The processor artifact pipeline now also resolves installer-declared coordinate-
 The Versions page now lists official Forge builds for the selected Minecraft version and can download the selected installer JAR only after resolving its official Maven SHA-1 and exact content length. The installer is saved inside the selected managed instance. A narrow desktop IPC operation inspects only `install_profile.json` and `version.json` from the JAR using the hardened ZIP reader's explicit-entry allowlist; it does not execute embedded processors. Parsed metadata is validated against the selected game/Forge build, then the client processor dependency plan is built and its declared tool dependencies are resolved against official Forge Maven with size/SHA-1 checks.
 
 This is still a preparation/inspection milestone, not a playable Forge installation. Forge game libraries are not yet installed by this inspection action, installer processors are not executed, and the UI explicitly reports that the Forge profile is not playable. A constrained processor implementation and end-to-end Forge launch validation remain pending.
+
+### Forge processor dependency downloads
+- The Forge installer inspection flow now converts its verified processor tool catalogue into an instance-scoped native file plan rooted under `libraries/`.
+- The desktop native installer downloads those tool JARs only after HTTPS, exact byte size, SHA-1, path and duplicate checks; it never executes the processor commands.
+- Remaining: download/install the complete Forge game library set, safely implement required processor operations, persist final Forge metadata, provision Java, and test actual Forge launch. Forge remains unavailable as a playable profile until those steps are complete.
