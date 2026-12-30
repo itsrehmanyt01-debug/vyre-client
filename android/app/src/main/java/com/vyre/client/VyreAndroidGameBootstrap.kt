@@ -86,7 +86,8 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
             "\${user_properties}" to "{}",
             "\${natives_directory}" to File(root, "natives/" + versionId).absolutePath,
             "\${launcher_name}" to "VYRE",
-            "\${launcher_version}" to "0.1.0"
+            "\${launcher_version}" to "0.1.0",
+            "\${classpath}" to classpath
         )
 
         val jvm = JSONArray()
