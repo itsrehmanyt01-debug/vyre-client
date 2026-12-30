@@ -207,3 +207,26 @@ test('routes Forge installer inspection to a deterministic managed archive path'
   await assert.rejects(handler(event, { instanceId: 'default', gameVersion: '../bad', forgeVersion: '47.2.0' }), /Invalid Forge installer inspection/);
   await assert.rejects(handler(event, { instanceId: 'default', gameVersion: '1.20.1', forgeVersion: '../bad' }), /Invalid Forge installer inspection/);
 });
+
+
+test('routes Forge processor input verification to the selected managed instance', async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    verifyForgeInputs: async request => { calls.push(request); return { verified: true, ready: true, executable: false }; }
+  });
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const manifest = { instanceId: 'default', executable: false, steps: [] };
+  const result = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.verifyForgeProcessorInputs)(event, {
+    instanceId: 'default', manifest
+  });
+  assert.deepEqual(result, { verified: true, ready: true, executable: false });
+  assert.equal(calls[0].instanceDirectory, path.join('/tmp/vyre-test', 'instances', 'default'));
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.verifyForgeProcessorInputs)(event, {
+    instanceId: '../escape', manifest
+  }), /Invalid Forge processor input verification/);
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.verifyForgeProcessorInputs)(event, {
+    instanceId: 'default', manifest: { ...manifest, executable: true }
+  }), /Invalid Forge processor input verification/);
+});
