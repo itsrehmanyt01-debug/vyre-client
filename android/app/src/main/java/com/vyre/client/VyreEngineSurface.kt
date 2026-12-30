@@ -42,7 +42,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             )
             program = VyreLwjglCompat.glCreateProgram()
             VyreLwjglCompat.glAttachShader(program, vertexShader)
-            GLES20.glAttachShader(program, fragmentShader)
+            VyreLwjglCompat.glAttachShader(program, fragmentShader)
             VyreLwjglCompat.glLinkProgram(program)
             val linked = IntArray(1)
             VyreLwjglCompat.glGetProgrami(program, VyreLwjglCompat.GL_LINK_STATUS).also { linked[0] = it }
@@ -50,7 +50,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
                 "VYRE GLES shader link failed: " + VyreLwjglCompat.glGetProgramInfoLog(program)
             }
             VyreLwjglCompat.glDeleteShader(vertexShader)
-            GLES20.glDeleteShader(fragmentShader)
+            VyreLwjglCompat.glDeleteShader(fragmentShader)
             positionLocation = VyreLwjglCompat.glGetAttribLocation(program, "aPosition")
             colorLocation = VyreLwjglCompat.glGetUniformLocation(program, "uColor")
             val points = floatArrayOf(
@@ -84,7 +84,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             VyreLwjglCompat.glCompileShader(shader)
             val compiled = IntArray(1)
             VyreLwjglCompat.glGetShaderi(shader, VyreLwjglCompat.GL_COMPILE_STATUS).also { compiled[0] = it }
-            check(compiled[0] == GLES20.GL_TRUE) {
+            check(compiled[0] == 1) {
                 "VYRE GLES shader compile failed: " + VyreLwjglCompat.glGetShaderInfoLog(shader)
             }
             return shader
