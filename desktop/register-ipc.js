@@ -276,6 +276,19 @@ export function registerVyreIpc({
     return verifyForgeInputs({ instanceDirectory, manifest });
   });
 
+  handle(VYRE_IPC_CHANNELS.verifyForgeProcessorOutputs, async payload => {
+    const instanceId = payload?.instanceId;
+    const outputs = payload?.outputs;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || !Array.isArray(outputs) || outputs.length > 200 ||
+        outputs.some(output => typeof output !== 'string')) {
+      throw new Error('Invalid Forge processor output verification request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return verifyForgeOutputs({ instanceDirectory, outputs });
+  });
+
   handle(VYRE_IPC_CHANNELS.saveVersionMetadata, async payload => {
     const instanceId = payload?.instanceId;
     const versionId = payload?.versionId;
