@@ -53,7 +53,7 @@ test('rejects malformed or missing installer metadata', async t => {
   }), /missing valid install_profile.json/);
 });
 
-test('rejects symlinked and oversized installer archives before extraction', async t => {
+test('rejects oversized installer archives before extraction', async t => {
   const { directory, archivePath } = await fixture(t);
   let calls = 0;
   await assert.rejects(() => inspectForgeInstallerArchive({
