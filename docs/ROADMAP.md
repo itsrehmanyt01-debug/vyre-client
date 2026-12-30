@@ -149,3 +149,8 @@ This does not guarantee a legacy mod itself is safe, compatible with other insta
 
 The Performance page now offers version-aware Balanced, Max FPS and Low Memory OptiFine presets. They write a bounded allowlist of OptiFine-only keys into `optionsof.txt` through a dedicated managed-instance IPC bridge, preserve unrelated settings, and reject symlinked option files. Vanilla `options.txt` is left untouched. The UI explicitly tells users to install the exact matching OptiFine release into the default VYRE instance first; applying a profile does not install OptiFine or create OptiFine launch metadata. Installer JAR automation remains intentionally disabled until a safe, verifiable import/install path is implemented.
 
+
+
+## Forge official release and installer integrity foundation
+
+VYRE now reads Forge's official promotions catalogue and returns recommended/latest installer builds for the exact selected Minecraft version. It constructs the corresponding official Forge Maven installer coordinate and resolves its SHA-1 sidecar plus exact byte size, rejecting malformed metadata, insecure URLs, cross-origin redirects, missing sizes and invalid checksums. This is a verified metadata/download-descriptor foundation only: the installer JAR is not yet imported, executed or translated into a launch profile. Forge installation and launch integration remain pending; no claim of playable Forge support is made.
