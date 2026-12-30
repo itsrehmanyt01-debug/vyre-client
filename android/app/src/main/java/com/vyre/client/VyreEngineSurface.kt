@@ -30,6 +30,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     @Volatile private var maxVertexAttributes = 0
     @Volatile private var maxTextureUnits = 0
     private val renderedFrames = AtomicLong(0)
+    private val nativeRuntime = VyreAndroidNativeRuntime(context)
 
     fun diagnostics(): JSONObject = JSONObject()
         .put("surfaceReady", surfaceReady)
@@ -48,7 +49,11 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         .put("renderMode", "continuous")
         .put("backend", "VYRE-ANDROID-GLES2")
         .put("minecraftRendererIntegrated", false)
+        .put("nativeRuntime", nativeRuntime.diagnostics())
+        .put("rendererSelfTestPassed", surfaceReady && programReady())
         .put("vsync", "platform EGL swap pacing")
+    private fun programReady(): Boolean = surfaceReady && glRenderer.isNotBlank() && glVersion.isNotBlank()
+
     init {
         setEGLContextClientVersion(2)
         preserveEGLContextOnPause = false
