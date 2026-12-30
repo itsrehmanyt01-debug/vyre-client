@@ -8,7 +8,7 @@ const MAX_ENTRY_BYTES = 256 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'cdn.modrinth.com', 'modrinth.com', 'github.com', 'objects.githubusercontent.com',
-  'raw.githubusercontent.com', 'edge.forgecdn.net', 'mediafilez.forgecdn.net', 'media.forgecdn.net'
+  'raw.githubusercontent.com', 'release-assets.githubusercontent.com', 'edge.forgecdn.net', 'mediafilez.forgecdn.net', 'media.forgecdn.net'
 ]);
 
 function safeRelative(value) {
@@ -144,12 +144,11 @@ function validateManifest(manifest) {
       throw new Error('Modrinth modpack has an invalid or duplicate file entry');
     }
     seen.add(file.path);
-    for (const source of file.downloads) {
-      const url = new URL(source);
-      if (url.protocol !== 'https:' || url.username || url.password || !ALLOWED_DOWNLOAD_HOSTS.has(url.hostname)) {
-        throw new Error('Modpack file uses an untrusted download host');
-      }
-    }
+    const trustedSources = file.downloads.filter(source => {
+      try { const url = new URL(source); return url.protocol === 'https:' && !url.username && !url.password && ALLOWED_DOWNLOAD_HOSTS.has(url.hostname); }
+      catch { return false; }
+    });
+    if (!trustedSources.length) throw new Error('Modpack file has no trusted HTTPS download source');
   }
   safeRelative(manifest.overrides);
 }
@@ -170,7 +169,8 @@ async function ensureSafeDirectory(root, directory) {
 }
 
 async function downloadMetadata(file, fetchImpl) {
-  const source = file.downloads[0];
+  const source = file.downloads.find(value => { try { return ALLOWED_DOWNLOAD_HOSTS.has(new URL(value).hostname); } catch { return false; } });
+  if (!source) throw new Error('Modpack file has no trusted download source');
   const response = await fetchImpl(source, { method: 'HEAD', redirect: 'follow' });
   const finalUrl = new URL(response.url || source);
   if (!response.ok || finalUrl.protocol !== 'https:' || !ALLOWED_DOWNLOAD_HOSTS.has(finalUrl.hostname)) {
@@ -205,16 +205,17 @@ export async function installModrinthModpack({
   if (manifest.dependencies.minecraft !== expectedGameVersion) {
     throw new Error('Modpack Minecraft version changed after inspection');
   }
+  const prefix = manifest.overrides + '/';
+  const overrides = [...entries.values()].filter(entry => !entry.directory && entry.name.startsWith(prefix));
+  const preparedOverrides = overrides.map(entry => ({ relative: safeRelative(entry.name.slice(prefix.length)), data: readZipEntry(buffer, entry) }));
   const required = manifest.files.filter(file => (file.env?.client || 'required') === 'required');
   const downloads = [];
   for (const file of required) downloads.push(await downloadMetadata(file, fetchImpl));
   if (downloads.length) await installFiles({ rootDirectory: root, files: downloads });
 
-  const prefix = manifest.overrides + '/';
-  const overrides = [...entries.values()].filter(entry => !entry.directory && entry.name.startsWith(prefix));
-  let installedOverrides = 0;
-  for (const entry of overrides) {
-    const relative = safeRelative(entry.name.slice(prefix.length));
+  let installedOverrides = 0, skippedOverrides = 0;
+  for (const item of preparedOverrides) {
+    const relative = item.relative;
     if (!relative) continue;
     const destination = path.resolve(root, ...relative.split('/'));
     const relation = path.relative(root, destination);
@@ -223,11 +224,12 @@ export async function installModrinthModpack({
     try {
       const info = await lstat(destination);
       if (info.isSymbolicLink() || !info.isFile()) throw new Error('Modpack override destination is unsafe');
-      throw new Error('Modpack override would overwrite an existing instance file: ' + relative);
+      skippedOverrides++;
+      continue;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
-    const data = readZipEntry(buffer, entry);
+    const data = item.data;
     const temporary = destination + '.vyre-' + process.pid + '.part';
     const handle = await open(temporary, 'wx', 0o600);
     try { await handle.writeFile(data); await handle.close(); }
@@ -244,6 +246,7 @@ export async function installModrinthModpack({
       manifest.dependencies.neoforge ? 'NeoForge' : 'Vanilla',
     downloaded: downloads.length,
     installedOverrides,
+    skippedOverrides,
     optionalSkipped: manifest.files.filter(file => file.env?.client === 'optional').length,
     unsupportedSkipped: manifest.files.filter(file => file.env?.client === 'unsupported').length
   };
