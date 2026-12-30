@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveForgeProcessorArtifacts } from './forge-processor-artifacts.js';
+import { resolveForgeProcessorArtifacts, resolveForgeProcessorArtifactPlan } from './forge-processor-artifacts.js';
 
 const profile = { installProfileValidated: true };
 const plan = {
@@ -75,4 +75,40 @@ test('uses validated game and installer processor library catalogues by default'
     'net.minecraftforge:installertools:1.4.0',
     'net.minecraftforge:binarypatcher:1.1.1'
   ]);
+});
+
+
+test('resolves declared missing processor tools and returns a verified plan', async () => {
+  const coordinate = 'net.minecraftforge:installertools:1.4.0';
+  const url = 'https://maven.minecraftforge.net/net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar';
+  const fetchImpl = async (requestUrl, options = {}) => ({
+    ok: true,
+    status: 200,
+    url: requestUrl,
+    headers: { get: name => name.toLowerCase() === 'content-length' && options.method === 'HEAD' ? '4096' : null },
+    text: async () => 'a'.repeat(40) + '  installertools-1.4.0.jar'
+  });
+  const result = await resolveForgeProcessorArtifactPlan({
+    installProfileValidated: true,
+    libraries: [],
+    processorLibraries: [],
+    unresolvedProcessorLibraries: [coordinate]
+  }, { executable: false, requiredCoordinates: [coordinate] }, { fetchImpl });
+  assert.equal(result.verified, true);
+  assert.equal(result.downloads.length, 1);
+  assert.equal(result.downloads[0].url, url);
+  assert.equal(result.downloads[0].sha1, 'a'.repeat(40));
+});
+
+test('does not guess undeclared missing processor coordinates', async () => {
+  let calls = 0;
+  await assert.rejects(() => resolveForgeProcessorArtifactPlan({
+    installProfileValidated: true,
+    libraries: [],
+    processorLibraries: [],
+    unresolvedProcessorLibraries: []
+  }, { executable: false, requiredCoordinates: ['net.minecraftforge:unknown:1.0'] }, {
+    fetchImpl: async () => { calls += 1; throw new Error('network must not run'); }
+  }), /Missing verified Forge processor artifacts/);
+  assert.equal(calls, 0);
 });
