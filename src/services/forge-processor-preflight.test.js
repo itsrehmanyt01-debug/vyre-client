@@ -70,9 +70,9 @@ test('formats actionable Forge input and output preflight failures', () => {
       { path: 'libraries/generated/b.jar', reason: 'already-exists' }
     ]
   });
-  assert.match(message, /missing files: libraries\\/tool.jar/);
-  assert.match(message, /output directory missing: libraries\\/generated\\/a.jar/);
-  assert.match(message, /output already exists: libraries\\/generated\\/b.jar/);
+  assert.ok(message.includes('missing files: libraries/tool.jar'));
+  assert.ok(message.includes('output directory missing: libraries/generated/a.jar'));
+  assert.ok(message.includes('output already exists: libraries/generated/b.jar'));
   assert.match(message, /execution remains disabled/);
 });
 
