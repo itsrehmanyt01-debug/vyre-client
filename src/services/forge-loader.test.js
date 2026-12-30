@@ -127,7 +127,7 @@ test('rejects Forge installer metadata with mismatched version, unsafe library o
     installProfile: profile, versionMetadata: metadata, gameVersion: '1.20.1', forgeVersion: '47.2.0'
   });
   await assert.rejects(() => parse({ minecraft: '1.19.4', version: '1.20.1-47.2.0' }), /different Minecraft/);
-  await assert.rejects(() => parse({ minecraft: '1.20.1', version: '47.1.0' }), /different Forge build/);
+  await assert.rejects(() => parse({ minecraft: '1.20.1', version: '47.1.0' }), /Invalid Forge build version/);
   await assert.rejects(() => parse({ minecraft: '1.20.1', version: '1.20.1-47.2.0' }), /integrity metadata is invalid/);
   await assert.rejects(() => parse(
     { minecraft: '1.20.1', version: '1.20.1-47.2.0' },
