@@ -93,22 +93,41 @@ async function versions(){
            status.textContent='Installer verified. Reading only install_profile.json and version.json…';
            const archive=await inspectForgeInstallerWithNativeHost({instanceId:'default',gameVersion:b.dataset.v,forgeVersion});
            const forgeProfile=parseForgeInstallerProfile({...archive,gameVersion:b.dataset.v,forgeVersion});
-           const libraryPlan=createForgeLibraryFilePlan(forgeProfile,{instanceId:'default'});
-           let libraryResult={installed:0};
-           if(libraryPlan.files.length){
-             status.textContent='Downloading '+libraryPlan.files.length+' verified Forge game libraries…';
-             libraryResult=await installGameFilesWithNativeHost(libraryPlan);
-           }
            const processorPlan=createForgeProcessorPlan(forgeProfile,{side:'client'});
            const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
            if(processorArtifacts.downloads.length){
-             status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies into the managed libraries folder…';
+             status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies…';
              const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default'});
              const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
-             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+libraryResult.installed+' Forge game libraries and '+dependencyResult.installed+' processor dependencies downloaded and verified. Processor execution, final metadata persistence and playable Forge setup are still pending.';
-           }else{
-             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file and '+libraryResult.installed+' Forge game libraries downloaded and verified; no extra processor dependencies required. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
+             status.textContent=dependencyResult.installed+' Forge processor dependencies verified. Preparing complete Minecraft + Forge file plan…';
            }
+           const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
+           if(!platform)throw new Error('This native platform is not supported for Forge installation.');
+           const prepared=await prepareMinecraftInstallPlan({
+             version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'},forgeProfile
+           });
+           status.textContent='Downloading '+prepared.installPlan.fileCount+' verified Minecraft and Forge files ('+(prepared.installPlan.totalBytes/1048576).toFixed(1)+' MB)…';
+           const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
+           status.textContent='Verified '+gameResult.installed+' game files. Extracting Forge/Minecraft native libraries…';
+           const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
+           const nativeResult=await extractNativeLibrariesWithNativeHost({
+             instanceId:'default',versionId:b.dataset.v,archives:nativePlan.archives
+           });
+           status.textContent='Native extraction complete. Saving merged Forge version metadata…';
+           await saveVersionMetadataWithNativeHost({
+             instanceId:'default',versionId:b.dataset.v,metadata:prepared.metadata
+           });
+           const javaRequirement=prepared.metadata.javaVersion?.component
+             ?prepared.metadata.javaVersion:{majorVersion:8,legacy:true};
+           status.textContent='Provisioning Java '+javaRequirement.majorVersion+' for the Forge profile…';
+           const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
+           const runtimePlan=javaRequirement.legacy
+             ?createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'})
+             :createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
+           const runtimeResult=await provisionJavaRuntime(runtimePlan);
+           set('vyre-java-'+b.dataset.v,runtimeResult.javaExecutable);
+           status.textContent='Forge preparation complete: '+downloaded.installed+' installer, '+gameResult.installed+' Minecraft/Forge files, '+nativeResult.extracted+' native files, metadata saved and Java '+runtimePlan.majorVersion+' installed. Forge processor execution is still pending; this profile is not yet guaranteed playable.';
+
          }catch(error){status.textContent=error.message;}
          finally{inspectButton.disabled=false;}
        };
