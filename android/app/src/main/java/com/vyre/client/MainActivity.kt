@@ -5,6 +5,7 @@ import android.app.Activity
 import android.widget.Button
 import android.widget.FrameLayout
 import android.view.Gravity
+import android.view.KeyEvent
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
@@ -79,6 +80,68 @@ class MainActivity : Activity() {
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
+    /** Physical keyboard input is routed into the same bounded queue as touch controls. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (previewActive) {
+            val glfw = androidKeyToGlfw(keyCode)
+            if (glfw != null) {
+                vyreInputBridge.hardwareKeyDown(glfw, event?.repeatCount ?: 0 > 0)
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (previewActive) {
+            val glfw = androidKeyToGlfw(keyCode)
+            if (glfw != null) {
+                vyreInputBridge.hardwareKeyUp(glfw)
+                return true
+            }
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun androidKeyToGlfw(keyCode: Int): Int? = when (keyCode) {
+        in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> 65 + (keyCode - KeyEvent.KEYCODE_A)
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> 48 + (keyCode - KeyEvent.KEYCODE_0)
+        KeyEvent.KEYCODE_SPACE -> 32
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> 257
+        KeyEvent.KEYCODE_TAB -> 258
+        KeyEvent.KEYCODE_DEL -> 259
+        KeyEvent.KEYCODE_ESCAPE -> 256
+        KeyEvent.KEYCODE_FORWARD_DEL -> 261
+        KeyEvent.KEYCODE_DPAD_RIGHT -> 262
+        KeyEvent.KEYCODE_DPAD_LEFT -> 263
+        KeyEvent.KEYCODE_DPAD_DOWN -> 264
+        KeyEvent.KEYCODE_DPAD_UP -> 265
+        KeyEvent.KEYCODE_PAGE_UP -> 266
+        KeyEvent.KEYCODE_PAGE_DOWN -> 267
+        KeyEvent.KEYCODE_MOVE_HOME -> 268
+        KeyEvent.KEYCODE_MOVE_END -> 269
+        KeyEvent.KEYCODE_INSERT -> 260
+        KeyEvent.KEYCODE_SHIFT_LEFT -> 340
+        KeyEvent.KEYCODE_SHIFT_RIGHT -> 344
+        KeyEvent.KEYCODE_CTRL_LEFT -> 341
+        KeyEvent.KEYCODE_CTRL_RIGHT -> 345
+        KeyEvent.KEYCODE_ALT_LEFT -> 342
+        KeyEvent.KEYCODE_ALT_RIGHT -> 346
+        KeyEvent.KEYCODE_F1 -> 290
+        KeyEvent.KEYCODE_F2 -> 291
+        KeyEvent.KEYCODE_F3 -> 292
+        KeyEvent.KEYCODE_F4 -> 293
+        KeyEvent.KEYCODE_F5 -> 294
+        KeyEvent.KEYCODE_F6 -> 295
+        KeyEvent.KEYCODE_F7 -> 296
+        KeyEvent.KEYCODE_F8 -> 297
+        KeyEvent.KEYCODE_F9 -> 298
+        KeyEvent.KEYCODE_F10 -> 299
+        KeyEvent.KEYCODE_F11 -> 300
+        KeyEvent.KEYCODE_F12 -> 301
+        else -> null
+    }
+
     @Deprecated("Deprecated in Android API; retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -134,13 +197,13 @@ class MainActivity : Activity() {
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
             .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
-            .put("minecraftInputConnected", false).put("androidGameRuntime", false).put("renderingBridge", false)
+            .put("minecraftInputConnected", false).put("hardwareKeyboardInput", true).put("androidGameRuntime", false).put("renderingBridge", false)
             .put("gameFiles", true).put("androidGameFileInstall", true).put("launchBootstrap", true)
             .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
             .put("forgeLaunch", false).put("neoForgeLaunch", false)
-            .put("enginePreview", true).put("glesVersion", 2)
+            .put("enginePreview", true).put("glesVersion", 2).put("androidGlesBackend", true)
             .put("displayCompatibility", true).put("windowLifecycle", true).put("displayDiagnostics", true)
             .put("runtimeDiagnostics", true).put("deviceAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown").toString()
 
@@ -188,6 +251,7 @@ class MainActivity : Activity() {
                 .put("rendererReady", false)
                 .put("inputBridgeReady", true)
                 .put("minecraftInputConnected", false)
+                .put("hardwareKeyboardInput", true)
                 .put("launchReady", false)
                 .put("status", "runtime-installer-available")
                 .toString()
