@@ -46,7 +46,7 @@ function parseZip(buffer) {
   if (disk || centralDisk || diskEntries !== totalEntries || totalEntries > MAX_ENTRIES ||
       totalEntries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff ||
       centralOffset + centralSize > eocd) throw new Error('Multi-disk, ZIP64 or oversized modpacks are not supported');
-  const entries = new Map();
+  const entries = new Map(), lowerEntries = new Map();
   let cursor = centralOffset, totalUncompressed = 0;
   for (let index = 0; index < totalEntries; index++) {
     if (cursor + 46 > buffer.length || buffer.readUInt32LE(cursor) !== 0x02014b50) {
@@ -77,10 +77,12 @@ function parseZip(buffer) {
     const unixMode = madeBy >> 8 === 3 ? (externalAttrs >>> 16) & 0xffff : 0;
     if ((unixMode & 0xf000) === 0xa000) throw new Error('Modpack ZIP symbolic links are not allowed');
     const collisionKey = name.toLowerCase();
-    if ([...entries.keys()].some(existing => existing.toLowerCase() === collisionKey)) throw new Error('Modpack contains duplicate ZIP paths');
+    if (lowerEntries.has(collisionKey)) throw new Error('Modpack contains duplicate ZIP paths');
     totalUncompressed += uncompressedSize;
     if (totalUncompressed > MAX_TOTAL_BYTES) throw new Error('Modpack expands beyond the allowed size limit');
-    entries.set(name, { name, flags, method, crc, compressedSize, uncompressedSize, localOffset, directory });
+    const entry = { name, flags, method, crc, compressedSize, uncompressedSize, localOffset, directory };
+    entries.set(name, entry);
+    lowerEntries.set(collisionKey, entry);
     cursor = end;
   }
   for (const [name, entry] of entries) {
@@ -89,9 +91,10 @@ function parseZip(buffer) {
     let parent = '';
     for (const part of parentParts) {
       parent = parent ? parent + '/' + part : part;
-      if (entries.has(parent) && !entries.get(parent).directory) throw new Error('Modpack ZIP path has a file/directory collision');
+      const parentEntry = lowerEntries.get(parent.toLowerCase());
+      if (parentEntry && !parentEntry.directory) throw new Error('Modpack ZIP path has a file/directory collision');
     }
-    if (!entry.directory && [...entries.keys()].some(other => other.toLowerCase().startsWith((name + '/').toLowerCase()))) {
+    if (!entry.directory && [...lowerEntries.keys()].some(other => other.startsWith((name + '/').toLowerCase()))) {
       throw new Error('Modpack ZIP path has a file/directory collision');
     }
   }
