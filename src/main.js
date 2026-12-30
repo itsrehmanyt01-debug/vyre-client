@@ -437,7 +437,8 @@ function settings(){
  <p>VYRE checks the stable release feed. The native updater will download verified platform packages, preserve your game data and apply updates. Android may ask you to approve the APK installation.</p>
  <div class="hero-actions"><button class="primary" id="check-update">CHECK FOR UPDATES</button><button class="secondary" id="install-update" hidden>DOWNLOAD & INSTALL</button></div>
  <div class="release-list" id="update-status" aria-live="polite">Current launcher version: ${CURRENT_VERSION}</div></article>
- <article class="panel notice-panel"><span class="eyebrow">OTHER SETTINGS</span><h3>More controls are coming</h3><p>Java runtime, download location, language, theme and game directory controls will be connected to the native app.</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`;
+ \${window.vyreAndroid?'<article class="panel notice-panel"><div class="section-head"><div><span class="eyebrow">ANDROID OPENJDK</span><h3>Java runtime manager</h3></div><span class="coming">DEVICE ABI · VERIFIED DOWNLOADS</span></div><p>Install Android-native OpenJDK runtimes. VYRE verifies the pinned SHA-256, checks the CPU architecture, extracts safely and runs a Java version smoke test before activation.</p><div class="searchbar"><select id="android-java-major"><option value="21" selected>Java 21 · Minecraft 1.20.5–1.21.x</option><option value="17">Java 17 · Minecraft 1.18–1.20.4</option><option value="8">Java 8 · Legacy versions</option><option value="25">Java 25 · Newer Minecraft releases</option></select><button class="primary" id="android-java-install">INSTALL RUNTIME</button></div><div class="release-list" id="android-java-status" aria-live="polite">Checking installed runtimes…</div></article>':''}
+ <article class="panel notice-panel"><span class="eyebrow">OTHER SETTINGS</span><h3>More controls are coming</h3><p>Download location, language, theme and game directory controls will be connected to the native app.</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`;
  let pending=null;const check=$('#check-update'),install=$('#install-update'),status=$('#update-status');
  check.onclick=async()=>{check.disabled=true;check.textContent='CHECKING…';install.hidden=true;status.textContent='Checking the official VYRE stable release feed…';try{
    const webResult=await checkForUpdate();pending=webResult.available?webResult.manifest:null;
@@ -448,6 +449,38 @@ function settings(){
    else status.textContent+=' Update metadata is ready, but installation requires the native updater.';
   }catch(e){status.textContent=e.message;}finally{check.disabled=false;check.textContent='CHECK FOR UPDATES';}};
  install.onclick=async()=>{if(!pending)return;install.disabled=true;status.textContent='Preparing verified update…';try{const result=await installNativeUpdate({manifest:pending,platform:(await getNativeCapabilities()).platform});status.textContent=result?.restartRequired?'Update ready. Restart VYRE to finish.':'Update installer accepted the package.';}catch(e){status.textContent=e.message;}finally{install.disabled=false;}};
+ if(window.vyreAndroid&&typeof window.vyreAndroid.installAndroidJavaRuntime==='function'){
+  const runtimeStatus=$('#android-java-status'),runtimeButton=$('#android-java-install'),runtimeSelect=$('#android-java-major');
+  const androidRuntimeCall=(method,...args)=>new Promise((resolve,reject)=>{
+   const callbackId='jre-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+   window.__vyreAndroidPending=window.__vyreAndroidPending||{};
+   window.__vyreAndroidPending[callbackId]={resolve,reject};
+   window.__vyreAndroidResolve=(id,payload)=>{
+    const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
+    delete window.__vyreAndroidPending[id];
+    if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
+    else pending.reject(new Error(payload?.value||'Android Java runtime operation failed'));
+   };
+   window.vyreAndroid[method](...args,callbackId);
+  });
+  const showInstalled=result=>{
+   const items=result.installedRuntimes||[];
+   runtimeStatus.textContent=items.length?'Installed: '+items.map(item=>'Java '+item.majorVersion+' ('+item.runtimeVersion+')').join(' · ')+'. Select a version to install or update.':'No Android Java runtimes installed yet. Java 21 is the recommended starting point for recent Minecraft releases.';
+  };
+  androidRuntimeCall('getAndroidJavaRuntimeStatus').then(showInstalled).catch(error=>{runtimeStatus.textContent=error.message;});
+  runtimeButton.onclick=async()=>{
+   const major=Number(runtimeSelect.value);
+   runtimeButton.disabled=true;runtimeButton.textContent='INSTALLING…';
+   runtimeStatus.textContent='Downloading the Android Java '+major+' runtime. Verifying SHA-256 and extracting securely… Keep VYRE open.';
+   try{
+    const result=await androidRuntimeCall('installAndroidJavaRuntime',major);
+    runtimeStatus.textContent=result.message+' Runtime: '+result.runtimeVersion+'. ABI: '+result.abi+'. SHA-256 verified; JVM smoke test passed.';
+    const current=await androidRuntimeCall('getAndroidJavaRuntimeStatus');showInstalled(current);
+    runtimeStatus.textContent+=' '+(current.installedRuntimes||[]).map(item=>'Java '+item.majorVersion+' ready').join(' · ');
+   }catch(error){runtimeStatus.textContent='Java '+major+' installation failed: '+error.message;}
+   finally{runtimeButton.disabled=false;runtimeButton.textContent='INSTALL RUNTIME';}
+  };
+ }
 }
 async function performance(){
  const selectedVersion=version.value,selectedLoader=loader.value.toLowerCase();
