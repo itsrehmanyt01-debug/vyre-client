@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getVanillaPerformanceProfile, getOptiFineInstallInfo } from "./vanilla-performance.js";
+import { getVanillaPerformanceProfile, getOptiFinePerformanceProfile, getOptiFineInstallInfo } from "./vanilla-performance.js";
 
 test("legacy Vanilla profiles use legacy options keys and do not inject modern-only keys", () => {
   const plan = getVanillaPerformanceProfile("1.8.9", "maxFps");
@@ -41,4 +41,19 @@ test("modern 1.21.11+ avoids the replaced graphicsMode option key", () => {
   const plan = getVanillaPerformanceProfile("1.21.11", "maxFps");
   assert.equal("graphicsMode" in plan.settings, false);
   assert.equal(plan.settings.simulationDistance, "5");
+});
+
+
+test("OptiFine profiles target optionsof.txt settings separately from vanilla options", () => {
+  const balanced = getOptiFinePerformanceProfile("1.20.1", "balanced");
+  const maxFps = getOptiFinePerformanceProfile("1.20.1", "maxFps");
+  assert.equal(balanced.format, "optifine-options");
+  assert.equal(balanced.settings.ofSmoothWorld, "true");
+  assert.equal(balanced.settings.ofDynamicLights, "1");
+  assert.equal(maxFps.settings.ofDynamicLights, "0");
+  assert.equal("renderDistance" in balanced.settings, false);
+  balanced.settings.ofDynamicLights = "99";
+  assert.equal(getOptiFinePerformanceProfile("1.20.1", "balanced").settings.ofDynamicLights, "1");
+  assert.throws(() => getOptiFinePerformanceProfile("bad", "balanced"), /stable Minecraft version/);
+  assert.throws(() => getOptiFinePerformanceProfile("1.20.1", "missing"), /Unknown/);
 });
