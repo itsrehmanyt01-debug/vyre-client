@@ -202,6 +202,32 @@ export async function installPerformanceModsWithNativeHost({ instanceId, files, 
 }
 
 
+/** Inspect a downloaded Modrinth .mrpack archive in the isolated native host. */
+export async function inspectModrinthModpackWithNativeHost({ instanceId, archiveFilename } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.inspectModrinthModpack !== 'function') {
+    throw new Error('Modrinth modpack import requires the native VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof archiveFilename !== 'string' ||
+      archiveFilename !== archiveFilename.split(/[\\/]/).pop() || !archiveFilename.toLowerCase().endsWith('.mrpack')) {
+    throw new Error('A valid managed instance and .mrpack filename are required');
+  }
+  return bridge.inspectModrinthModpack({ instanceId, archiveFilename });
+}
+
+export async function installModrinthModpackWithNativeHost({ instanceId, archiveFilename, expectedGameVersion } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.installModrinthModpack !== 'function') {
+    throw new Error('Modrinth modpack import requires the native VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof archiveFilename !== 'string' ||
+      archiveFilename !== archiveFilename.split(/[\\/]/).pop() || !archiveFilename.toLowerCase().endsWith('.mrpack') ||
+      typeof expectedGameVersion !== 'string') {
+    throw new Error('A valid modpack import request is required');
+  }
+  return bridge.installModrinthModpack({ instanceId, archiveFilename, expectedGameVersion });
+}
+
 /** Remove only unchanged performance mods recorded in the native ownership receipt. */
 export async function uninstallPerformanceModsWithNativeHost({instanceId,targetDirectory='mods'}={}) {
   const bridge = getNativeBridge();
