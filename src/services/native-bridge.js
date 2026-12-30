@@ -145,6 +145,13 @@ export async function installGameFilesWithNativeHost(plan) {
 
 
 /** Inspect the managed Forge installer archive without executing any embedded processor. */
+export async function inspectNeoForgeInstallerWithNativeHost({instanceId,gameVersion,neoForgeVersion}={}) {
+  const bridge=getNativeBridge();
+  if(!bridge||typeof bridge.inspectNeoForgeInstaller!=='function')throw new Error('NeoForge installer inspection is available only in a supported VYRE desktop build.');
+  if(typeof instanceId!=='string'||typeof gameVersion!=='string'||typeof neoForgeVersion!=='string')throw new Error('A valid instance and NeoForge version are required');
+  return bridge.inspectNeoForgeInstaller({instanceId,gameVersion,neoForgeVersion});
+}
+
 export async function inspectForgeInstallerWithNativeHost({ instanceId, gameVersion, forgeVersion } = {}) {
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.inspectForgeInstaller !== 'function') {
