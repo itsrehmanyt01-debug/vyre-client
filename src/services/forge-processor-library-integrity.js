@@ -53,12 +53,12 @@ export async function resolveForgeProcessorLibraryIntegrity(coordinates, {
       }
     }
     const rawSize = head.headers?.get?.('content-length');
-    const size = rawSize && /^\\d+$/.test(rawSize) ? Number(rawSize) : NaN;
+    const size = rawSize && /^\d+$/.test(rawSize) ? Number(rawSize) : NaN;
     if (!Number.isSafeInteger(size) || size <= 0) {
       throw new Error('Forge processor library is missing an exact positive content length');
     }
     const text = await checksum.text();
-    const match = text.trim().match(/^([a-f0-9]{40})(?:\\s+\\*?[^\\s]+)?$/i);
+    const match = text.trim().match(/^([a-f0-9]{40})(?:\s+\\*?[^\s]+)?$/i);
     if (!match) throw new Error('Forge processor library has an invalid SHA-1 sidecar');
     resolved.push({
       coordinate: descriptor.coordinate,
