@@ -127,11 +127,8 @@ private class AndroidModpackImporter(private val appFiles: File) {
             }
             val manifestEntry = entries["modrinth.index.json"]
                 ?: throw IllegalArgumentException("This is not a valid Modrinth .mrpack archive")
-            val manifestText = zip.getInputStream(manifestEntry).use { input ->
-                val bytes = input.readNBytes(2 * 1024 * 1024 + 1)
-                require(bytes.size <= 2 * 1024 * 1024) { "Modpack manifest is too large" }
-                bytes.toString(Charsets.UTF_8)
-            }
+            require(manifestEntry.size in 0..(2 * 1024 * 1024).toLong()) { "Modpack manifest is too large" }
+            val manifestText = zip.getInputStream(manifestEntry).use { input -> input.readBytes().toString(Charsets.UTF_8) }
             val manifest = JSONObject(manifestText)
             require(manifest.optInt("formatVersion") == 1 && manifest.optString("game") == "minecraft") {
                 "Unsupported Modrinth modpack format"
@@ -158,6 +155,7 @@ private class AndroidModpackImporter(private val appFiles: File) {
                 val destination = safeDestination(root, relative)
                 if (destination.exists()) {
                     require(destination.isFile && !destination.isSymbolicLink()) { "Mod destination is unsafe" }
+                    require(hash(destination, "SHA-1") == expected) { "An existing mod file conflicts with the modpack: " + relative }
                     skipped++
                     continue
                 }
