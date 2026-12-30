@@ -166,3 +166,10 @@ VYRE now validates the Forge install profile and associated version JSON against
 The shared Minecraft installer can now accept a Forge profile only when its parser-validation marker, selected game version, version ID, inheritance target and library list all match. It resolves Forge metadata over the official Mojang parent metadata, preserving the client JAR, asset index, Java requirement and inherited launch arguments while adding Forge's main class, arguments and verified library artifacts to the normal instance-scoped download plan. Fabric and Forge profiles are mutually exclusive. Tests cover merged metadata, inherited client download, Forge library path/hash/size inclusion and rejection of unvalidated profiles.
 
 This is not yet an end-user Forge install flow: the Forge installer JAR still needs safe ZIP entry reading, parsing of its embedded install_profile.json/version JSON, and a separately designed, tightly allowlisted processor engine. No installer-supplied processor command is executed. Forge remains unavailable in the UI until those pieces and launch compatibility checks are complete.
+
+
+## Forge processor dependency catalogue (in progress)
+
+The Forge installer-profile parser now keeps installer tool libraries separate from game/runtime libraries. Entries with complete HTTPS artifact URL, SHA-1, exact size and safe relative path become verified processor-library descriptors; coordinate-only entries are reported as unresolved rather than guessed or downloaded from a fabricated Maven URL. The processor artifact resolver combines the verified game-library and installer-tool catalogues when matching processor JAR/classpath coordinates.
+
+This remains a metadata and download-planning milestone only. Missing tool artifacts still block resolution, no installer-supplied processor command is executed, and Forge installation/launch is not yet complete. A future executor needs a deliberately constrained, auditable allowlist and must not run arbitrary installer arguments.
