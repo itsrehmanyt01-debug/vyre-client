@@ -190,11 +190,12 @@ internal class AndroidJavaRuntimeInstaller(private val filesDir: File) {
                 val entry = tar.nextTarEntry ?: break
                 require(++entries <= MAX_ENTRIES) { "Java runtime archive contains too many entries" }
                 val raw = entry.name
-                require(raw.isNotBlank() && !raw.startsWith("/") && !raw.contains('\\') &&
-                    raw.split('/').none { it.isBlank() || it == "." || it == ".." || it.contains(':') }) {
+                val normalizedName = raw.removeSuffix("/")
+                require(normalizedName.isNotBlank() && !normalizedName.startsWith("/") && !normalizedName.contains('\\') &&
+                    normalizedName.split('/').none { it.isBlank() || it == "." || it == ".." || it.contains(':') }) {
                     "Java runtime archive contains an unsafe path"
                 }
-                val parts = raw.removeSuffix("/").split('/')
+                val parts = normalizedName.split('/')
                 require(parts.firstOrNull() == expectedRoot) { "Java runtime archive has an unexpected directory layout" }
                 require(!entry.isSymbolicLink && !entry.isLink && !entry.isCharacterDevice &&
                     !entry.isBlockDevice && !entry.isFIFO) { "Java runtime archive contains unsupported special files" }
