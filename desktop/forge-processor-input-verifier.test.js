@@ -48,7 +48,7 @@ test('verifies processor tools and inputs and reports output destination without
 test('marks processor step ready only when its output parent exists and target is unused', async t => {
   const root = await fixture(t);
   await mkdir(path.join(root, 'libraries/generated'), { recursive: true });
-  const result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
+  let result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
   assert.equal(result.ready, true);
   assert.equal(result.steps[0].ready, true);
   await writeFile(path.join(root, 'libraries/generated/output.jar'), 'pre-existing');
