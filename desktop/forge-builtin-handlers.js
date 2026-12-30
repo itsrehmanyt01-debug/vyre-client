@@ -113,25 +113,43 @@ export async function runForgeBuiltinProcessorTask({
       const config = JSON.parse(await readFile(path.join(configDir, 'config.json'), 'utf8'));
       let value = config?.data;
       for (const part of key.split('.')) value = value && typeof value === 'object' && !Array.isArray(value) ? value[part] : undefined;
-      if (typeof value !== 'string' || !value || value.endsWith('/')) {
-        throw new Error('Forge MCP_DATA key must resolve to one exact ZIP file entry');
+      if (typeof value !== 'string' || !value) {
+        throw new Error('Forge MCP_DATA key must resolve to a ZIP file or directory entry');
       }
       const selected = value;
-      if (selected.includes('\\') || selected.startsWith('/') || /^[a-z]:/i.test(selected) || selected.split('/').some(part => !part || part === '.' || part === '..')) {
+      const directoryValue = selected.endsWith('/');
+      const selectedPath = directoryValue ? selected.slice(0, -1) : selected;
+      if (!selectedPath || selectedPath.includes('\\\\') || selectedPath.startsWith('/') || /^[a-z]:/i.test(selectedPath) || selectedPath.split('/').some(part => !part || part === '.' || part === '..')) {
         throw new Error('Unsafe Forge MCP_DATA ZIP entry path');
       }
       const extractedDir = path.join(staging, 'selected');
-      const extracted = await extractNativeArchive({ archivePath: input.target, outputDirectory: extractedDir, includes: [selected], maxArchiveBytes: 256 * 1024 * 1024 });
-      if (extracted.extracted !== 1) throw new Error('Forge MCP_DATA archive is missing the selected file entry');
-      await createManagedDirectories(root, output.parts.slice(0, -1));
+      const extracted = await extractNativeArchive({
+        archivePath: input.target,
+        outputDirectory: extractedDir,
+        ...(directoryValue ? { includePrefixes: [selectedPath] } : { includes: [selectedPath] }),
+        maxArchiveBytes: 256 * 1024 * 1024
+      });
+      if (!directoryValue && extracted.extracted !== 1) throw new Error('Forge MCP_DATA archive is missing the selected file entry');
       try {
         await lstat(output.target);
-        throw new Error('Forge MCP_DATA refuses to overwrite an existing output file');
+        throw new Error('Forge MCP_DATA refuses to overwrite an existing output path');
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
       }
-      await rename(path.join(extractedDir, ...selected.split('/')), output.target);
-      return { task, input: inputRaw, output: outputRaw, key, extractedEntry: selected, executable: false, thirdPartyCodeExecuted: false };
+      if (directoryValue) {
+        await createManagedDirectories(root, output.parts);
+        const files = extracted.files.filter(file => file.path.startsWith(selectedPath + '/'));
+        for (const file of files) {
+          const relative = file.path.slice(selectedPath.length + 1);
+          const relativeParts = relative.split('/');
+          await createManagedDirectories(root, [...output.parts, ...relativeParts.slice(0, -1)]);
+          await rename(path.join(extractedDir, ...file.path.split('/')), path.join(output.target, ...relativeParts));
+        }
+      } else {
+        await createManagedDirectories(root, output.parts.slice(0, -1));
+        await rename(path.join(extractedDir, ...selectedPath.split('/')), output.target);
+      }
+      return { task, input: inputRaw, output: outputRaw, key, extractedEntry: selected, extractedFiles: extracted.extracted, executable: false, thirdPartyCodeExecuted: false };
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
