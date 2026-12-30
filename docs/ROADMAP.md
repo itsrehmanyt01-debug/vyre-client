@@ -154,3 +154,8 @@ The Performance page now offers version-aware Balanced, Max FPS and Low Memory O
 ## Forge official release and installer integrity foundation
 
 VYRE now reads Forge's official promotions catalogue and returns recommended/latest installer builds for the exact selected Minecraft version. It constructs the corresponding official Forge Maven installer coordinate and resolves its SHA-1 sidecar plus exact byte size, rejecting malformed metadata, insecure URLs, cross-origin redirects, missing sizes and invalid checksums. This is a verified metadata/download-descriptor foundation only: the installer JAR is not yet imported, executed or translated into a launch profile. Forge installation and launch integration remain pending; no claim of playable Forge support is made.
+
+
+## Forge installer-profile validation foundation
+
+VYRE now validates the Forge install profile and associated version JSON against the selected Minecraft and Forge versions. It checks the expected Forge client main-class family, validates Maven coordinates and each library's HTTPS URL, safe relative artifact path, SHA-1 and exact byte size, and rejects duplicate library paths. Forge processor entries are parsed only as bounded descriptive metadata. They are explicitly marked non-executable: the launcher does not run installer-supplied commands. A separately sandboxed, allowlisted processor engine and end-to-end Forge install/launch integration are still required before Forge can be advertised as installable or playable.
