@@ -1,6 +1,4 @@
-import { createReadStream } from 'node:fs';
-import { lstat, mkdir, open, readFile, stat } from 'node:fs/promises';
-import os from 'node:os';
+import { lstat, mkdir, open, readFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
@@ -232,7 +230,6 @@ export async function installModrinthModpack({
     const handle = await open(temporary, 'wx', 0o600);
     try { await handle.writeFile(data); await handle.close(); }
     catch (error) { await handle.close().catch(() => {}); throw error; }
-    const { rename } = await import('node:fs/promises');
     await rename(temporary, destination);
     installedOverrides++;
   }
