@@ -205,3 +205,16 @@ export async function applyVanillaPerformanceWithNativeHost({ instanceId, settin
   }
   return bridge.applyVanillaPerformance({ instanceId, settings });
 }
+
+
+/** Apply OptiFine-only optionsof.txt settings in a managed desktop instance. */
+export async function applyOptiFinePerformanceWithNativeHost({ instanceId, settings } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.applyOptiFinePerformance !== 'function') {
+    throw new Error('OptiFine performance settings are available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !instanceId || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new Error('A valid instance and OptiFine settings profile are required');
+  }
+  return bridge.applyOptiFinePerformance({ instanceId, settings });
+}
