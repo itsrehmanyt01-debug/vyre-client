@@ -50,8 +50,9 @@ const OPTIFINE_PROFILES = {
   lowMemory: { ofSmoothFps: "false", ofSmoothWorld: "true", ofLazyChunkLoading: "true", ofChunkUpdates: "1", ofDynamicUpdates: "false", ofAnimatedWater: "0", ofAnimatedLava: "0", ofRain: "3", ofClouds: "3", ofTrees: "1", ofDroppedItems: "1", ofConnectedTextures: "1", ofNaturalTextures: "false", ofCustomSky: "false", ofRandomEntities: "false", ofDynamicLights: "0" }
 };
 export function getOptiFinePerformanceProfile(gameVersion, profile) {
-  const vanilla = getVanillaPerformanceProfile(gameVersion, profile);
-  const settings = { ...OPTIFINE_PROFILES[profile] };
-  if (!settings) throw new Error("Unknown OptiFine performance profile");
+  getVanillaPerformanceProfile(gameVersion, profile);
+  const source = OPTIFINE_PROFILES[profile];
+  if (!source) throw new Error("Unknown OptiFine performance profile");
+  const settings = { ...source };
   return { gameVersion, profile, settings, format: "optifine-options" };
 }
