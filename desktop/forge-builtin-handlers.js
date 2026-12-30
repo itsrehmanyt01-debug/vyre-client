@@ -125,10 +125,11 @@ export async function runForgeBuiltinProcessorTask({
       if (extracted.extracted !== 1) throw new Error('Forge MCP_DATA archive is missing the selected file entry');
       await createManagedDirectories(root, output.parts.slice(0, -1));
       try {
-        const existing = await lstat(output.target);
-        if (existing.isSymbolicLink() || !existing.isFile()) throw new Error('Forge MCP_DATA output must not replace a link or directory');
-        await rm(output.target);
-      } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        await lstat(output.target);
+        throw new Error('Forge MCP_DATA refuses to overwrite an existing output file');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
       await rename(path.join(extractedDir, ...selected.split('/')), output.target);
       return { task, input: inputRaw, output: outputRaw, key, extractedEntry: selected, executable: false, thirdPartyCodeExecuted: false };
     } finally {
