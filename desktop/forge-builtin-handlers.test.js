@@ -105,3 +105,73 @@ test('MCP_DATA refuses to overwrite an existing output and preserves its content
     assert.equal(await readFile(output, 'utf8'), 'user data');
   });
 });
+
+
+function zipCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makeStoredZip(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const [name, value] of entries) {
+    const nameBytes = Buffer.from(name);
+    const data = Buffer.from(value);
+    const crc = zipCrc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    localParts.push(local, nameBytes, data);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBytes.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, nameBytes);
+    offset += local.length + nameBytes.length + data.length;
+  }
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralSize, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localParts, ...centralParts, end]);
+}
+
+test('MCP_DATA extracts directory-valued config keys while stripping the source prefix', async () => {
+  await withInstance(async root => {
+    const archive = path.join(root, 'mcp-directory.zip');
+    await writeFile(archive, makeStoredZip([
+      ['config.json', JSON.stringify({ data: { mappings: 'config/mappings/' } })],
+      ['config/mappings/client.tsrg', 'client mapping'],
+      ['config/mappings/server.tsrg', 'server mapping'],
+      ['config/unrelated.txt', 'must not copy'],
+      ['other/mappings/ignored.tsrg', 'must not copy']
+    ]));
+    const result = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.minecraftforge:installertools:1.4.0',
+      args: ['--task', 'MCP_DATA', '--input', '{ROOT}/mcp-directory.zip', '--output', '{ROOT}/mapped', '--key', 'mappings'],
+      instanceDirectory: root
+    });
+    assert.equal(result.extractedFiles, 2);
+    assert.equal(await readFile(path.join(root, 'mapped/client.tsrg'), 'utf8'), 'client mapping');
+    assert.equal(await readFile(path.join(root, 'mapped/server.tsrg'), 'utf8'), 'server mapping');
+    await assert.rejects(lstat(path.join(root, 'mapped/unrelated.txt')), { code: 'ENOENT' });
+  });
+});
