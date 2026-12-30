@@ -193,3 +193,10 @@ This is still a preparation/inspection milestone, not a playable Forge installat
 ## Forge game library downloads
 
 The Forge inspection action now converts every validated game/runtime library artifact into an instance-scoped download plan under `libraries/`. The native host rechecks HTTPS, exact byte size, SHA-1 and safe paths before download. Identical destination entries are deduplicated; conflicting artifacts fail closed. Processor tool dependencies remain a separate download set, and no installer-supplied processor is executed. Forge is not yet playable: processor operations, final metadata persistence and end-to-end launch validation remain outstanding.
+
+
+## Forge base game preparation pipeline (in progress)
+
+The Forge inspection action now chains the verified Forge processor-tool downloads with the shared Minecraft installation planner using the validated Forge version metadata. It prepares the full official client, asset index/objects, Mojang libraries and Forge libraries, then extracts platform native archives, saves the merged Forge version JSON and provisions the Java runtime selected by the merged metadata. This creates the managed files and launch metadata foundation in one flow.
+
+Forge processors remain deliberately unexecuted. Some installer versions require processors to generate or transform files before the profile is launchable; therefore this milestone does not claim Forge gameplay is ready. A narrowly specified, audited processor-operation implementation and real Windows/Linux Forge launch testing remain required. CI validates code and package builds, not a real Forge game session.
