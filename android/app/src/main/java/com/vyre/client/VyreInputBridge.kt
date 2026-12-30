@@ -25,6 +25,55 @@ internal data class VyreInputEvent(
         .put("eventTimeNanos", eventTimeNanos)
 }
 
+
+internal object VyreControlLayoutValidator {
+    private val allowed = setOf(
+        "W","A","S","D","SPACE","SHIFT","CTRL","E","Q","F","R","T","TAB","ESC",
+        "1","2","3","4","5","6","7","8","9","0","F1","F2","F3","F5","F11",
+        "ENTER","CHAT","INVENTORY","DROP","SWAP_HANDS","SNEAK","SPRINT","JUMP",
+        "MOUSE_LEFT","MOUSE_RIGHT","MOUSE_MIDDLE"
+    )
+
+    fun parse(raw: String): JSONObject {
+        require(raw.length in 2..100_000) { "Control layout is empty or too large" }
+        val source = JSONObject(raw)
+        require(source.optInt("schemaVersion") == 1) { "Unsupported control layout version" }
+        val id = source.optString("id")
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid control layout ID" }
+        val name = source.optString("name").trim()
+        require(name.isNotEmpty() && name.length <= 40) { "Invalid control layout name" }
+        val opacity = source.optDouble("opacity", Double.NaN)
+        require(opacity.isFinite() && opacity in 0.2..1.0) { "Invalid control opacity" }
+        val controls = source.optJSONArray("controls")
+            ?: throw IllegalArgumentException("Control list is missing")
+        require(controls.length() in 1..40) { "Control layout must contain 1–40 buttons" }
+        val ids = HashSet<String>()
+        val safeControls = org.json.JSONArray()
+        for (i in 0 until controls.length()) {
+            val item = controls.optJSONObject(i) ?: throw IllegalArgumentException("Invalid control")
+            val controlId = item.optString("id")
+            require(controlId.matches(Regex("[A-Za-z0-9_-]{1,64}")) && ids.add(controlId)) {
+                "Control IDs must be valid and unique"
+            }
+            val binding = item.optString("binding")
+            require(binding in allowed) { "Unsupported keyboard or mouse binding" }
+            val x = item.optDouble("x", Double.NaN)
+            val y = item.optDouble("y", Double.NaN)
+            val w = item.optDouble("w", Double.NaN)
+            val h = item.optDouble("h", Double.NaN)
+            require(listOf(x,y,w,h).all { it.isFinite() } &&
+                x >= 0 && y >= 0 && w in 5.0..40.0 && h in 5.0..30.0 &&
+                x + w <= 100 && y + h <= 100) { "Control is outside safe layout bounds" }
+            safeControls.put(JSONObject()
+                .put("id", controlId)
+                .put("label", item.optString("label", binding).take(12))
+                .put("binding", binding).put("x", x).put("y", y).put("w", w).put("h", h))
+        }
+        return JSONObject().put("schemaVersion", 1).put("id", id).put("name", name)
+            .put("opacity", opacity).put("controls", safeControls)
+    }
+}
+
 internal class VyreInputBridge {
     private val queue = ConcurrentLinkedQueue<VyreInputEvent>()
     private val sequence = AtomicLong(0)
@@ -123,7 +172,7 @@ internal class VyreInputOverlayView(
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
-                            input.release(binding)
+                            input.release(controlId)
                             view.alpha = opacity
                             true
                         }
