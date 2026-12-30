@@ -42,19 +42,17 @@ export function createForgeProcessorPlan(profile, { side = 'client' } = {}) {
       if (typeof argument !== 'string' || argument.length > 4096) {
         throw new Error('Invalid Forge processor argument');
       }
-      const expanded = argument.replace(/\{([A-Z][A-Z0-9_]{0,63})\}/g, (token, key) => {
+      const expanded = argument.replace(/\\{([A-Z][A-Z0-9_]{0,63})\\}/g, (token, key) => {
+        if (deferredVariables.has(key)) return token;
         if (!Object.hasOwn(values, key)) throw new Error('Unresolved Forge processor variable: ' + key);
         return values[key];
       });
-      for (const match of expanded.matchAll(/\{([A-Z][A-Z0-9_]{0,63})\}/g)) {\n        if (!deferredVariables.has(match[1])) throw new Error('Unresolved Forge processor variable: ' + match[1]);\n      }
+      for (const match of expanded.matchAll(/\\{([A-Z][A-Z0-9_]{0,63})\\}/g)) {
+        if (!deferredVariables.has(match[1])) throw new Error('Unresolved Forge processor variable: ' + match[1]);
+      }
       return expanded;
     });
-    steps.push({
-      jar,
-      classpath,
-      args,
-      executionEnabled: false
-    });
+    steps.push({ jar, classpath, args, executionEnabled: false });
   }
   return {
     side,
