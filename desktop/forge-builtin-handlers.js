@@ -192,6 +192,96 @@ export async function runForgeBuiltinProcessorTask({
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
+  } else if (task === 'BUNDLER_EXTRACT') {
+    const inputRaw = parseFlag(args, '--input');
+    const outputRaw = parseFlag(args, '--output');
+    const jarOnly = args.includes('--jar-only');
+    const all = args.includes('--all');
+    const libraries = args.includes('--libraries');
+    if (Number(jarOnly) + Number(all) + Number(libraries) !== 1 || !jarOnly) {
+      throw new Error('Forge BUNDLER_EXTRACT currently supports the safe --jar-only mode only');
+    }
+    const input = resolveManagedPath(root, inputRaw);
+    const output = resolveManagedPath(root, outputRaw);
+    if (input.target === output.target) throw new Error('Forge BUNDLER_EXTRACT input and output must be different files');
+    const inputInfo = await lstat(input.target);
+    if (inputInfo.isSymbolicLink() || !inputInfo.isFile() || inputInfo.size > 256 * 1024 * 1024) {
+      throw new Error('Forge BUNDLER_EXTRACT input must be a managed regular bundle ZIP file');
+    }
+    const staging = await mkdtemp(path.join(root, '.vyre-bundler-extract-'));
+    try {
+      const metadataDir = path.join(staging, 'metadata');
+      await extractNativeArchive({
+        archivePath: input.target,
+        outputDirectory: metadataDir,
+        includes: ['META-INF/MANIFEST.MF', 'META-INF/versions.list'],
+        maxArchiveBytes: 256 * 1024 * 1024
+      });
+      const manifestPath = path.join(metadataDir, 'META-INF', 'MANIFEST.MF');
+      const listPath = path.join(metadataDir, 'META-INF', 'versions.list');
+      const manifestInfo = await lstat(manifestPath).catch(() => null);
+      const listInfo = await lstat(listPath).catch(() => null);
+      if (!manifestInfo?.isFile() || manifestInfo.isSymbolicLink() || manifestInfo.size > 64 * 1024 ||
+          !listInfo?.isFile() || listInfo.isSymbolicLink() || listInfo.size > 1024 * 1024) {
+        throw new Error('Forge BUNDLER_EXTRACT bundle is missing valid manifest or versions.list metadata');
+      }
+      const manifest = await readFile(manifestPath, 'utf8');
+      const format = manifest.split(/\\r?\\n/).find(line => /^Bundler-Format:/i.test(line));
+      if (!format || format.split(':').slice(1).join(':').trim() !== '1.0') {
+        throw new Error('Forge BUNDLER_EXTRACT only supports Bundler-Format 1.0');
+      }
+      const rows = (await readFile(listPath, 'utf8')).split(/\\r?\\n/).filter(Boolean);
+      if (!rows.length || rows.length > 1000) throw new Error('Forge BUNDLER_EXTRACT versions.list is empty or too large');
+      const entries = rows.map(line => {
+        const fields = line.split('\\t');
+        if (fields.length !== 3 || !/^[a-f0-9]{64}$/i.test(fields[0]) ||
+            !/^[A-Za-z0-9_.+-]{1,256}$/.test(fields[1])) {
+          throw new Error('Forge BUNDLER_EXTRACT contains an invalid versions.list row');
+        }
+        const archivePath = fields[2];
+        if (!archivePath || archivePath.length > 1024 || archivePath.includes('\\\\') ||
+            archivePath.startsWith('/') || /^[a-z]:/i.test(archivePath) ||
+            archivePath.split('/').some(part => !part || part === '.' || part === '..')) {
+          throw new Error('Forge BUNDLER_EXTRACT contains an unsafe bundled JAR path');
+        }
+        return { hash: fields[0].toLowerCase(), id: fields[1], archivePath };
+      });
+      const jars = entries.filter(entry => entry.archivePath.endsWith('.jar'));
+      if (!jars.length) throw new Error('Forge BUNDLER_EXTRACT could not find the main version JAR');
+      if (jars.length !== 1) throw new Error('Forge BUNDLER_EXTRACT found ambiguous main version JAR entries');
+      const selected = jars[0];
+      const jarDir = path.join(staging, 'selected');
+      const extracted = await extractNativeArchive({
+        archivePath: input.target,
+        outputDirectory: jarDir,
+        includes: ['META-INF/versions/' + selected.archivePath],
+        maxArchiveBytes: 256 * 1024 * 1024
+      });
+      if (extracted.extracted !== 1) throw new Error('Forge BUNDLER_EXTRACT selected version JAR is missing from the bundle');
+      const stagedJar = path.join(jarDir, 'META-INF', 'versions', ...selected.archivePath.split('/'));
+      const stagedInfo = await lstat(stagedJar);
+      if (stagedInfo.isSymbolicLink() || !stagedInfo.isFile() || stagedInfo.size < 1 || stagedInfo.size > 128 * 1024 * 1024) {
+        throw new Error('Forge BUNDLER_EXTRACT selected version JAR is not a valid regular file');
+      }
+      const digest = createHash('sha256').update(await readFile(stagedJar)).digest('hex');
+      if (digest !== selected.hash) throw new Error('Forge BUNDLER_EXTRACT selected version JAR SHA-256 verification failed');
+      try {
+        const existing = await lstat(output.target);
+        if (existing.isSymbolicLink() || !existing.isFile()) throw new Error('Forge BUNDLER_EXTRACT output is not a regular file');
+        const existingDigest = createHash('sha256').update(await readFile(output.target)).digest('hex');
+        if (existingDigest === selected.hash) {
+          return { task, input: inputRaw, output: outputRaw, bundledVersion: selected.id, sha256: digest, alreadyPresent: true, thirdPartyCodeExecuted: false };
+        }
+        throw new Error('Forge BUNDLER_EXTRACT refuses to overwrite an existing output');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      await createManagedDirectories(root, output.parts.slice(0, -1));
+      await link(stagedJar, output.target);
+      return { task, input: inputRaw, output: outputRaw, bundledVersion: selected.id, size: stagedInfo.size, sha256: digest, alreadyPresent: false, thirdPartyCodeExecuted: false };
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
   } else if (task === 'DOWNLOAD_MOJMAPS') {
     const version = parseFlag(args, '--version');
     const side = parseFlag(args, '--side');
