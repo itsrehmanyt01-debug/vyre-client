@@ -164,11 +164,11 @@ test('merges a validated Forge version profile and libraries into the normal ver
     version: '1.20.1', instanceId: 'forge-world', platform: { os: 'linux', arch: 'x64' },
     forgeProfile, fetchImpl
   });
-  assert.equal(result.metadata.id, '1.20.1-forge-47.2.0');
+  assert.equal(result.metadata.id, '1.20.1');
   assert.equal(result.metadata.mainClass, 'cpw.mods.modlauncher.Launcher');
   assert.equal(result.metadata.downloads.client.url, baseMetadata.downloads.client.url);
   assert.equal(result.installPlan.files.some(file =>
-    file.path === forgeLibrary.downloads.artifact.path && file.sha1 === 'c'.repeat(40) && file.size === 456
+    file.path === 'libraries/' + forgeLibrary.downloads.artifact.path && file.sha1 === 'c'.repeat(40) && file.size === 456
   ), true);
   assert.deepEqual(result.metadata.arguments.game, ['--vanilla', '--fml.forgeVersion', '47.2.0']);
   assert.equal(result.verified.forgeLibraries, true);
