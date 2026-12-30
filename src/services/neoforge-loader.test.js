@@ -30,3 +30,10 @@ test('rejects cross-origin libraries and wrong game inheritance',()=>{
  assert.throws(()=>parseNeoForgeInstallerProfile({installProfile:{minecraft:'1.21.1'},versionMetadata:metadata,gameVersion:'1.21.1',neoForgeVersion:'21.1.172'}),/integrity metadata/);
  assert.throws(()=>parseNeoForgeInstallerProfile({installProfile:{minecraft:'1.21.1'},versionMetadata:{...metadata,inheritsFrom:'1.20.4'},gameVersion:'1.21.1',neoForgeVersion:'21.1.172'}),/inherit/);
 });
+
+test('rejects NeoForge metadata for another loader build and mismatched artifact URL paths',()=>{
+ const base={id:'1.21.1-neoforge-21.1.172',inheritsFrom:'1.21.1',mainClass:'cpw.mods.bootstraplauncher.BootstrapLauncher',libraries:[{name:'net.neoforged:neoforge:21.1.172',downloads:{artifact:{path:'net/neoforged/neoforge/21.1.172/neoforge-21.1.172-universal.jar',url:'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.172/wrong.jar',sha1:'a'.repeat(40),size:10}}}]};
+ const profile={minecraft:'1.21.1'};
+ assert.throws(()=>parseNeoForgeInstallerProfile({installProfile:profile,versionMetadata:{...base,id:'1.21.1-neoforge-21.1.171'},gameVersion:'1.21.1',neoForgeVersion:'21.1.172'}),/does not match/);
+ assert.throws(()=>parseNeoForgeInstallerProfile({installProfile:profile,versionMetadata:base,gameVersion:'1.21.1',neoForgeVersion:'21.1.172'}),/integrity metadata/);
+});
