@@ -12,8 +12,8 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Verified Mojang game-file and Java-runtime download/install pipeline.
 - Vanilla offline launch wiring with shell-free process management.
 - Fabric and Quilt metadata/install/launch integration.
-- Forge and NeoForge installer inspection, verified dependency planning and restricted built-in processor handlers.
-- Forge processor execution remains fail-closed: arbitrary installer code is never run without a qualified OS sandbox.
+- Forge and NeoForge installer inspection, normalized client/server processor plans, official Maven tool-dependency resolution, verified input preflight and restricted deterministic built-in handlers.
+- Forge/NeoForge processor execution remains fail-closed: arbitrary installer code and complex mapping/bytecode transformations are never run without a qualified OS sandbox and audited task implementations.
 - Modrinth/CurseForge discovery foundations and loader-aware performance-mod profiles.
 - Native update manifest checking exists, but signed artifact publishing and end-to-end native update installation are not complete.
 
