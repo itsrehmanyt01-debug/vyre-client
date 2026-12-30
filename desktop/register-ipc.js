@@ -10,6 +10,7 @@ import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js'
 import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
+import { inspectModrinthModpack, installModrinthModpack } from './native-modpack-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
@@ -26,6 +27,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   verifyForgeProcessorInputs: 'vyre:forge:verify-inputs',
   verifyForgeProcessorOutputs: 'vyre:forge:verify-outputs',
   saveVersionMetadata: 'vyre:version:save',
+  inspectModrinthModpack: 'vyre:modpack:inspect',
+  installModrinthModpack: 'vyre:modpack:install',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
   applyVanillaPerformance: 'vyre:performance:vanilla',
@@ -172,6 +175,36 @@ export function registerVyreIpc({
     return { ...result, instanceId, gameVersion, rootDirectory: instanceDirectory };
   });
 
+
+  handle(VYRE_IPC_CHANNELS.inspectModrinthModpack, async payload => {
+    const instanceId = payload?.instanceId;
+    const archiveFilename = payload?.archiveFilename;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || typeof archiveFilename !== 'string' ||
+        pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.mrpack')) {
+      throw new Error('Invalid Modrinth modpack inspection request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return inspectModrinthModpack({ instanceDirectory, archiveFilename });
+  });
+
+  handle(VYRE_IPC_CHANNELS.installModrinthModpack, async payload => {
+    const instanceId = payload?.instanceId;
+    const archiveFilename = payload?.archiveFilename;
+    const expectedGameVersion = payload?.expectedGameVersion;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || typeof archiveFilename !== 'string' ||
+        pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.mrpack') ||
+        typeof expectedGameVersion !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(expectedGameVersion)) {
+      throw new Error('Invalid Modrinth modpack installation request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return installModrinthModpack({
+      instanceDirectory, archiveFilename, expectedGameVersion, installFiles: installGameFiles
+    });
+  });
 
   handle(VYRE_IPC_CHANNELS.installPerformanceMods, async payload => {
     const instanceId = payload?.instanceId;
