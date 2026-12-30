@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { prepareMinecraftInstallPlan, MINECRAFT_VERSION_MANIFEST_URL } from './minecraft-installer.js';
 import { validateFabricProfile } from './fabric-loader.js';
+import { validateQuiltProfile } from './quilt-loader.js';
 
 const digest = value => createHash('sha1').update(value).digest('hex');
 
@@ -198,5 +199,66 @@ test('rejects unvalidated Forge profiles and simultaneous Fabric plus Forge prof
   await assert.rejects(() => prepareMinecraftInstallPlan({
     version: '1.20.1', instanceId: 'default', platform: { os: 'linux', arch: 'x64' },
     fabricProfile: {}, forgeProfile: {}, fetchImpl
+  }), /Only one mod loader/);
+});
+
+
+test('includes verified Quilt libraries and launch metadata in the instance install plan', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const metadata = {
+    id: '1.20.1', mainClass: 'net.minecraft.client.main.Main',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: [], arguments: { game: ['--vanilla'], jvm: [] }
+  };
+  const quiltProfile = validateQuiltProfile({
+    id: 'quilt-loader-0.27.1-1.20.1', inheritsFrom: '1.20.1',
+    mainClass: 'org.quiltmc.loader.impl.launch.knot.KnotClient',
+    libraries: [{ name: 'org.quiltmc:quilt-loader:0.27.1',
+      url: 'https://maven.quiltmc.org/repository/release/', sha1: 'd'.repeat(40), size: 321 }],
+    arguments: { game: ['--quilt'], jvm: ['-Dquilt=true'] }
+  }, '1.20.1', '0.27.1');
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.20.1', url: 'https://meta.test/1.20.1.json' }]
+    });
+    if (url === 'https://meta.test/1.20.1.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  const result = await prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'quilt-world', platform: { os: 'linux', arch: 'x64' },
+    quiltProfile, fetchImpl
+  });
+  assert.equal(result.metadata.mainClass, quiltProfile.mainClass);
+  assert.deepEqual(result.metadata.arguments.game, ['--vanilla', '--quilt']);
+  assert.equal(result.installPlan.files.some(file =>
+    file.path === 'libraries/org/quiltmc/quilt-loader/0.27.1/quilt-loader-0.27.1.jar' &&
+    file.sha1 === 'd'.repeat(40) && file.size === 321
+  ), true);
+  assert.equal(result.verified.quiltLibraries, true);
+});
+
+test('rejects simultaneous Quilt and other loader profiles', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const metadata = {
+    id: '1.20.1',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: []
+  };
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.20.1', url: 'https://meta.test/1.20.1.json' }]
+    });
+    if (url === 'https://meta.test/1.20.1.json') return response(url, metadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  await assert.rejects(() => prepareMinecraftInstallPlan({
+    version: '1.20.1', instanceId: 'default', platform: { os: 'linux', arch: 'x64' },
+    fabricProfile: {}, quiltProfile: {}, fetchImpl
   }), /Only one mod loader/);
 });
