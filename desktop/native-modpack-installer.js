@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstat, mkdir, open, readFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
@@ -123,7 +124,7 @@ function readZipEntry(buffer, entry) {
   return output;
 }
 
-async function loadArchive(instanceDirectory, archiveFilename) {
+async function loadArchive(instanceDirectory, archiveFilename, expectedSha512) {
   if (typeof instanceDirectory !== 'string' || !path.isAbsolute(instanceDirectory) ||
       typeof archiveFilename !== 'string' || path.basename(archiveFilename) !== archiveFilename ||
       !archiveFilename.toLowerCase().endsWith('.mrpack')) throw new Error('Invalid modpack archive request');
@@ -136,7 +137,9 @@ async function loadArchive(instanceDirectory, archiveFilename) {
   if (info.isSymbolicLink() || !info.isFile() || info.size <= 0 || info.size > MAX_ARCHIVE_BYTES) {
     throw new Error('Modpack archive is missing or exceeds the supported size limit');
   }
+  if (typeof expectedSha512 !== 'string' || !/^[a-f0-9]{128}$/i.test(expectedSha512)) throw new Error('A verified modpack archive SHA-512 is required');
   const buffer = await readFile(archivePath);
+  if (createHash('sha512').update(buffer).digest('hex') !== expectedSha512.toLowerCase()) throw new Error('Modpack archive SHA-512 verification failed');
   const entries = parseZip(buffer);
   const manifestEntry = entries.get('modrinth.index.json');
   if (!manifestEntry || manifestEntry.directory || manifestEntry.uncompressedSize > 2 * 1024 * 1024) {
@@ -195,7 +198,7 @@ async function downloadMetadata(file, fetchImpl) {
   if (!source) throw new Error('Modpack file has no trusted download source');
   const response = await fetchImpl(source, { method: 'HEAD', redirect: 'follow' });
   const finalUrl = new URL(response.url || source);
-  if (!response.ok || finalUrl.protocol !== 'https:' || !ALLOWED_DOWNLOAD_HOSTS.has(finalUrl.hostname)) {
+  if (!response.ok || finalUrl.protocol !== 'https:' || finalUrl.username || finalUrl.password || !ALLOWED_DOWNLOAD_HOSTS.has(finalUrl.hostname)) {
     throw new Error('Modpack dependency metadata request failed');
   }
   const size = Number(response.headers?.get?.('content-length'));
@@ -205,8 +208,8 @@ async function downloadMetadata(file, fetchImpl) {
   return { type: 'file', path: file.path, url: finalUrl.href, sha1: file.hashes.sha1.toLowerCase(), size };
 }
 
-export async function inspectModrinthModpack({ instanceDirectory, archiveFilename } = {}) {
-  const { manifest } = await loadArchive(instanceDirectory, archiveFilename);
+export async function inspectModrinthModpack({ instanceDirectory, archiveFilename, expectedSha512 } = {}) {
+  const { manifest } = await loadArchive(instanceDirectory, archiveFilename, expectedSha512);
   return {
     name: String(manifest.name || archiveFilename).slice(0, 160),
     versionId: String(manifest.versionId || '').slice(0, 128),
@@ -220,10 +223,10 @@ export async function inspectModrinthModpack({ instanceDirectory, archiveFilenam
 }
 
 export async function installModrinthModpack({
-  instanceDirectory, archiveFilename, expectedGameVersion, installFiles, fetchImpl = fetch
+  instanceDirectory, archiveFilename, expectedGameVersion, expectedSha512, installFiles, fetchImpl = fetch
 } = {}) {
   if (typeof installFiles !== 'function') throw new Error('Verified native file installer is unavailable');
-  const { root, buffer, entries, manifest } = await loadArchive(instanceDirectory, archiveFilename);
+  const { root, buffer, entries, manifest } = await loadArchive(instanceDirectory, archiveFilename, expectedSha512);
   if (manifest.dependencies.minecraft !== expectedGameVersion) {
     throw new Error('Modpack Minecraft version changed after inspection');
   }
