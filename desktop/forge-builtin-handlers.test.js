@@ -175,3 +175,85 @@ test('MCP_DATA extracts directory-valued config keys while stripping the source 
     await assert.rejects(lstat(path.join(root, 'mapped/unrelated.txt')), { code: 'ENOENT' });
   });
 });
+
+
+test('EXTRACT_FILES extracts only requested entries to paired managed destinations', async () => {
+  await withInstance(async root => {
+    const archive = path.join(root, 'files.zip');
+    await writeFile(archive, makeStoredZip([
+      ['bin/tool.jar', 'tool-data'],
+      ['config/settings.json', '{"ok":true}'],
+      ['unrelated.txt', 'do-not-extract']
+    ]));
+    const result = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.neoforged:installertools:2.0.0',
+      args: [
+        '--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+        '--from', 'bin/tool.jar', '--to', '{ROOT}/libraries/tool.jar',
+        '--from', 'config/settings.json', '--to', '{ROOT}/config/settings.json',
+        '--execs', '{ROOT}/libraries/tool.jar'
+      ],
+      instanceDirectory: root
+    });
+    assert.equal(result.extracted, 2);
+    assert.equal(await readFile(path.join(root, 'libraries/tool.jar'), 'utf8'), 'tool-data');
+    assert.equal(await readFile(path.join(root, 'config/settings.json'), 'utf8'), '{"ok":true}');
+    await assert.rejects(lstat(path.join(root, 'unrelated.txt')), { code: 'ENOENT' });
+    if (process.platform !== 'win32') {
+      const info = await lstat(path.join(root, 'libraries/tool.jar'));
+      assert.notEqual(info.mode & 0o111, 0);
+    }
+  });
+});
+
+test('EXTRACT_FILES optional outputs preserve existing files and missing entries fail closed', async () => {
+  await withInstance(async root => {
+    const archive = path.join(root, 'files.zip');
+    await writeFile(archive, makeStoredZip([['config/defaults.json', 'archive-value']]));
+    const existing = path.join(root, 'config/defaults.json');
+    await mkdir(path.dirname(existing));
+    await writeFile(existing, 'user-value');
+    const result = await runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.minecraftforge:installertools:1.4.0',
+      args: ['--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+        '--from', 'config/defaults.json', '--to', '{ROOT}/config/defaults.json',
+        '--optional', '{ROOT}/config/defaults.json'],
+      instanceDirectory: root
+    });
+    assert.equal(result.extracted, 0);
+    assert.deepEqual(result.skipped, ['{ROOT}/config/defaults.json']);
+    assert.equal(await readFile(existing, 'utf8'), 'user-value');
+    await assert.rejects(runForgeBuiltinProcessorTask({
+      toolCoordinate: 'net.minecraftforge:installertools:1.4.0',
+      args: ['--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+        '--from', 'missing.txt', '--to', '{ROOT}/missing.txt'],
+      instanceDirectory: root
+    }), /missing required entry/);
+    await assert.rejects(lstat(path.join(root, 'missing.txt')), { code: 'ENOENT' });
+  });
+});
+
+test('EXTRACT_FILES rejects mismatched pairs, traversal and symlinked output parents', async () => {
+  await withInstance(async root => {
+    const archive = path.join(root, 'files.zip');
+    await writeFile(archive, makeStoredZip([['safe.txt', 'safe']]));
+    const base = { toolCoordinate: 'net.minecraftforge:installertools:1.4.0', instanceDirectory: root };
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: [
+      '--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+      '--from', 'safe.txt', '--to', '{ROOT}/one', '--from', 'safe.txt'
+    ] }), /matching/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: [
+      '--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+      '--from', '../safe.txt', '--to', '{ROOT}/one'
+    ] }), /Unsafe/);
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'vyre-forge-extract-outside-'));
+    try {
+      const { symlink } = await import('node:fs/promises');
+      await symlink(outside, path.join(root, 'linked'), 'dir');
+      await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args: [
+        '--task', 'EXTRACT_FILES', '--archive', '{ROOT}/files.zip',
+        '--from', 'safe.txt', '--to', '{ROOT}/linked/escape.txt'
+      ] }), /unsafe/);
+    } finally { await rm(outside, { recursive: true, force: true }); }
+  });
+});
