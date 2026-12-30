@@ -5,9 +5,9 @@ import { createForgeProcessorPlan } from './forge-processors.js';
 const profile = {
   installProfileValidated: true,
   data: {
-    CLIENT_JAR: ['client', '{ROOT}/versions/1.20.1/client.jar'],
-    SERVER_JAR: ['server', '{ROOT}/server.jar'],
-    SIDE_VALUE: 'shared-value'
+    CLIENT_JAR: { side: 'client', value: '{ROOT}/versions/1.20.1/client.jar' },
+    SERVER_JAR: { side: 'server', value: '{ROOT}/server.jar' },
+    SIDE_VALUE: { side: 'client', value: 'shared-value' }
   },
   processors: [
     {
