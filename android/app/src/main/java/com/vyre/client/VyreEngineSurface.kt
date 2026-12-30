@@ -5,6 +5,8 @@ import android.opengl.GLSurfaceView
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONObject
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -15,6 +17,24 @@ import javax.microedition.khronos.opengles.GL10
  * Minecraft. It is not an LWJGL implementation and does not render Minecraft.
  */
 internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
+    @Volatile private var surfaceWidth = 0
+    @Volatile private var surfaceHeight = 0
+    @Volatile private var surfaceReady = false
+    @Volatile private var contextGeneration = 0
+    @Volatile private var glRenderer = ""
+    @Volatile private var glVersion = ""
+    private val renderedFrames = AtomicLong(0)
+
+    fun diagnostics(): JSONObject = JSONObject()
+        .put("surfaceReady", surfaceReady)
+        .put("surfaceWidth", surfaceWidth)
+        .put("surfaceHeight", surfaceHeight)
+        .put("contextGeneration", contextGeneration)
+        .put("framesRendered", renderedFrames.get())
+        .put("glRenderer", glRenderer)
+        .put("glVersion", glVersion)
+        .put("renderMode", "continuous")
+        .put("vsync", "platform EGL swap pacing")
     init {
         setEGLContextClientVersion(2)
         preserveEGLContextOnPause = false
@@ -31,6 +51,12 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         private lateinit var vertices: FloatBuffer
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            contextGeneration++
+            renderedFrames.set(0)
+            val capabilities = VyreLwjglCompat.capabilities()
+            glRenderer = capabilities.renderer
+            glVersion = capabilities.version
+            surfaceReady = false
             VyreLwjglCompat.glClearColor(0.035f, 0.055f, 0.09f, 1f)
             val vertexShader = compileShader(
                 VyreLwjglCompat.GL_VERTEX_SHADER,
@@ -61,13 +87,17 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             vertices = ByteBuffer.allocateDirect(points.size * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer()
             vertices.put(points).position(0)
+            surfaceReady = true
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            surfaceWidth = width.coerceAtLeast(0)
+            surfaceHeight = height.coerceAtLeast(0)
             VyreLwjglCompat.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            renderedFrames.incrementAndGet()
             VyreLwjglCompat.glClear(VyreLwjglCompat.GL_COLOR_BUFFER_BIT or VyreLwjglCompat.GL_DEPTH_BUFFER_BIT)
             if (program == 0) return
             VyreLwjglCompat.glUseProgram(program)
