@@ -1,6 +1,4 @@
-import { spawn as nodeSpawn } from 'node:child_process';
 import { access, constants } from 'node:fs/promises';
-import path from 'node:path';
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_MEMORY_BYTES = 2 * 1024 * 1024 * 1024;
@@ -18,7 +16,6 @@ const MAX_MEMORY_BYTES = 4 * 1024 * 1024 * 1024;
  */
 export async function inspectForgeSandboxCapability({
   platform = process.platform,
-  executablePath = null,
   accessImpl = access
 } = {}) {
   if (platform === 'linux') {
