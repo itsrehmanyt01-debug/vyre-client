@@ -24,7 +24,7 @@ async function sha1Hex(bytes) {
  * verify the asset index, and return a complete instance-scoped file plan.
  */
 export async function prepareMinecraftInstallPlan({
-  version, instanceId, platform, fabricProfile = null, fetchImpl = fetch, signal
+  version, instanceId, platform, fabricProfile = null, forgeProfile = null, fetchImpl = fetch, signal
 } = {}) {
   if (typeof version !== 'string' || !version.trim()) throw new Error('A Minecraft version ID is required');
   const manifest = await readJson(MINECRAFT_VERSION_MANIFEST_URL, fetchImpl, signal);
@@ -59,9 +59,27 @@ export async function prepareMinecraftInstallPlan({
   try { assetIndex = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw new Error('Minecraft asset index is not valid JSON'); }
 
-  const installMetadata = fabricProfile
+  if (fabricProfile && forgeProfile) throw new Error('Only one mod loader profile can be installed at a time');
+  let installMetadata = fabricProfile
     ? applyFabricProfileToMinecraftMetadata(resolved, fabricProfile)
     : resolved;
+  if (forgeProfile) {
+    if (forgeProfile.installProfileValidated !== true ||
+        forgeProfile.gameVersion !== version ||
+        !forgeProfile.metadata || forgeProfile.metadata.inheritsFrom !== version ||
+        forgeProfile.versionId !== forgeProfile.metadata.id ||
+        !Array.isArray(forgeProfile.libraries)) {
+      throw new Error('Forge installer profile has not been validated for this Minecraft version');
+    }
+    installMetadata = await resolveMinecraftVersion(forgeProfile.metadata, async parentId => {
+      if (parentId === resolved.id) return resolved;
+      const parentEntry = manifest.versions.find(item => item.id === parentId);
+      if (!parentEntry?.url) throw new Error(`Minecraft parent version not found: ${parentId}`);
+      const parent = await readJson(parentEntry.url, fetchImpl, signal);
+      if (parent.id !== parentId) throw new Error('Minecraft parent metadata ID mismatch');
+      return parent;
+    });
+  }
   const vanillaPlan = createVanillaInstallPlan(installMetadata, platform);
   const installPlan = createGameFilesInstallPlan({
     instanceId, metadata: installMetadata, installPlan: vanillaPlan, assetIndex
@@ -71,6 +89,6 @@ export async function prepareMinecraftInstallPlan({
     assetIndex,
     vanillaPlan,
     installPlan,
-    verified: { assetIndex: true, fileMetadata: true, fabricLibraries: fabricProfile ? true : null }
+    verified: { assetIndex: true, fileMetadata: true, fabricLibraries: fabricProfile ? true : null, forgeLibraries: forgeProfile ? true : null }
   };
 }
