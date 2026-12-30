@@ -168,6 +168,10 @@ class MainActivity : Activity() {
                         .put("minecraftRendering", false)
                         .put("message", "Native VYRE render surface started. This preview is not Minecraft gameplay.").toString())
                 } catch (error: Exception) {
+                    previewActive = false
+                    displayController.restoreLauncherDisplay()
+                    engineSurface?.onPause()
+                    setContentView(web)
                     dispatch(callbackId, false, error.message ?: "Could not start VYRE renderer preview")
                 }
             }
