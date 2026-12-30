@@ -44,7 +44,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         isFocusableInTouchMode = true
     }
 
-    private class VyrePreviewRenderer : Renderer {
+    private inner class VyrePreviewRenderer : Renderer {
         private var program = 0
         private var positionLocation = -1
         private var colorLocation = -1
