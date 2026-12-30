@@ -120,7 +120,8 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
 
         return JSONObject()
             .put("version", versionId)
-            .put("javaMajor", javaMajor)
+            .put("requiredJavaMajor", javaMajor)
+            .put("javaMajor", runtime.major)
             .put("javaExecutable", runtime.executable.absolutePath)
             .put("javaProbePassed", true)
             .put("mainClass", mainClass)
@@ -234,7 +235,7 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
             version.startsWith("1.17") -> 16
             version.startsWith("1.18") || version.startsWith("1.19") -> 17
             version.startsWith("1.20") && minor <= 4 -> 17
-            major >= 26 -> 25
+            major >= 26 -> major
             else -> 21
         }
     }
