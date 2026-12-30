@@ -28,6 +28,7 @@ export function createForgeProcessorPlan(profile, { side = 'client' } = {}) {
     if (entry.side === side) values[key] = entry.value;
   }
   values.SIDE = side;
+  const deferredVariables = new Set(['ROOT', 'LIBRARY_DIR', 'MINECRAFT_JAR', 'INSTALLER']);
 
   const requiredCoordinates = new Set();
   const steps = [];
