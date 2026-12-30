@@ -1,7 +1,6 @@
 package com.vyre.client
 
 import android.content.Context
-import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -32,28 +31,28 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         private lateinit var vertices: FloatBuffer
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-            GLES20.glClearColor(0.035f, 0.055f, 0.09f, 1f)
+            VyreLwjglCompat.glClearColor(0.035f, 0.055f, 0.09f, 1f)
             val vertexShader = compileShader(
-                GLES20.GL_VERTEX_SHADER,
+                VyreLwjglCompat.GL_VERTEX_SHADER,
                 "attribute vec2 aPosition; void main(){ gl_Position=vec4(aPosition,0.0,1.0); }"
             )
             val fragmentShader = compileShader(
-                GLES20.GL_FRAGMENT_SHADER,
+                VyreLwjglCompat.GL_FRAGMENT_SHADER,
                 "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
             )
-            program = GLES20.glCreateProgram()
-            GLES20.glAttachShader(program, vertexShader)
+            program = VyreLwjglCompat.glCreateProgram()
+            VyreLwjglCompat.glAttachShader(program, vertexShader)
             GLES20.glAttachShader(program, fragmentShader)
-            GLES20.glLinkProgram(program)
+            VyreLwjglCompat.glLinkProgram(program)
             val linked = IntArray(1)
-            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0)
-            check(linked[0] == GLES20.GL_TRUE) {
-                "VYRE GLES shader link failed: " + GLES20.glGetProgramInfoLog(program)
+            VyreLwjglCompat.glGetProgrami(program, VyreLwjglCompat.GL_LINK_STATUS).also { linked[0] = it }
+            check(linked[0] == 1) {
+                "VYRE GLES shader link failed: " + VyreLwjglCompat.glGetProgramInfoLog(program)
             }
-            GLES20.glDeleteShader(vertexShader)
+            VyreLwjglCompat.glDeleteShader(vertexShader)
             GLES20.glDeleteShader(fragmentShader)
-            positionLocation = GLES20.glGetAttribLocation(program, "aPosition")
-            colorLocation = GLES20.glGetUniformLocation(program, "uColor")
+            positionLocation = VyreLwjglCompat.glGetAttribLocation(program, "aPosition")
+            colorLocation = VyreLwjglCompat.glGetUniformLocation(program, "uColor")
             val points = floatArrayOf(
                 -0.68f, -0.48f,
                  0.68f, -0.48f,
@@ -65,28 +64,28 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-            GLES20.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
+            VyreLwjglCompat.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
         }
 
         override fun onDrawFrame(gl: GL10?) {
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            VyreLwjglCompat.glClear(VyreLwjglCompat.GL_COLOR_BUFFER_BIT or VyreLwjglCompat.GL_DEPTH_BUFFER_BIT)
             if (program == 0) return
-            GLES20.glUseProgram(program)
-            GLES20.glUniform4f(colorLocation, 0.22f, 0.78f, 0.92f, 1f)
-            GLES20.glEnableVertexAttribArray(positionLocation)
-            GLES20.glVertexAttribPointer(positionLocation, 2, GLES20.GL_FLOAT, false, 8, vertices)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-            GLES20.glDisableVertexAttribArray(positionLocation)
+            VyreLwjglCompat.glUseProgram(program)
+            VyreLwjglCompat.glUniform4f(colorLocation, 0.22f, 0.78f, 0.92f, 1f)
+            VyreLwjglCompat.glEnableVertexAttribArray(positionLocation)
+            VyreLwjglCompat.glVertexAttribPointer(positionLocation, 2, VyreLwjglCompat.GL_FLOAT, false, 8, vertices)
+            VyreLwjglCompat.glDrawArrays(VyreLwjglCompat.GL_TRIANGLES, 0, 3)
+            VyreLwjglCompat.glDisableVertexAttribArray(positionLocation)
         }
 
         private fun compileShader(type: Int, source: String): Int {
-            val shader = GLES20.glCreateShader(type)
-            GLES20.glShaderSource(shader, source)
-            GLES20.glCompileShader(shader)
+            val shader = VyreLwjglCompat.glCreateShader(type)
+            VyreLwjglCompat.glShaderSource(shader, source)
+            VyreLwjglCompat.glCompileShader(shader)
             val compiled = IntArray(1)
-            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compiled, 0)
+            VyreLwjglCompat.glGetShaderi(shader, VyreLwjglCompat.GL_COMPILE_STATUS).also { compiled[0] = it }
             check(compiled[0] == GLES20.GL_TRUE) {
-                "VYRE GLES shader compile failed: " + GLES20.glGetShaderInfoLog(shader)
+                "VYRE GLES shader compile failed: " + VyreLwjglCompat.glGetShaderInfoLog(shader)
             }
             return shader
         }
