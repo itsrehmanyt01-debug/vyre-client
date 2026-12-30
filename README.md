@@ -27,7 +27,7 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Real Minecraft gameplay installation and launch testing on Windows and Linux.
 - Full Forge/NeoForge processor coverage and end-to-end playable profiles.
 - Automated OptiFine installer.
-- Microsoft and Ely.by authentication.
+- Microsoft and Ely.by authentication are marked **Coming Soon** until secure OAuth, token storage and account verification are implemented and tested.
 - Forge/NeoForge modpack import pending processor sandboxing; optional Modrinth pack files are skipped by default. Full skins/capes account management remains incomplete.
 - Android Java/runtime integration, Minecraft game-file provisioning, loader setup, playable launch integration and physical-device testing.
 - Signed release artifacts and production auto-update installation.
