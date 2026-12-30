@@ -11,6 +11,7 @@ import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibrary
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
 import { createForgeProcessorPreflight } from './services/forge-processor-preflight.js';
+import { createForgeProcessorPathManifest } from './services/forge-processor-paths.js';
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
@@ -18,7 +19,7 @@ import { getNativeCapabilities, installGameFilesWithNativeHost, installPerforman
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
-import { getMinecraftLaunchContext, inspectForgeInstallerWithNativeHost } from './services/native-bridge.js';
+import { getMinecraftLaunchContext, inspectForgeInstallerWithNativeHost, verifyForgeProcessorInputsWithNativeHost } from './services/native-bridge.js';
 const app=document.querySelector('#app');
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
@@ -110,7 +111,13 @@ async function versions(){
            });
            status.textContent='Downloading '+prepared.installPlan.fileCount+' verified Minecraft and Forge files ('+(prepared.installPlan.totalBytes/1048576).toFixed(1)+' MB)…';
            const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
-           status.textContent='Verified '+gameResult.installed+' game files. Extracting Forge/Minecraft native libraries…';
+           status.textContent='Verified '+gameResult.installed+' game files. Checking Forge processor input files and tool dependencies…';
+           const processorManifest=createForgeProcessorPathManifest(processorPlan,{instanceId:'default',gameVersion:b.dataset.v});
+           const inputVerification=await verifyForgeProcessorInputsWithNativeHost({instanceId:'default',manifest:processorManifest});
+           if(!inputVerification.ready){
+             throw new Error('Forge processor input verification found missing files: '+inputVerification.missing.join(', ')+'. Processor execution remains disabled.');
+           }
+           status.textContent='Verified '+inputVerification.steps.length+' Forge processor step(s), '+inputVerification.steps.reduce((count,step)=>count+step.files.length,0)+' tool/input file(s). SHA-1 values are local observations only; no processor was executed. Extracting Forge/Minecraft native libraries…';
            const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
            const nativeResult=await extractNativeLibrariesWithNativeHost({
              instanceId:'default',versionId:b.dataset.v,archives:nativePlan.archives
