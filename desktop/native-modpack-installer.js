@@ -13,7 +13,9 @@ const ALLOWED_DOWNLOAD_HOSTS = new Set([
 
 function safeRelative(value) {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') ||
-      value.split('/').some(part => !part || part === '.' || part === '..') || /^[a-z]:/i.test(value)) {
+      value.split('/').some(part => !part || part === '.' || part === '..' ||
+        /[<>:"|?*\x00-\x1f]/.test(part) || /[. ]$/.test(part) ||
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(part)) || /^[a-z]:/i.test(value)) {
     throw new Error('Modpack contains an unsafe file path');
   }
   return value;
