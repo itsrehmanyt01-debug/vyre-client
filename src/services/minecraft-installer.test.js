@@ -262,3 +262,54 @@ test('rejects simultaneous Quilt and other loader profiles', async () => {
     fabricProfile: {}, quiltProfile: {}, fetchImpl
   }), /Only one mod loader/);
 });
+
+
+test('includes validated NeoForge libraries in the shared install plan and preserves processor gate metadata', async () => {
+  const assetText = JSON.stringify({ objects: {} });
+  const assetBytes = Buffer.from(assetText);
+  const baseMetadata = {
+    id: '1.21.1',
+    mainClass: 'net.minecraft.client.main.Main',
+    downloads: { client: { url: 'https://cdn.test/client.jar', sha1: 'b'.repeat(40), size: 10 } },
+    assetIndex: { id: '12', url: 'https://meta.test/assets.json', sha1: digest(assetBytes), size: assetBytes.length },
+    libraries: [], arguments: { game: ['--vanilla'], jvm: [] }
+  };
+  const neoLibrary = {
+    name: 'net.neoforged:neoforge:21.1.172',
+    downloads: { artifact: {
+      path: 'net/neoforged/neoforge/21.1.172/neoforge-21.1.172-universal.jar',
+      url: 'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.172/neoforge-21.1.172-universal.jar',
+      sha1: 'e'.repeat(40), size: 789
+    } }
+  };
+  const neoforgeProfile = {
+    installProfileValidated: true, gameVersion: '1.21.1', neoForgeVersion: '21.1.172',
+    versionId: '1.21.1-neoforge-21.1.172',
+    libraries: [{ coordinate: neoLibrary.name, path: neoLibrary.downloads.artifact.path,
+      url: neoLibrary.downloads.artifact.url, sha1: 'e'.repeat(40), size: 789 }],
+    metadata: {
+      id: '1.21.1-neoforge-21.1.172', inheritsFrom: '1.21.1',
+      mainClass: 'cpw.mods.bootstraplauncher.BootstrapLauncher',
+      libraries: [neoLibrary], arguments: { game: ['--fml.neoForgeVersion', '21.1.172'], jvm: [] }
+    }
+  };
+  const fetchImpl = async url => {
+    if (url === MINECRAFT_VERSION_MANIFEST_URL) return response(url, {
+      versions: [{ id: '1.21.1', url: 'https://meta.test/1.21.1.json' }]
+    });
+    if (url === 'https://meta.test/1.21.1.json') return response(url, baseMetadata);
+    if (url === 'https://meta.test/assets.json') return response(url, assetText);
+    throw new Error('Unexpected URL: ' + url);
+  };
+  const result = await prepareMinecraftInstallPlan({
+    version: '1.21.1', instanceId: 'neoforge-world', platform: { os: 'linux', arch: 'x64' },
+    neoforgeProfile, fetchImpl
+  });
+  assert.equal(result.metadata.mainClass, 'cpw.mods.bootstraplauncher.BootstrapLauncher');
+  assert.equal(result.metadata.id, '1.21.1');
+  assert.deepEqual(result.metadata.arguments.game, ['--vanilla', '--fml.neoForgeVersion', '21.1.172']);
+  assert.equal(result.installPlan.files.some(file =>
+    file.path === 'libraries/' + neoLibrary.downloads.artifact.path && file.sha1 === 'e'.repeat(40) && file.size === 789
+  ), true);
+  assert.equal(result.verified.neoforgeLibraries, true);
+});
