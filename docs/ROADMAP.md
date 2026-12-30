@@ -188,3 +188,8 @@ This is still a preparation/inspection milestone, not a playable Forge installat
 - The Forge installer inspection flow now converts its verified processor tool catalogue into an instance-scoped native file plan rooted under `libraries/`.
 - The desktop native installer downloads those tool JARs only after HTTPS, exact byte size, SHA-1, path and duplicate checks; it never executes the processor commands.
 - Remaining: download/install the complete Forge game library set, safely implement required processor operations, persist final Forge metadata, provision Java, and test actual Forge launch. Forge remains unavailable as a playable profile until those steps are complete.
+
+
+## Forge game library downloads
+
+The Forge inspection action now converts every validated game/runtime library artifact into an instance-scoped download plan under `libraries/`. The native host rechecks HTTPS, exact byte size, SHA-1 and safe paths before download. Identical destination entries are deduplicated; conflicting artifacts fail closed. Processor tool dependencies remain a separate download set, and no installer-supplied processor is executed. Forge is not yet playable: processor operations, final metadata persistence and end-to-end launch validation remain outstanding.
