@@ -5,6 +5,7 @@ import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
 import { inspectForgeInstallerArchive } from './forge-installer-inspector.js';
+import { inspectNeoForgeInstallerArchive } from './neoforge-installer-inspector.js';
 import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js';
 import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
@@ -21,6 +22,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
   inspectForgeInstaller: 'vyre:forge:inspect-installer',
+  inspectNeoForgeInstaller: 'vyre:neoforge:inspect-installer',
   verifyForgeProcessorInputs: 'vyre:forge:verify-inputs',
   verifyForgeProcessorOutputs: 'vyre:forge:verify-outputs',
   saveVersionMetadata: 'vyre:version:save',
@@ -261,6 +263,14 @@ export function registerVyreIpc({
       'forge-' + gameVersion + '-' + forgeVersion + '-installer.jar'
     );
     return inspectForgeArchive({ archivePath });
+  });
+
+  handle(VYRE_IPC_CHANNELS.inspectNeoForgeInstaller, async payload => {
+    const instanceId=payload?.instanceId,gameVersion=payload?.gameVersion,neoForgeVersion=payload?.neoForgeVersion;
+    if(typeof userDataPath!=='string'||!pathApi.isAbsolute(userDataPath)||typeof instanceId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId)||instanceId==='.'||instanceId==='..'||typeof gameVersion!=='string'||!/^1\\.\\d+(?:\\.\\d+)?$/.test(gameVersion)||typeof neoForgeVersion!=='string'||!/^[0-9][0-9A-Za-z.+_-]{0,99}$/.test(neoForgeVersion))throw new Error('Invalid NeoForge installer inspection request');
+    const artifact=gameVersion==='1.20.1'?'forge':'neoforge';
+    const archivePath=pathApi.join(userDataPath,'instances',instanceId,'neoforge-installers',artifact+'-'+neoForgeVersion+'-installer.jar');
+    return inspectNeoForgeInstallerArchive({archivePath});
   });
 
   handle(VYRE_IPC_CHANNELS.verifyForgeProcessorInputs, async payload => {
