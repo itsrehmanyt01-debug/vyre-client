@@ -74,7 +74,6 @@ export async function installPerformanceMods({instanceDirectory,files,targetDire
   if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)||!Array.isArray(files)||!files.length||files.length>100)
     throw new Error('A managed instance directory and a bounded mod file list are required');
   if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
-  if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
   const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
   if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory())throw new Error('Minecraft instance must be a real directory');
   const names=new Set();
@@ -100,8 +99,9 @@ export async function installPerformanceMods({instanceDirectory,files,targetDire
 
 
 /** Remove only unchanged files recorded in VYRE's ownership receipt. */
-export async function uninstallManagedPerformanceMods({instanceDirectory}={}) {
+export async function uninstallManagedPerformanceMods({instanceDirectory,targetDirectory='mods'}={}) {
   if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)) throw new Error('A managed instance directory is required');
+  if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory))throw new Error('Unsupported managed content directory');
   const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
   if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory()) throw new Error('Minecraft instance must be a real directory');
   const mods=path.join(root,targetDirectory);
