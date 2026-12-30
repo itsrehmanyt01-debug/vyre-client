@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createForgeProcessorPreflight } from './forge-processor-preflight.js';
+import { createForgeProcessorPreflight, describeForgeProcessorVerificationIssues } from './forge-processor-preflight.js';
 
 test('reviews Forge tasks, inputs and managed output targets without enabling execution', () => {
   const report = createForgeProcessorPreflight({
@@ -58,4 +58,25 @@ test('rejects executable or malformed processor plans', () => {
     executable: false,
     steps: [{ jar: 'tool', classpath: [], args: ['x'], executionEnabled: true }]
   }), /Invalid Forge processor step/);
+});
+
+
+test('formats actionable Forge input and output preflight failures', () => {
+  const message = describeForgeProcessorVerificationIssues({
+    ready: false,
+    missing: ['libraries/tool.jar'],
+    outputIssues: [
+      { path: 'libraries/generated/a.jar', reason: 'parent-missing' },
+      { path: 'libraries/generated/b.jar', reason: 'already-exists' }
+    ]
+  });
+  assert.match(message, /missing files: libraries\\/tool.jar/);
+  assert.match(message, /output directory missing: libraries\\/generated\\/a.jar/);
+  assert.match(message, /output already exists: libraries\\/generated\\/b.jar/);
+  assert.match(message, /execution remains disabled/);
+});
+
+test('provides a safe fallback when preflight returns no issue details', () => {
+  assert.match(describeForgeProcessorVerificationIssues({ ready: false }), /did not confirm/);
+  assert.equal(describeForgeProcessorVerificationIssues({ ready: true }), '');
 });
