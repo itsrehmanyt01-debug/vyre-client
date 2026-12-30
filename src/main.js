@@ -395,8 +395,8 @@ function cosmetics(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">PLAYER CUSTOMIZATION</span><h3>Skin & cape studio</h3></div><span class="coming">LOCAL PREVIEW</span></div>
  <p class="subnote">Preview your PNG files locally before using them. This preview does not upload, equip or sync cosmetics to Minecraft or your account. Online skin/cape changes require a supported authenticated account integration.</p>
  <div class="result-grid">
-  <article class="panel"><span class="eyebrow">PLAYER SKIN</span><h3>Skin preview</h3><p>Choose a classic or slim Minecraft skin PNG (64×64 or legacy 64×32).</p><input id="skin-file" type="file" accept="image/png" class="cosmetic-file"><div id="skin-preview" class="cosmetic-preview">Choose a PNG to preview your skin.</div><button class="secondary" id="skin-download" disabled>DOWNLOAD ORIGINAL PNG</button></article>
-  <article class="panel"><span class="eyebrow">CAPE TEXTURE</span><h3>Cape preview</h3><p>Choose a cape texture PNG (64×32). This is a file preview only.</p><input id="cape-file" type="file" accept="image/png" class="cosmetic-file"><div id="cape-preview" class="cosmetic-preview">Choose a PNG to preview your cape.</div><button class="secondary" id="cape-download" disabled>DOWNLOAD ORIGINAL PNG</button></article>
+  <article class="panel"><span class="eyebrow">PLAYER SKIN</span><h3>Skin preview</h3><p>Choose a classic or slim Minecraft skin PNG (64×64 or legacy 64×32).</p><input id="skin-file" type="file" accept="image/png" class="cosmetic-file"><div id="skin-preview" class="cosmetic-preview">Choose a PNG to preview your skin.</div><label class="subnote">Brush color <input id="skin-color" type="color" value="#ff00ff"></label><button class="secondary" id="skin-download" disabled>EXPORT EDITED PNG</button></article>
+  <article class="panel"><span class="eyebrow">CAPE TEXTURE</span><h3>Cape preview</h3><p>Choose a cape texture PNG (64×32). This is a file preview only.</p><input id="cape-file" type="file" accept="image/png" class="cosmetic-file"><div id="cape-preview" class="cosmetic-preview">Choose a PNG to preview your cape.</div><label class="subnote">Brush color <input id="cape-color" type="color" value="#ff00ff"></label><button class="secondary" id="cape-download" disabled>EXPORT EDITED PNG</button></article>
  </div>
  <article class="panel notice-panel"><span class="eyebrow">ACCOUNT INTEGRATION</span><h3>Equip skin / cape in-game</h3><p>Not active yet. VYRE still needs secure Microsoft/Ely.by account authentication and the provider-supported skin/cape upload flow. We will not ask for passwords or expose tokens.</p><span class="coming">ONLINE AUTH REQUIRED</span></article>`;
  const setup=(kind,expected,buttonId)=>{
@@ -414,8 +414,12 @@ function cosmetics(){
      if(img.naturalWidth!==expected[0]||img.naturalHeight!==expected[1]){
       preview.textContent='Wrong dimensions: expected '+expected.join('×')+' px; got '+img.naturalWidth+'×'+img.naturalHeight+'.';URL.revokeObjectURL(url);objectUrl=null;return;
      }
-     preview.innerHTML='';img.alt=kind==='skin'?'Minecraft skin texture preview':'Minecraft cape texture preview';img.className='cosmetic-image';preview.append(img);
-     download.disabled=false;download.onclick=()=>{const a=document.createElement('a');a.href=url;a.download=file.name;a.click();};
+     preview.innerHTML='';
+     const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.className='cosmetic-image';canvas.setAttribute('aria-label',kind+' pixel editor');const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0);
+     const color=$('#'+kind+'-color');let drawing=false;
+     const paint=event=>{const rect=canvas.getBoundingClientRect(),x=Math.max(0,Math.min(canvas.width-1,Math.floor((event.clientX-rect.left)/rect.width*canvas.width))),y=Math.max(0,Math.min(canvas.height-1,Math.floor((event.clientY-rect.top)/rect.height*canvas.height)));ctx.fillStyle=color.value;ctx.fillRect(x,y,1,1);};
+     canvas.style.touchAction='none';canvas.onpointerdown=event=>{drawing=true;canvas.setPointerCapture(event.pointerId);paint(event);};canvas.onpointermove=event=>{if(drawing)paint(event);};canvas.onpointerup=()=>drawing=false;canvas.onpointercancel=()=>drawing=false;
+     preview.append(canvas);download.disabled=false;download.onclick=()=>{canvas.toBlob(blob=>{if(!blob)return;const editedUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=editedUrl;a.download=(file.name.replace(/\\.png$/i,'')||kind)+'-edited.png';a.click();setTimeout(()=>URL.revokeObjectURL(editedUrl),1000);},'image/png');};
     };
     img.onerror=()=>{preview.textContent='Could not read this PNG image.';URL.revokeObjectURL(url);objectUrl=null;};
     img.src=url;
