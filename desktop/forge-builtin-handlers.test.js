@@ -77,7 +77,7 @@ test('MCP_DATA extracts only the config-selected ZIP entry into a managed output
   });
 });
 
-test('MCP_DATA rejects unsafe archive paths and directory-valued keys', async () => {
+test('MCP_DATA rejects missing keys', async () => {
   await withInstance(async root => {
     const archive = path.join(root, 'mcp.zip');
     await writeFile(archive, Buffer.from('UEsDBBQAAAAIAPA1nl2Bcn9xNQAAADMAAAALAAAAY29uZmlnLmpzb26rViouSE1WsjLUUUpJLElUsqpWyk0sKMjMSy9WslJKzs9Ly0zXz8rPzEtN0SspLkpXqq0FAFBLAwQUAAAACADwNZ5d+n/ZthQAAAASAAAAEgAAAGNvbmZpZy9qb2luZWQudHNyZyvJzKvUzU0sKMjMS9dNSSxJ5AIAUEsDBBQAAAAIAPA1nl38VRo/EQAAAA8AAAAJAAAAb3RoZXIudHh0S8lXyMsvUUitKClKTC7hAgBQSwECFAMUAAAACADwNZ5dgXJ/cTUAAAAzAAAACwAAAAAAAAAAAAAAgAEAAAAAY29uZmlnLmpzb25QSwECFAMUAAAACADwNZ5d+n/ZthQAAAASAAAAEgAAAAAAAAAAAAAAgAFeAAAAY29uZmlnL2pvaW5lZC50c3JnUEsBAhQDFAAAAAgA8DWeXfxVGj8RAAAADwAAAAkAAAAAAAAAAAAAAIABogAAAG90aGVyLnR4dFBLBQYAAAAAAwADALAAAADaAAAAAAA=', 'base64'));
