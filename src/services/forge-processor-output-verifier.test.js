@@ -30,6 +30,7 @@ test('rejects traversal, absolute, duplicate and empty output plans', async () =
   await withTempDirectory(async root => {
     await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: '../escape.jar' }] }), /Unsafe/);
     await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: '/tmp/escape.jar' }] }), /Unsafe/);
+    await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: 'folder\\\\escape.jar' }] }), /Unsafe/);
     await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [
       { relativePath: 'a.jar' }, { relativePath: 'a.jar' }
     ] }), /Duplicate/);
