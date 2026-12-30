@@ -2,23 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createForgeProcessorPreflight } from './forge-processor-preflight.js';
 
-test('reviews Forge tasks and output targets without enabling execution', () => {
+test('reviews Forge tasks, inputs and managed output targets without enabling execution', () => {
   const report = createForgeProcessorPreflight({
     executable: false,
     steps: [{
       jar: 'net.minecraftforge:installertools:1.4.0',
-      classpath: [],
+      classpath: ['net.minecraftforge:binarypatcher:1.1.1'],
       args: ['--task', 'MERGE', '--input', '{ROOT}/a.jar', '--output', '{ROOT}/merged.jar'],
       executionEnabled: false
     }]
   });
+  const operation = report.operations[0];
   assert.equal(report.reviewed, true);
   assert.equal(report.executable, false);
   assert.equal(report.operationCount, 1);
   assert.equal(report.blockedCount, 1);
-  assert.equal(report.operations[0].task, 'MERGE');
-  assert.deepEqual(report.operations[0].outputs, ['{ROOT}/merged.jar']);
-  assert.equal(report.operations[0].status, 'blocked');
+  assert.equal(operation.task, 'MERGE');
+  assert.deepEqual(operation.inputs, ['{ROOT}/a.jar']);
+  assert.deepEqual(operation.outputs, ['{ROOT}/merged.jar']);
+  assert.deepEqual(operation.outputTargets, [{
+    value: '{ROOT}/merged.jar', scope: 'managed-instance', relativePath: 'merged.jar'
+  }]);
+  assert.deepEqual(operation.classpath, ['net.minecraftforge:binarypatcher:1.1.1']);
+  assert.equal(operation.status, 'blocked');
+});
+
+test('supports inline flags and marks unresolved or unsafe output paths', () => {
+  const report = createForgeProcessorPreflight({
+    executable: false,
+    steps: [{
+      jar: 'net.minecraftforge:tool:1.0',
+      classpath: [],
+      args: ['--task=MERGE', '--out={ROOT}/safe/out.jar', '--output', '{ROOT}/../escape.jar', '--output', '/tmp/out.jar'],
+      executionEnabled: false
+    }]
+  });
+  const operation = report.operations[0];
+  assert.equal(operation.task, 'MERGE');
+  assert.deepEqual(operation.outputTargets.map(target => target.scope),
+    ['managed-instance', 'unsafe', 'unresolved']);
+  assert.equal(operation.unsafeOutputCount, 1);
+  assert.equal(operation.unresolvedOutputCount, 1);
+  assert.equal(operation.status, 'blocked');
 });
 
 test('returns an empty report when installer has no processors', () => {
