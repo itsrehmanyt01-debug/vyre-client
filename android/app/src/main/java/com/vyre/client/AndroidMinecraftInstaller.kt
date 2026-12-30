@@ -1,0 +1,255 @@
+package com.vyre.client
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
+
+/**
+ * Android-side Mojang game-file provisioner.
+ * Downloads only official metadata-declared client/library/assets, verifies SHA-1,
+ * and writes beneath the app-private instance directory. It deliberately does
+ * not fetch desktop native classifiers or claim Android rendering/launch support.
+ */
+internal class AndroidMinecraftInstaller(private val appFiles: File) {
+    companion object {
+        private const val MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+        private const val MAX_METADATA = 16L * 1024 * 1024
+        private const val MAX_FILE = 512L * 1024 * 1024
+        private const val MAX_TOTAL = 3L * 1024 * 1024 * 1024
+        private const val MAX_FILES = 100_000
+        private val allowedHosts = setOf(
+            "piston-meta.mojang.com", "launchermeta.mojang.com", "launcher.mojang.com",
+            "resources.download.minecraft.net", "libraries.minecraft.net",
+            "repo.maven.apache.org", "repo1.maven.org", "maven.fabricmc.net",
+            "maven.quiltmc.org", "maven.minecraftforge.net", "maven.neoforged.net"
+        )
+    }
+
+    fun install(versionId: String): JSONObject {
+        require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid Minecraft version ID" }
+        val root = File(appFiles, "instances/default")
+        ensureDirectory(root)
+        val manifest = JSONObject(String(fetch(MANIFEST, MAX_METADATA), Charsets.UTF_8))
+        val versions = manifest.optJSONArray("versions") ?: error("Official Minecraft manifest has no version list")
+        var versionUrl: String? = null
+        for (index in 0 until versions.length()) {
+            val item = versions.optJSONObject(index) ?: continue
+            if (item.optString("id") == versionId) {
+                versionUrl = item.optString("url").takeIf { it.isNotBlank() }
+                break
+            }
+        }
+        val metadataUrl = versionUrl ?: error("Minecraft version was not found in Mojang's official manifest")
+        val metadataBytes = fetch(metadataUrl, MAX_METADATA)
+        val metadata = JSONObject(String(metadataBytes, Charsets.UTF_8))
+        require(metadata.optString("id") == versionId) { "Minecraft metadata version ID mismatch" }
+        val downloads = metadata.optJSONObject("downloads") ?: error("Minecraft metadata has no download section")
+        val client = downloads.optJSONObject("client") ?: error("This version has no official client JAR")
+        val clientUrl = client.optString("url")
+        val clientSha = client.optString("sha1")
+        validateDescriptor(clientUrl, clientSha, client.optLong("size", -1L))
+
+        val versionsDir = File(root, "versions/$versionId")
+        ensureDirectory(versionsDir)
+        val clientFile = File(versionsDir, "$versionId.jar")
+        downloadVerified(clientUrl, clientFile, clientSha, client.optLong("size", -1L))
+
+        val libraries = metadata.optJSONArray("libraries") ?: JSONArray()
+        var libraryCount = 0
+        for (index in 0 until libraries.length()) {
+            val library = libraries.optJSONObject(index) ?: continue
+            // Android must not install Linux/Windows/macOS native classifiers.
+            // The Android renderer will provide its own native integration later.
+            val artifact = library.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
+            val relative = safeRelative(artifact.optString("path"))
+            val url = artifact.optString("url")
+            val sha1 = artifact.optString("sha1")
+            val size = artifact.optLong("size", -1L)
+            validateDescriptor(url, sha1, size)
+            downloadVerified(url, File(root, "libraries/$relative"), sha1, size)
+            libraryCount++
+            require(libraryCount <= MAX_FILES) { "Minecraft metadata contains too many libraries" }
+        }
+
+        val assetDescriptor = metadata.optJSONObject("assetIndex") ?: error("Minecraft metadata has no asset index")
+        val assetId = safeSegment(assetDescriptor.optString("id"))
+        val assetUrl = assetDescriptor.optString("url")
+        val assetSha = assetDescriptor.optString("sha1")
+        validateDescriptor(assetUrl, assetSha, assetDescriptor.optLong("size", -1L))
+        val indexFile = File(root, "assets/indexes/$assetId.json")
+        downloadVerified(assetUrl, indexFile, assetSha, assetDescriptor.optLong("size", -1L))
+        val assetIndex = JSONObject(indexFile.readText(Charsets.UTF_8))
+        val objects = assetIndex.optJSONObject("objects") ?: error("Minecraft asset index has no objects map")
+        require(objects.length() <= MAX_FILES) { "Minecraft asset index contains too many objects" }
+        val iterator = objects.keys()
+        var assetCount = 0
+        while (iterator.hasNext()) {
+            val logicalName = iterator.next()
+            val item = objects.optJSONObject(logicalName) ?: error("Invalid asset entry")
+            val hash = item.optString("hash").lowercase(Locale.ROOT)
+            val size = item.optLong("size", -1L)
+            require(hash.matches(Regex("[a-f0-9]{40}")) && size in 0..MAX_FILE) { "Invalid Minecraft asset metadata" }
+            val objectFile = File(root, "assets/objects/${hash.substring(0, 2)}/$hash")
+            val objectUrl = "https://resources.download.minecraft.net/${hash.substring(0, 2)}/$hash"
+            downloadVerified(objectUrl, objectFile, hash, size)
+            assetCount++
+        }
+
+        // Preserve the exact selected official metadata for later launch-argument work.
+        val metadataFile = File(versionsDir, "$versionId.json")
+        writeAtomically(metadataFile, metadataBytes)
+        return JSONObject()
+            .put("version", versionId)
+            .put("clientJar", clientFile.absolutePath)
+            .put("librariesInstalled", libraryCount)
+            .put("assetsInstalled", assetCount)
+            .put("assetIndex", assetId)
+            .put("metadataSaved", true)
+            .put("verified", true)
+            .put("playable", false)
+            .put("message", "Minecraft $versionId files downloaded and SHA-1 verified. Android rendering and launch are still under development.")
+    }
+
+    private fun validateDescriptor(url: String, sha1: String, size: Long) {
+        require(url.startsWith("https://", true)) { "Minecraft download URL must use HTTPS" }
+        val host = URL(url).host.lowercase(Locale.ROOT)
+        require(host in allowedHosts) { "Minecraft download host is not allowlisted: $host" }
+        require(sha1.matches(Regex("[a-fA-F0-9]{40}"))) { "Minecraft file is missing a valid SHA-1 checksum" }
+        require(size in 0..MAX_FILE) { "Minecraft file size is missing or exceeds the safety limit" }
+    }
+
+    private fun fetch(url: String, limit: Long): ByteArray {
+        val connection = openConnection(url)
+        try {
+            val length = connection.contentLengthLong
+            require(length < 0 || length <= limit) { "Minecraft metadata response is too large" }
+            val output = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(32 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= limit) { "Minecraft metadata response exceeded its size limit" }
+                    output.write(buffer, 0, read)
+                }
+            }
+            return output.toByteArray()
+        } finally { connection.disconnect() }
+    }
+
+    private fun downloadVerified(url: String, target: File, expectedSha1: String, expectedSize: Long) {
+        if (target.isFile && target.length() == expectedSize && sha1(target) == expectedSha1.lowercase(Locale.ROOT)) return
+        ensureDirectory(target.parentFile ?: error("Invalid Minecraft target directory"))
+        val temp = File(target.parentFile, target.name + ".vyre-part")
+        if (temp.exists()) temp.delete()
+        val connection = openConnection(url)
+        try {
+            val length = connection.contentLengthLong
+            require(length < 0 || length == expectedSize) { "Minecraft download size does not match metadata" }
+            var total = 0L
+            val digest = MessageDigest.getInstance("SHA-1")
+            FileOutputStream(temp).use { output ->
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        require(total <= expectedSize && total <= MAX_FILE) { "Minecraft download exceeded declared size" }
+                        digest.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                    }
+                }
+                output.fd.sync()
+            }
+            require(total == expectedSize) { "Minecraft download ended before the declared size" }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            require(actual == expectedSha1.lowercase(Locale.ROOT)) { "Minecraft SHA-1 verification failed for ${target.name}" }
+            if (target.exists() && !target.delete()) error("Could not replace an existing Minecraft file")
+            require(temp.renameTo(target)) { "Could not activate verified Minecraft file" }
+        } catch (error: Exception) {
+            temp.delete()
+            throw error
+        } finally { connection.disconnect() }
+    }
+
+    private fun openConnection(initialUrl: String): HttpURLConnection {
+        var current = URL(initialUrl)
+        repeat(6) {
+            require(current.protocol.equals("https", true)) { "Insecure Minecraft redirect rejected" }
+            require(current.host.lowercase(Locale.ROOT) in allowedHosts) { "Minecraft download host is not allowlisted" }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 20_000
+                readTimeout = 45_000
+                setRequestProperty("User-Agent", "VYRE-CLIENT/0.1.0 (Android)")
+                setRequestProperty("Accept", "*/*")
+            }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location") ?: run { connection.disconnect(); error("Minecraft redirect has no destination") }
+                val next = URL(current, location)
+                connection.disconnect()
+                current = next
+            } else {
+                if (code !in 200..299) {
+                    connection.disconnect()
+                    error("Minecraft download failed (HTTP $code)")
+                }
+                return connection
+            }
+        }
+        error("Minecraft download exceeded the redirect limit")
+    }
+
+    private fun safeRelative(value: String): String {
+        require(value.isNotBlank() && !value.startsWith("/") && !value.contains('\\') &&
+            value.split('/').all { it.isNotBlank() && it != "." && it != ".." && !it.contains(':') }) {
+            "Unsafe path in Minecraft metadata"
+        }
+        return value
+    }
+
+    private fun safeSegment(value: String): String {
+        require(value.matches(Regex("[A-Za-z0-9._-]{1,100}"))) { "Unsafe Minecraft metadata path segment" }
+        return value
+    }
+
+    private fun ensureDirectory(directory: File) {
+        require(directory.mkdirs() || directory.isDirectory) { "Could not create Minecraft storage directory" }
+        val canonical = directory.canonicalFile
+        val base = appFiles.canonicalFile
+        require(canonical.path == base.path || canonical.path.startsWith(base.path + File.separator)) {
+            "Minecraft storage path escaped VYRE private storage"
+        }
+    }
+
+    private fun writeAtomically(target: File, bytes: ByteArray) {
+        ensureDirectory(target.parentFile ?: error("Invalid metadata directory"))
+        val temp = File(target.parentFile, target.name + ".vyre-part")
+        FileOutputStream(temp).use { it.write(bytes); it.fd.sync() }
+        if (target.exists() && !target.delete()) error("Could not replace Minecraft metadata")
+        require(temp.renameTo(target)) { "Could not save Minecraft metadata" }
+    }
+
+    private fun sha1(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
