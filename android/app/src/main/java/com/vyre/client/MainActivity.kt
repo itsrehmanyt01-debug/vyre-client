@@ -2,6 +2,10 @@ package com.vyre.client
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.database.Cursor
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -25,6 +29,9 @@ import java.util.zip.ZipFile
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val worker = Executors.newSingleThreadExecutor()
+    private var pendingContentCallback: String? = null
+    private var pendingContentTarget: String? = null
+    private val contentPickerRequest = 4107
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +68,31 @@ class MainActivity : Activity() {
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
+    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != contentPickerRequest) return
+        val callbackId = pendingContentCallback ?: return
+        val target = pendingContentTarget ?: return
+        pendingContentCallback = null
+        pendingContentTarget = null
+        if (resultCode != RESULT_OK || data == null) {
+            dispatch(callbackId, false, "File selection cancelled")
+            return
+        }
+        val uris = mutableListOf<Uri>()
+        data.clipData?.let { clip -> for (index in 0 until clip.itemCount) uris.add(clip.getItemAt(index).uri) }
+        if (uris.isEmpty()) data.data?.let(uris::add)
+        worker.execute {
+            try {
+                val result = AndroidLocalContentImporter(this@MainActivity).import(uris, target)
+                dispatch(callbackId, true, result.toString())
+            } catch (error: Exception) {
+                dispatch(callbackId, false, error.message ?: "Android file import failed")
+            }
+        }
+    }
+
     override fun onDestroy() {
         worker.shutdownNow()
         web.removeJavascriptInterface("vyreAndroid")
@@ -72,11 +104,39 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
-            .put("modpackImport", true).put("gameFiles", false)
+            .put("modpackImport", true).put("localContentImport", true).put("gameFiles", false)
             .put("javaRuntime", false).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
             .put("forgeLaunch", false).put("neoForgeLaunch", false).toString()
+
+        @JavascriptInterface
+        fun pickAndImportLocalContent(targetDirectory: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            if (targetDirectory !in setOf("mods", "resourcepacks", "shaderpacks")) {
+                dispatch(callbackId, false, "Unsupported content folder")
+                return
+            }
+            runOnUiThread {
+                if (pendingContentCallback != null) {
+                    dispatch(callbackId, false, "Another file selection is already open")
+                    return@runOnUiThread
+                }
+                pendingContentCallback = callbackId
+                pendingContentTarget = targetDirectory
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                try { startActivityForResult(intent, contentPickerRequest) }
+                catch (error: Exception) {
+                    pendingContentCallback = null
+                    pendingContentTarget = null
+                    dispatch(callbackId, false, "Android file picker is unavailable")
+                }
+            }
+        }
 
         @JavascriptInterface
         fun importModrinthModpack(url: String, filename: String, sha512: String, callbackId: String) {
@@ -317,3 +377,78 @@ private class AndroidModpackImporter(private val appFiles: File) {
         throw IllegalStateException("Could not download modpack")
     }
 }
+
+private class AndroidLocalContentImporter(private val activity: Activity) {
+    companion object {
+        private const val MAX_FILE = 128L * 1024 * 1024
+        private const val MAX_FILES = 20
+    }
+
+    fun import(uris: List<Uri>, target: String): JSONObject {
+        require(target in setOf("mods", "resourcepacks", "shaderpacks")) { "Unsupported content folder" }
+        require(uris.isNotEmpty() && uris.size <= MAX_FILES) { "Choose between 1 and 20 files" }
+        val expectedExtension = if (target == "mods") ".jar" else ".zip"
+        val root = File(activity.filesDir, "instances/default")
+        ensureDirectory(root)
+        val directory = File(root, target)
+        ensureDirectory(directory)
+        val seen = HashSet<String>()
+        val created = ArrayList<File>()
+        val imported = ArrayList<String>()
+        try {
+            for (uri in uris) {
+                val name = displayName(uri)
+                require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}"))) { "Invalid file name: $name" }
+                require(name.lowercase(Locale.ROOT).endsWith(expectedExtension)) {
+                    "Only $expectedExtension files are allowed in $target"
+                }
+                require(seen.add(name.lowercase(Locale.ROOT))) { "Duplicate file selected: $name" }
+                val destination = File(directory, name)
+                require(!destination.exists()) { "File already exists; refusing to overwrite: $name" }
+                val temporary = File(directory, ".$name.vyre-part")
+                require(!temporary.exists()) { "Temporary import file already exists" }
+                val input = activity.contentResolver.openInputStream(uri)
+                    ?: throw IllegalArgumentException("Could not open selected file: $name")
+                input.use { source ->
+                    FileOutputStream(temporary).use { output ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total in 1..MAX_FILE) { "File is empty or exceeds 128 MB: $name" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                require(temporary.length() in 1..MAX_FILE) { "File is empty or exceeds 128 MB: $name" }
+                require(!destination.exists() && temporary.renameTo(destination)) {
+                    "Could not safely save selected file: $name"
+                }
+                created.add(destination)
+                imported.add(name)
+            }
+        } catch (error: Exception) {
+            created.forEach { it.delete() }
+            throw error
+        }
+        return JSONObject().put("imported", imported.size).put("targetDirectory", target)
+            .put("files", org.json.JSONArray(imported))
+            .put("message", "Files copied to VYRE's private Android instance storage. Minecraft launch support is still in development.")
+    }
+
+    private fun displayName(uri: Uri): String {
+        var name: String? = null
+        val cursor: Cursor? = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        cursor?.use { if (it.moveToFirst()) name = it.getString(0) }
+        return name ?: uri.lastPathSegment?.substringAfterLast('/') ?: throw IllegalArgumentException("Selected file has no name")
+    }
+
+    private fun ensureDirectory(directory: File) {
+        if (directory.exists()) require(directory.isDirectory && directory.canonicalFile == directory.absoluteFile.normalize()) {
+            "Android content destination is unsafe"
+        } else require(directory.mkdirs()) { "Could not create Android content folder" }
+    }
+}
+
