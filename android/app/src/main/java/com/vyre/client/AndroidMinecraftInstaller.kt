@@ -24,7 +24,7 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
         private const val MAX_TOTAL = 3L * 1024 * 1024 * 1024
         private const val MAX_FILES = 100_000
         private val allowedHosts = setOf(
-            "piston-meta.mojang.com", "launchermeta.mojang.com", "launcher.mojang.com",
+            "piston-meta.mojang.com", "piston-data.mojang.com", "launchermeta.mojang.com", "launcher.mojang.com",
             "resources.download.minecraft.net", "libraries.minecraft.net",
             "repo.maven.apache.org", "repo1.maven.org", "maven.fabricmc.net",
             "maven.quiltmc.org", "maven.minecraftforge.net", "maven.neoforged.net"
@@ -180,7 +180,7 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
     }
 
     private fun downloadVerified(url: String, target: File, expectedSha1: String, expectedSize: Long) {
-        if (target.isFile && target.length() == expectedSize && sha1(target) == expectedSha1.lowercase(Locale.ROOT)) return
+        if (target.isFile && (expectedSize < 0 || target.length() == expectedSize) && sha1(target) == expectedSha1.lowercase(Locale.ROOT)) return
         ensureDirectory(target.parentFile ?: error("Invalid Minecraft target directory"))
         val temp = File(target.parentFile, target.name + ".vyre-part")
         if (temp.exists()) temp.delete()
