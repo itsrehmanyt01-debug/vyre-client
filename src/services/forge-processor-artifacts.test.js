@@ -132,5 +132,5 @@ test('rejects unsafe instance IDs and duplicate processor dependency paths', () 
   assert.throws(() => createForgeProcessorDependencyFilePlan({
     ...artifactPlan,
     downloads: [artifacts[0], artifacts[0]]
-  }, { instanceId: 'default' }), /Duplicate Forge processor dependency path/);
+  }, { instanceId: 'default', gameVersion: '1.20.1' }), /Duplicate Forge processor dependency path/);
 });
