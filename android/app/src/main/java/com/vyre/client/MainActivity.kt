@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
@@ -35,13 +36,20 @@ class MainActivity : Activity() {
         web.settings.allowUniversalAccessFromFileURLs = false
         web.settings.javaScriptCanOpenWindowsAutomatically = false
         web.webChromeClient = WebChromeClient()
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                assetLoader.shouldInterceptRequest(request.url)
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                !request.url.toString().startsWith("file:///android_asset/www/")
+                request.url.host != "appassets.androidplatform.net" ||
+                    !request.url.path.orEmpty().startsWith("/assets/www/")
         }
         web.addJavascriptInterface(AndroidBridge(), "vyreAndroid")
         setContentView(web)
-        web.loadUrl("file:///android_asset/www/index.html")
+        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
     override fun onDestroy() {
