@@ -92,6 +92,23 @@ internal class VyreInputBridge {
         pressed.keys.toList().forEach { release(it) }
     }
 
+    /** Forward a physical Android keyboard key using its GLFW key code. */
+    fun hardwareKeyDown(glfwKey: Int, repeat: Boolean = false) {
+        if (glfwKey in 32..348 && !repeat) press("hardware-key-$glfwKey", "GLFW_KEY_$glfwKey")
+    }
+
+    fun hardwareKeyUp(glfwKey: Int) {
+        if (glfwKey in 32..348) release("hardware-key-$glfwKey")
+    }
+
+    fun hardwareMouseDown(button: Int) {
+        if (button in 0..7) press("hardware-mouse-$button", "GLFW_MOUSE_$button")
+    }
+
+    fun hardwareMouseUp(button: Int) {
+        if (button in 0..7) release("hardware-mouse-$button")
+    }
+
     /** Called by VYRE's game loop; every down event is paired with an up event. */
     fun drain(maxEvents: Int = 256): List<VyreInputEvent> {
         val result = ArrayList<VyreInputEvent>()
@@ -107,7 +124,7 @@ internal class VyreInputBridge {
         .put("eventFormat", "normalized-key-mouse-glfw-v1")
 
     private fun enqueue(binding: String, action: String) {
-        val mouse = binding.startsWith("MOUSE_")
+        val mouse = binding.startsWith("MOUSE_") || binding.startsWith("GLFW_MOUSE_")
         val code = when (binding) {
             "CHAT" -> "T"
             "INVENTORY" -> "E"
@@ -118,10 +135,20 @@ internal class VyreInputBridge {
             "JUMP" -> "SPACE"
             else -> binding
         }
-        val nativeCode = if (mouse) when (code) {
+        val nativeCode = if (code.startsWith("GLFW_KEY_")) code.removePrefix("GLFW_KEY_").toIntOrNull() ?: -1
+        else if (code.startsWith("GLFW_MOUSE_")) code.removePrefix("GLFW_MOUSE_").toIntOrNull() ?: -1
+        else if (mouse) when (code) {
             "MOUSE_LEFT" -> 0
             "MOUSE_RIGHT" -> 1
             "MOUSE_MIDDLE" -> 2
+            "GLFW_MOUSE_0" -> 0
+            "GLFW_MOUSE_1" -> 1
+            "GLFW_MOUSE_2" -> 2
+            "GLFW_MOUSE_3" -> 3
+            "GLFW_MOUSE_4" -> 4
+            "GLFW_MOUSE_5" -> 5
+            "GLFW_MOUSE_6" -> 6
+            "GLFW_MOUSE_7" -> 7
             else -> -1
         } else when (code) {
             "SPACE" -> 32
