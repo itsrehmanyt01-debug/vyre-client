@@ -26,7 +26,7 @@ jobs:
         run: |
           npm install
           npm test
-          npm run build
+          npm run build -- --base ./
           mkdir -p android/app/src/main/assets/www
           cp -R dist/. android/app/src/main/assets/www/
       - name: Build Android debug APK
