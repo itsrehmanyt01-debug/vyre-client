@@ -137,14 +137,15 @@ export async function runForgeBuiltinProcessorTask({
         if (error.code !== 'ENOENT') throw error;
       }
       if (directoryValue) {
-        await createManagedDirectories(root, output.parts);
         const files = extracted.files.filter(file => file.path.startsWith(selectedPath + '/'));
-        for (const file of files) {
-          const relative = file.path.slice(selectedPath.length + 1);
-          const relativeParts = relative.split('/');
-          await createManagedDirectories(root, [...output.parts, ...relativeParts.slice(0, -1)]);
-          await rename(path.join(extractedDir, ...file.path.split('/')), path.join(output.target, ...relativeParts));
+        if (files.length === 0) throw new Error('Forge MCP_DATA selected directory contains no files');
+        await createManagedDirectories(root, output.parts.slice(0, -1));
+        const stagedDirectory = path.join(extractedDir, ...selectedPath.split('/'));
+        const stagedInfo = await lstat(stagedDirectory);
+        if (stagedInfo.isSymbolicLink() || !stagedInfo.isDirectory()) {
+          throw new Error('Forge MCP_DATA staged directory is not a safe directory');
         }
+        await rename(stagedDirectory, output.target);
       } else {
         await createManagedDirectories(root, output.parts.slice(0, -1));
         await rename(path.join(extractedDir, ...selectedPath.split('/')), output.target);
