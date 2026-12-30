@@ -34,8 +34,9 @@ test('verifies processor tools and inputs and reports output destination without
   const result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
   assert.equal(result.verified, true);
   assert.equal(result.executable, false);
-  assert.equal(result.ready, true);
+  assert.equal(result.ready, false);
   assert.deepEqual(result.missing, []);
+  assert.deepEqual(result.outputIssues, [{ path: 'libraries/generated/output.jar', reason: 'parent-missing' }]);
   assert.equal(result.steps[0].files.length, 2);
   assert.equal(result.steps[0].files[1].sha1,
     createHash('sha1').update('client bytes').digest('hex'));
@@ -44,12 +45,16 @@ test('verifies processor tools and inputs and reports output destination without
   });
 });
 
-test('marks processor step ready only when its output parent exists', async t => {
+test('marks processor step ready only when its output parent exists and target is unused', async t => {
   const root = await fixture(t);
   await mkdir(path.join(root, 'libraries/generated'), { recursive: true });
   const result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
   assert.equal(result.ready, true);
   assert.equal(result.steps[0].ready, true);
+  await writeFile(path.join(root, 'libraries/generated/output.jar'), 'pre-existing');
+  result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.outputIssues, [{ path: 'libraries/generated/output.jar', reason: 'already-exists' }]);
 });
 
 test('reports missing files and rejects symbolic links and traversal', async t => {
