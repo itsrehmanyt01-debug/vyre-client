@@ -28,6 +28,23 @@ test('installs a SHA-512 verified mod into instance mods directory', async () =>
   }
 });
 
+test('reuses an unchanged VYRE-managed archive on a retry without downloading it again', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-mod-test-'));
+  try {
+    const file = { filename: 'pack.mrpack', url: 'https://cdn.modrinth.com/pack.mrpack', sha512, size: bytes.length };
+    await installPerformanceMods({ instanceDirectory: root, files: [file], targetDirectory: 'modpacks', fetchImpl: async () => response() });
+    const retry = await installPerformanceMods({
+      instanceDirectory: root, files: [file], targetDirectory: 'modpacks',
+      fetchImpl: async () => { throw new Error('retry should not download an unchanged managed file'); }
+    });
+    assert.equal(retry.installed, 0);
+    assert.equal(retry.alreadyPresent, 1);
+    assert.deepEqual(await readFile(path.join(root, 'modpacks', 'pack.mrpack')), bytes);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('rejects bad hashes and leaves no installed file', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-mod-test-'));
   try {
