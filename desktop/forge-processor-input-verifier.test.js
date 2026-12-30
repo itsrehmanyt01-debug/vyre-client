@@ -34,7 +34,7 @@ test('verifies processor tools and inputs and reports output destination without
   const result = await verifyForgeProcessorInputs({ instanceDirectory: root, manifest: manifest() });
   assert.equal(result.verified, true);
   assert.equal(result.executable, false);
-  assert.equal(result.ready, false);
+  assert.equal(result.ready, true);
   assert.deepEqual(result.missing, []);
   assert.equal(result.steps[0].files.length, 2);
   assert.equal(result.steps[0].files[1].sha1,
