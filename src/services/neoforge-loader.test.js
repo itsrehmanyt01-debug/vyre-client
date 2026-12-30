@@ -64,3 +64,9 @@ test('rejects malformed NeoForge processor sides, classpath and data values',()=
  assert.throws(()=>parse({processors:[{jar:'net.neoforged:tools:1.0',classpath:['../escape'],args:[]}]}),/sides or classpath/);
  assert.throws(()=>parse({data:{BAD:['both','value']}}),/processor data entry/);
 });
+
+
+test('rejects NeoForge processor artifact URLs that do not match their declared Maven paths',()=>{
+ const metadata={id:'1.21.1-neoforge-21.1.172',inheritsFrom:'1.21.1',mainClass:'cpw.mods.bootstraplauncher.BootstrapLauncher',libraries:[]};
+ assert.throws(()=>parseNeoForgeInstallerProfile({installProfile:{minecraft:'1.21.1',libraries:[{name:'net.neoforged:installertools:2.1.2',downloads:{artifact:{path:'net/neoforged/installertools/2.1.2/installertools-2.1.2.jar',url:'https://maven.neoforged.net/releases/net/neoforged/installertools/2.1.2/other.jar',sha1:'a'.repeat(40),size:10}}}]},versionMetadata:metadata,gameVersion:'1.21.1',neoForgeVersion:'21.1.172'}),/processor library integrity metadata/);
+});
