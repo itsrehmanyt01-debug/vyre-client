@@ -139,6 +139,17 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             .put("message", "Minecraft $versionId files downloaded and SHA-1 verified. Android rendering and launch are still under development.")
     }
 
+    fun installedVersions(): JSONArray {
+        val versionsDir = File(appFiles, "instances/default/versions")
+        val result = JSONArray()
+        if (!versionsDir.isDirectory) return result
+        versionsDir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach { directory ->
+            val id = directory.name
+            if (File(directory, "$id.jar").isFile && File(directory, "$id.json").isFile) result.put(id)
+        }
+        return result
+    }
+
     private fun validateDescriptor(url: String, sha1: String, size: Long) {
         require(url.startsWith("https://", true)) { "Minecraft download URL must use HTTPS" }
         val host = URL(url).host.lowercase(Locale.ROOT)
