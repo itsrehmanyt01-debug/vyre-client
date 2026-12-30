@@ -107,7 +107,7 @@ async function versions(){
              const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
              status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+libraryResult.installed+' Forge game libraries and '+dependencyResult.installed+' processor dependencies downloaded and verified. Processor execution, final metadata persistence and playable Forge setup are still pending.';
            }else{
-             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; no extra processor dependencies required. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
+             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file and '+libraryResult.installed+' Forge game libraries downloaded and verified; no extra processor dependencies required. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
            }
          }catch(error){status.textContent=error.message;}
          finally{inspectButton.disabled=false;}
