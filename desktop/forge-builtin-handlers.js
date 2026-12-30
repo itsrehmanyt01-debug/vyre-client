@@ -101,6 +101,7 @@ export async function runForgeBuiltinProcessorTask({
     }
     const input = resolveManagedPath(root, inputRaw);
     const output = resolveManagedPath(root, outputRaw);
+    if (input.target === output.target) throw new Error('Forge MCP_DATA input and output must be different files');
     const inputInfo = await lstat(input.target);
     if (inputInfo.isSymbolicLink() || !inputInfo.isFile() || inputInfo.size > 256 * 1024 * 1024) {
       throw new Error('Forge MCP_DATA input must be a managed regular ZIP file');
@@ -116,7 +117,7 @@ export async function runForgeBuiltinProcessorTask({
         throw new Error('Forge MCP_DATA key must resolve to one exact ZIP file entry');
       }
       const selected = value;
-      if (selected.includes('\\\\') || selected.startsWith('/') || /^[a-z]:/i.test(selected) || selected.split('/').some(part => !part || part === '.' || part === '..')) {
+      if (selected.includes('\\') || selected.startsWith('/') || /^[a-z]:/i.test(selected) || selected.split('/').some(part => !part || part === '.' || part === '..')) {
         throw new Error('Unsafe Forge MCP_DATA ZIP entry path');
       }
       const extractedDir = path.join(staging, 'selected');
