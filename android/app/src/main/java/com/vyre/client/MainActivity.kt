@@ -108,7 +108,7 @@ class MainActivity : Activity() {
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
             .put("nativeInputOverlay", false).put("androidGameRuntime", false).put("renderingBridge", false)
             .put("gameFiles", false)
-            .put("javaRuntime", false).put("launch", false)
+            .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
             .put("forgeLaunch", false).put("neoForgeLaunch", false)
@@ -117,35 +117,47 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
             val root = File(filesDir, "instances/default")
-            val runtimeRoot = File(filesDir, "runtimes/android")
-            fun preparePrivateDirectory(directory: File): Boolean {
-                return try {
-                    val base = filesDir.canonicalFile
-                    val canonical = directory.canonicalFile
-                    if (!canonical.path.startsWith(base.path + File.separator)) return false
-                    if (!directory.exists()) directory.mkdirs()
-                    directory.isDirectory && directory.canonicalFile.path == canonical.path
-                } catch (_: Exception) { false }
-            }
-            val storageReady = preparePrivateDirectory(root) && preparePrivateDirectory(runtimeRoot)
-            val abis = org.json.JSONArray()
-            Build.SUPPORTED_ABIS.forEach { abis.put(it) }
-            val arm64Available = Build.SUPPORTED_ABIS.contains("arm64-v8a")
-            return JSONObject()
-                .put("platform", "android")
+            val storageReady = try {
+                if (!root.exists()) root.mkdirs()
+                root.isDirectory && root.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)
+            } catch (_: Exception) { false }
+            return AndroidJavaRuntimeInstaller(filesDir).status()
                 .put("sdkInt", Build.VERSION.SDK_INT)
-                .put("supportedAbis", abis)
                 .put("primaryAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
-                .put("arm64RuntimeTargetAvailable", arm64Available)
                 .put("privateStorageReady", storageReady)
-                .put("javaRuntimeInstalled", false)
                 .put("minecraftFilesInstalled", false)
                 .put("rendererReady", false)
                 .put("inputBridgeReady", false)
                 .put("launchReady", false)
-                .put("status", "diagnostics-only")
+                .put("status", "runtime-installer-available")
                 .toString()
         }
+        @JavascriptInterface
+        fun installAndroidJavaRuntime(majorVersion: Int, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidJavaRuntimeInstaller(filesDir).install(majorVersion)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Android Java runtime installation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun getAndroidJavaRuntimeStatus(callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidJavaRuntimeInstaller(filesDir).status()
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not read Android Java runtime status")
+                }
+            }
+        }
+
         @JavascriptInterface
         fun pickAndImportLocalContent(targetDirectory: String, callbackId: String) {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
