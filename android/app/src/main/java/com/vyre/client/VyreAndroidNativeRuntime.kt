@@ -40,6 +40,16 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
         }
 
         val validCount = files.count { inspectElf(it, selectedAbi)?.compatible == true }
+        // The upstream LWJGL Android build's GLFW stub is link-time-only.
+        // A real GLFW implementation must also be packaged for runtime.
+        val requiredStack = listOf("libglfw.so", "liblwjgl.so", "liblwjgl_opengl.so")
+        val packagedNames = files.map { it.name }.toSet()
+        val missingStack = requiredStack.filterNot { it in packagedNames }
+        val stackAbiCompatible = requiredStack.all { name ->
+            val file = File(libraryDirectory, name)
+            file.isFile && inspectElf(file, selectedAbi)?.compatible == true
+        }
+        val nativeLibrariesReady = selectedAbi != null && missingStack.isEmpty() && stackAbiCompatible
         return JSONObject()
             .put("process64Bit", Process.is64Bit())
             .put("supportedAbis", JSONArray(supportedAbis))
@@ -47,13 +57,17 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
             .put("libraryDirectoryExists", libraryDirectory.isDirectory)
             .put("packagedLibraryCount", files.size)
             .put("abiCompatibleLibraryCount", validCount)
+            .put("requiredLwjglStack", JSONArray(requiredStack))
+            .put("missingLwjglLibraries", JSONArray(missingStack))
+            .put("nativeLibrariesReady", nativeLibrariesReady)
             .put("libraries", libraries)
+            // Matching .so files alone do not prove Minecraft can launch.
             .put("nativeRuntimeReady", false)
             .put("readinessReason", when {
                 selectedAbi == null -> "No supported Android ABI was detected"
-                files.isEmpty() -> "No Android JNI libraries are packaged yet"
-                validCount != files.size -> "One or more packaged JNI libraries do not match this device ABI"
-                else -> "JNI files passed ELF/ABI inspection; a tested Minecraft LWJGL backend is still required"
+                missingStack.isNotEmpty() -> "Missing Android runtime libraries: " + missingStack.joinToString()
+                !stackAbiCompatible -> "The LWJGL/GLFW runtime stack does not match this device ABI"
+                else -> "Native libraries passed ABI checks; VYRE's Android Java bridge and Minecraft renderer still require integration and device tests"
             })
             .put("supportedAbiTargets", JSONArray(ABI_MACHINES.keys))
     }
@@ -75,6 +89,25 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
             ?: throw IllegalStateException("Native library has an invalid ELF header or incompatible ABI")
         require(elf.compatible) { "Native library ABI does not match this Android process" }
         System.load(file.absolutePath)
+    }
+
+    /**
+     * Loads GLFW before LWJGL and its OpenGL binding. Call only from game
+     * startup after all three ABI-matched Android libraries are packaged.
+     */
+    fun loadLwjglStack() {
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in ABI_MACHINES }
+            ?: throw IllegalStateException("Unsupported Android CPU architecture")
+        listOf("glfw", "lwjgl", "lwjgl_opengl").forEach { name ->
+            val file = File(libraryDirectory, "lib$name.so").canonicalFile
+            require(file.parentFile == libraryDirectory && file.isFile) {
+                "Required Android native library is not packaged: lib$name.so"
+            }
+            val elf = inspectElf(file, abi)
+                ?: throw IllegalStateException("Invalid or incompatible Android native library: lib$name.so")
+            require(elf.compatible) { "Native library ABI mismatch: lib$name.so" }
+            System.load(file.absolutePath)
+        }
     }
 
     private fun inspectElf(file: File, abi: String?): ElfInfo? {
