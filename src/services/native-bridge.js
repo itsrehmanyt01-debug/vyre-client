@@ -144,6 +144,18 @@ export async function installGameFilesWithNativeHost(plan) {
 }
 
 
+/** Inspect the managed Forge installer archive without executing any embedded processor. */
+export async function inspectForgeInstallerWithNativeHost({ instanceId, gameVersion, forgeVersion } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.inspectForgeInstaller !== 'function') {
+    throw new Error('Forge installer inspection is available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof gameVersion !== 'string' || typeof forgeVersion !== 'string') {
+    throw new Error('A valid instance and Forge version are required');
+  }
+  return bridge.inspectForgeInstaller({ instanceId, gameVersion, forgeVersion });
+}
+
 /** Extract native classifier archives into an isolated per-version directory. */
 export async function extractNativeLibrariesWithNativeHost({ instanceId, versionId, archives } = {}) {
   const bridge = getNativeBridge();
