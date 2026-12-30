@@ -166,7 +166,7 @@ class MainActivity : Activity() {
             .toString()
 
         @JavascriptInterface
-        fun getAndroidInputDiagnostics(): String = vyreInputBridge.diagnostics()
+        fun getAndroidInputDiagnostics(): String = vyreInputBridge.diagnostics().toString()
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
