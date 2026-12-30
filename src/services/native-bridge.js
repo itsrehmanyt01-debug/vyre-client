@@ -230,3 +230,16 @@ export async function applyOptiFinePerformanceWithNativeHost({ instanceId, setti
   }
   return bridge.applyOptiFinePerformance({ instanceId, settings });
 }
+
+
+/** Verify Forge processor inputs without executing installer-supplied code. */
+export async function verifyForgeProcessorInputsWithNativeHost({ instanceId, manifest } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.verifyForgeProcessorInputs !== 'function') {
+    throw new Error('Forge processor input verification is available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || manifest?.instanceId !== instanceId || manifest?.executable !== false) {
+    throw new Error('A matching managed instance and non-executable Forge manifest are required');
+  }
+  return bridge.verifyForgeProcessorInputs({ instanceId, manifest });
+}
