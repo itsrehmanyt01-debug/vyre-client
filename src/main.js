@@ -11,7 +11,6 @@ import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibrary
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
-import { createForgeLibraryFilePlan } from './services/forge-library-file-plan.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
@@ -97,7 +96,7 @@ async function versions(){
            const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
            if(processorArtifacts.downloads.length){
              status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies…';
-             const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default'});
+             const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default',gameVersion:b.dataset.v});
              const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
              status.textContent=dependencyResult.installed+' Forge processor dependencies verified. Preparing complete Minecraft + Forge file plan…';
            }
