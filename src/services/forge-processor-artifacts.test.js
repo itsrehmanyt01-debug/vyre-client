@@ -63,3 +63,16 @@ test('rejects an unvalidated profile or executable processor plan', () => {
   assert.throws(() => resolveForgeProcessorArtifacts({}, plan, { artifacts }), /required/);
   assert.throws(() => resolveForgeProcessorArtifacts(profile, { ...plan, executable: true }, { artifacts }), /required/);
 });
+
+
+test('uses validated game and installer processor library catalogues by default', () => {
+  const result = resolveForgeProcessorArtifacts({
+    installProfileValidated: true,
+    libraries: [artifacts[0]],
+    processorLibraries: [artifacts[1]]
+  }, plan);
+  assert.deepEqual(result.downloads.map(item => item.coordinate), [
+    'net.minecraftforge:installertools:1.4.0',
+    'net.minecraftforge:binarypatcher:1.1.1'
+  ]);
+});
