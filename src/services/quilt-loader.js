@@ -49,7 +49,7 @@ export function validateQuiltProfile(profile, gameVersion, loaderVersion) {
     const base = requireHttpsUrl(library.url || 'https://maven.quiltmc.org/repository/release/', 'Quilt Maven');
     if (base.search || base.hash) throw new Error('Quilt Maven URL contains unsupported URL components');
     const [group, artifact, version] = parts;
-    const path = \${group.replace(/\./g, '/')}/\${artifact}/\${version}/\${artifact}-\${version}.jar\`;
+    const path = `${group.replace(/\./g, '/')}/${artifact}/${version}/${artifact}-${version}.jar`;
     const sha1 = typeof library.sha1 === 'string' && /^[a-f0-9]{40}$/i.test(library.sha1) ? library.sha1.toLowerCase() : null;
     const size = Number.isSafeInteger(library.size) && library.size >= 0 ? library.size : null;
     return { coordinate: library.name, url: new URL(path, base.href.endsWith('/') ? base : `${base.href}/`).href,
