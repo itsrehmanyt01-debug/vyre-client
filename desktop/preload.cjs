@@ -16,7 +16,7 @@ const bridge = Object.freeze({
   installGameFiles: payload => ipcRenderer.invoke('vyre:game-files:install', payload),
   installPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:install', payload),
   uninstallPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:uninstall', payload),
-  applyVanillaPerformance: payload => ipcRenderer.invoke('vyre:performance:vanilla', payload),
+  applyVanillaPerformance: payload => ipcRenderer.invoke('vyre:performance:vanilla', payload),\n  applyOptiFinePerformance: payload => ipcRenderer.invoke('vyre:performance:optifine', payload),
   extractNativeLibraries: payload => ipcRenderer.invoke('vyre:natives:extract', payload),
   saveMinecraftVersionMetadata: payload => ipcRenderer.invoke('vyre:version:save', payload)
 });
