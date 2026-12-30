@@ -2,6 +2,9 @@ package com.vyre.client
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.widget.Button
+import android.widget.FrameLayout
+import android.view.Gravity
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
@@ -133,7 +136,23 @@ class MainActivity : Activity() {
             runOnUiThread {
                 try {
                     val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
-                    setContentView(surface)
+                    val container = FrameLayout(this@MainActivity)
+                    container.addView(surface, FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                    ))
+                    val backButton = Button(this@MainActivity).apply {
+                        text = "BACK TO VYRE"
+                        setOnClickListener {
+                            surface.onPause()
+                            setContentView(web)
+                        }
+                    }
+                    val buttonParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP or Gravity.END
+                    ).apply { setMargins(24, 24, 24, 24) }
+                    container.addView(backButton, buttonParams)
+                    setContentView(container)
                     surface.onResume()
                     dispatch(callbackId, true, JSONObject()
                         .put("renderer", "VYRE GLES2 preview")
