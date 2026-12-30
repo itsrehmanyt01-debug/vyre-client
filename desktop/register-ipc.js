@@ -178,11 +178,12 @@ export function registerVyreIpc({
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' || !Array.isArray(payload.files) ||
-        payload.files.length === 0 || payload.files.length > 100) {
+        payload.files.length === 0 || payload.files.length > 100 ||
+        !['mods','resourcepacks','shaderpacks','modpacks'].includes(payload.targetDirectory || 'mods')) {
       throw new Error('Invalid performance mod installation request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
-    return installMods({ instanceDirectory, files: payload.files });
+    return installMods({ instanceDirectory, files: payload.files, targetDirectory: payload.targetDirectory || 'mods' });
   });
 
   handle(VYRE_IPC_CHANNELS.uninstallPerformanceMods, async payload => {
@@ -193,7 +194,7 @@ export function registerVyreIpc({
       throw new Error('Invalid managed performance mod removal request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
-    return uninstallMods({ instanceDirectory });
+    return uninstallMods({ instanceDirectory, targetDirectory: payload.targetDirectory || 'mods' });
   });
 
   handle(VYRE_IPC_CHANNELS.applyVanillaPerformance, async payload => {
