@@ -6,6 +6,7 @@ import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file
 import { extractNativeArchive } from './native-archive.js';
 import { inspectForgeInstallerArchive } from './forge-installer-inspector.js';
 import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js';
+import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
