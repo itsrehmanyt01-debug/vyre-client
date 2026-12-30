@@ -73,7 +73,7 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
   if(!metadata||typeof metadata!=='object'||Array.isArray(metadata))throw new Error('NeoForge version.json is required');
   if(metadata.inheritsFrom!==game)throw new Error('NeoForge version metadata does not inherit the selected Minecraft version');
   if(!MAIN_CLASSES.has(metadata.mainClass))throw new Error('NeoForge version metadata has an unsupported client main class');
-  if(typeof metadata.id!=='string'||(!metadata.id.toLowerCase().includes('neoforge')&&!metadata.id.toLowerCase().includes('forge')))throw new Error('NeoForge version metadata ID is invalid');
+  if(typeof metadata.id!=='string'||(!metadata.id.toLowerCase().includes('neoforge')&&!metadata.id.toLowerCase().includes('forge'))||!metadata.id.includes(version))throw new Error('NeoForge version metadata ID does not match the selected loader build');
   if(!Array.isArray(metadata.libraries))throw new Error('NeoForge version metadata library list is missing');
   const paths=new Set();
   const libraries=metadata.libraries.map(library=>{
@@ -81,7 +81,7 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
     const artifact=library.downloads?.artifact;
     if(!artifact)throw new Error('NeoForge library is missing verified artifact metadata: '+library.name);
     const url=new URL(artifact.url);
-    if(url.protocol!=='https:'||url.origin!=='https://maven.neoforged.net'||url.search||url.hash||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0||typeof artifact.path!=='string'||artifact.path.startsWith('/')||artifact.path.includes('\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..'))throw new Error('Invalid NeoForge library integrity metadata: '+library.name);
+    if(url.protocol!=='https:'||url.origin!=='https://maven.neoforged.net'||url.search||url.hash||!url.pathname.startsWith('/releases/')||url.pathname.slice('/releases/'.length)!==artifact.path||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0||typeof artifact.path!=='string'||artifact.path.startsWith('/')||artifact.path.includes('\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..'))throw new Error('Invalid NeoForge library integrity metadata: '+library.name);
     if(paths.has(artifact.path))throw new Error('Duplicate NeoForge library path: '+artifact.path);paths.add(artifact.path);
     return {coordinate:library.name,path:artifact.path,url:url.href,sha1:artifact.sha1.toLowerCase(),size:artifact.size};
   });
