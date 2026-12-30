@@ -88,7 +88,7 @@ export async function applyOptiFinePerformanceProfile({ instanceDirectory, setti
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  const lines = current.split(/\\r?\\n/);
+  const lines = current.split(/\r?\n/);
   if (lines[lines.length - 1] === "") lines.pop();
   const seen = new Set();
   const outputLines = [];
@@ -107,7 +107,7 @@ export async function applyOptiFinePerformanceProfile({ instanceDirectory, setti
   for (const [key, value] of Object.entries(settings)) {
     if (!seen.has(key)) outputLines.push(key + ":" + value);
   }
-  const output = outputLines.join("\\n") + "\\n";
+  const output = outputLines.join("\n") + "\\n";
   const temp = path.join(root, ".optionsof.txt.vyre-" + process.pid + ".tmp");
   await writeFile(temp, output, { flag: "wx", mode: 0o600 });
   try { await rename(temp, target); }
