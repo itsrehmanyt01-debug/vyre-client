@@ -41,9 +41,9 @@ test('rejects traversal, absolute, duplicate and empty output plans', async () =
 
 test('rejects missing, undersized and oversized generated files', async () => {
   await withTempDirectory(async root => {
-    await writeFile(path.join(root, 'tiny.jar'), Buffer.from([1]));
+    await writeFile(path.join(root, 'tiny.jar'), Buffer.from([1, 2]));
     await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: 'missing.jar' }] }), /ENOENT/);
-    await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: 'tiny.jar', minimumSize: 2 }] }), /minimum/);
+    await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: 'tiny.jar', minimumSize: 3 }] }), /minimum/);
     await assert.rejects(verifyForgeProcessorOutputs({ instanceDirectory: root, outputs: [{ relativePath: 'tiny.jar' }], maxFileBytes: 1 }), /size limits/);
   });
 });
