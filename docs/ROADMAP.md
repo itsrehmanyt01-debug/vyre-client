@@ -239,3 +239,9 @@ Added a non-executable manifest builder that resolves processor tool/classpath M
 ## Forge processor output destination preflight
 
 The native read-only verifier now blocks readiness when a declared output directory does not exist or when the output file already exists. It reports each destination issue as `parent-missing` or `already-exists`, so a future processor handler cannot silently assume it may create directories or overwrite user data. Output paths remain constrained to the managed instance and symlink checks still apply. This is a preflight guard only: processors remain disabled, and no output is created or modified.
+
+## Forge processor output verification bridge
+
+The Electron main process now exposes a narrow, instance-scoped output verification operation for future audited Forge processor handlers. The renderer can submit at most 200 relative output paths; IPC validates the managed instance identifier and resolves the target only beneath that instance. The existing native verifier rejects traversal, absolute paths, duplicate entries, symlinks, non-regular files and unexpected file sizes, and reports missing outputs without creating or changing files. The preload exposes only this explicit method; no filesystem or process API is exposed to the renderer.
+
+This is a post-operation verification building block only. No Forge processor is executed, no output is created by this operation, and file existence/size does not establish artifact correctness. A reviewed allowlisted processor handler, stronger artifact validation and real Forge installation/launch tests remain outstanding.
