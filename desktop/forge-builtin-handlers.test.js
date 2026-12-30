@@ -72,7 +72,7 @@ test('MCP_DATA extracts only the config-selected ZIP entry into a managed output
       instanceDirectory: root
     });
     assert.equal(result.extractedEntry, 'config/joined.tsrg');
-    assert.equal(await readFile(path.join(root, 'generated/mappings.tsrg'), 'utf8'), 'tiny-mapping-data\\n');
+    assert.equal(await readFile(path.join(root, 'generated/mappings.tsrg'), 'utf8'), 'tiny-mapping-data\n');
     await assert.rejects(lstat(path.join(root, 'generated/other.txt')), { code: 'ENOENT' });
   });
 });
