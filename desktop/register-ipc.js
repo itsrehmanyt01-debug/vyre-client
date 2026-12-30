@@ -61,7 +61,7 @@ function validateRuntimeRequest(payload) {
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, userDataPath, inspectForgeArchive = inspectForgeInstallerArchive, installRuntimeFiles = installVerifiedNativeFiles,
-  installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
+  installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive, verifyForgeInputs = verifyForgeProcessorInputs,
   saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods, applyVanillaOptions = applyVanillaPerformanceProfile, applyOptiFineOptions = applyOptiFinePerformanceProfile
 }) {
   if (!ipcMain?.handle || typeof appUrl !== 'string' || !appUrl) {
