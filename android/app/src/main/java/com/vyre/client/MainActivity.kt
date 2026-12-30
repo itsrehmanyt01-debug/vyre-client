@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         if (previewActive) {
             val glfw = androidKeyToGlfw(keyCode)
             if (glfw != null) {
-                vyreInputBridge.hardwareKeyDown(glfw, event?.repeatCount ?: 0 > 0)
+                vyreInputBridge.hardwareKeyDown(glfw, (event?.repeatCount ?: 0) > 0)
                 return true
             }
         }
