@@ -91,3 +91,22 @@ export function createForgeProcessorPreflight(processorPlan) {
       : 'No Forge processor operations were declared.',
   };
 }
+
+
+/** Format actionable, read-only Forge preflight failures for the installer UI. */
+export function describeForgeProcessorVerificationIssues(result) {
+  if (!result || result.ready === true) return '';
+  const describe = value => String(value).replace(/[\\u0000-\\u001f\\u007f]/g, '').slice(0, 240);
+  const details = [];
+  const missing = Array.isArray(result.missing) ? result.missing.filter(value => typeof value === 'string') : [];
+  if (missing.length) details.push('missing files: ' + missing.map(describe).join(', '));
+  const outputIssues = Array.isArray(result.outputIssues) ? result.outputIssues : [];
+  for (const issue of outputIssues) {
+    if (!issue || typeof issue.path !== 'string') continue;
+    const reason = issue.reason === 'parent-missing' ? 'output directory missing'
+      : issue.reason === 'already-exists' ? 'output already exists' : 'unsafe output destination';
+    details.push(reason + ': ' + describe(issue.path));
+  }
+  if (!details.length) details.push('preflight did not confirm all processor inputs and output destinations');
+  return 'Forge processor preflight is blocked (' + details.join('; ') + '). Processor execution remains disabled.';
+}
