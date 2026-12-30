@@ -17,7 +17,7 @@ import { createForgeProcessorPathManifest } from './services/forge-processor-pat
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess, inspectModrinthModpackWithNativeHost, installModrinthModpackWithNativeHost } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
@@ -62,15 +62,74 @@ async function mods(){
      const releases=await getProjectVersions(button.dataset.id,{gameVersion:version.value,loaders:needsLoader&&loader.value!=='Vanilla'?[selectedLoader]:[]});
      const compatible=releases.filter(item=>item.game_versions?.includes(version.value)&&(!needsLoader||loader.value==='Vanilla'||item.loaders?.includes(selectedLoader)));
      if(!compatible.length){out.textContent='No compatible release for '+version.value+(needsLoader?' / '+loader.value:'')+'.';return;}
-     out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-content-btn" data-index="${index}">${type==='modpack'?'DOWNLOAD .MRPACK':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL'}</button></div>`).join('');
+     out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-content-btn" data-index="${index}">${type==='modpack'?'DOWNLOAD & IMPORT':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL'}</button></div>`).join('');
      out.querySelectorAll('.install-content-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
       if(needsLoader&&!['Fabric','Quilt'].includes(loader.value)){note('Select a Fabric or Quilt instance before installing mods.');return;}
       const selected=compatible[index],file=selected.files?.find(x=>x.primary)||selected.files?.[0];
       if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0){note('This release has no usable SHA-512 and size metadata.');return;}
       if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack')){note('This Modrinth release is not a .mrpack archive.');return;}
-      if(!globalThis.confirm(type==='modpack'?'Download and verify this .mrpack archive into the default instance modpacks folder? It will not be imported automatically.':'Verify and install this file into the default Minecraft instance?'))return;
+      if(!globalThis.confirm(type==='modpack'?'Download, verify and import this Modrinth modpack into the default desktop instance? Required mod files and overrides will be installed.':'Verify and install this file into the default Minecraft instance?'))return;
       installButton.disabled=true;installButton.textContent='VERIFYING…';
       try{
+       if(type==='modpack'){
+        installButton.textContent='SAVING ARCHIVE…';
+        await installPerformanceModsWithNativeHost({instanceId:'default',files:[{
+         filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,
+         projectId:selected.project_id,versionId:selected.id,gameVersion:version.value
+        }],targetDirectory:'modpacks'});
+        installButton.textContent='READING MANIFEST…';
+        const pack=await inspectModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename});
+        const gameVersion=pack.gameVersion,dependencies=pack.dependencies||{};
+        let packLoader='Vanilla',fabricProfile=null,quiltProfile=null;
+        if(dependencies.forge||dependencies.neoforge){
+         throw new Error('This pack requires Forge/NeoForge. Modpack import for these loaders stays Coming Soon until secure processor execution and gameplay testing are complete. The verified .mrpack archive has been saved.');
+        }
+        if(dependencies['fabric-loader']){
+         packLoader='Fabric';
+         const available=await getFabricLoaderVersions(gameVersion);
+         const match=available.find(item=>item.loader?.version===dependencies['fabric-loader']);
+         if(!match)throw new Error('The exact Fabric loader version required by this modpack is not available.');
+         fabricProfile=await getFabricInstallMetadata(gameVersion,dependencies['fabric-loader']);
+         fabricProfile=await resolveFabricLibraryIntegrity(fabricProfile);
+        }else if(dependencies['quilt-loader']){
+         packLoader='Quilt';
+         const available=await getQuiltLoaderVersions(gameVersion);
+         const match=available.find(item=>item.loader?.version===dependencies['quilt-loader']);
+         if(!match)throw new Error('The exact Quilt loader version required by this modpack is not available.');
+         quiltProfile=await getQuiltInstallMetadata(gameVersion,dependencies['quilt-loader']);
+         quiltProfile=await resolveQuiltLibraryIntegrity(quiltProfile);
+        }
+        const caps=await getNativeCapabilities();
+        const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
+        if(!caps.gameFiles||!platform)throw new Error('Full modpack import is available only in the Windows/Linux native desktop build.');
+        version.value=gameVersion;loader.value=packLoader;saveProfile();
+        installButton.textContent='INSTALLING GAME & LOADER…';
+        const prepared=await prepareMinecraftInstallPlan({
+         version:gameVersion,instanceId:'default',platform:{os:platform,arch:'x64'},fabricProfile,quiltProfile
+        });
+        const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
+        installButton.textContent='EXTRACTING NATIVE LIBRARIES…';
+        const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
+        const nativeResult=await extractNativeLibrariesWithNativeHost({
+         instanceId:'default',versionId:gameVersion,archives:nativePlan.archives
+        });
+        await saveVersionMetadataWithNativeHost({instanceId:'default',versionId:gameVersion,metadata:prepared.metadata});
+        const javaRequirement=prepared.metadata.javaVersion?.component?prepared.metadata.javaVersion:{majorVersion:8,legacy:true};
+        installButton.textContent='INSTALLING JAVA '+javaRequirement.majorVersion+'…';
+        const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
+        const runtimePlan=javaRequirement.legacy
+         ?createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'})
+         :createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
+        const runtimeResult=await provisionJavaRuntime(runtimePlan);
+        set('vyre-java-'+gameVersion,runtimeResult.javaExecutable);
+        installButton.textContent='INSTALLING MODPACK CONTENT…';
+        const imported=await installModrinthModpackWithNativeHost({
+         instanceId:'default',archiveFilename:file.filename,expectedGameVersion:gameVersion
+        });
+        installButton.textContent='IMPORTED';
+        note('Imported '+pack.name+': '+imported.downloaded+' mods/files and '+imported.installedOverrides+' config files. '+imported.optionalSkipped+' optional files skipped. '+gameResult.installed+' game files and Java '+runtimePlan.majorVersion+' ready. Choose your offline profile and Play.');
+        return;
+       }
        let files;
        if(type==='mod'){
         const plan=await resolvePerformanceInstallPlan({gameVersion:version.value,loader:loader.value,selectedProjects:[{slug:button.dataset.slug,name:button.closest('.result-card').querySelector('h4').textContent}],getProjectVersions,getVersion:getModrinthVersion});
