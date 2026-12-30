@@ -159,6 +159,7 @@ internal class VyreInputOverlayView(
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
+        setMotionEventSplittingEnabled(true)
         isClickable = false
         val controls = layout.getJSONArray("controls")
         for (index in 0 until controls.length()) {
