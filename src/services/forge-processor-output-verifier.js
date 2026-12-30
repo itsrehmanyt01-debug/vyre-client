@@ -3,8 +3,8 @@ import { lstat } from 'node:fs/promises';
 
 function validateRelativePath(value) {
   if (typeof value !== 'string' || !value || value.length > 1024 ||
-      value.startsWith('/') || value.includes('\\\\') || /^[a-z]:/i.test(value) ||
-      value.split('/').some(part => !part || part === '.' || part === '..' || /[\\u0000-\\u001f]/.test(part))) {
+      value.startsWith('/') || value.includes('\\') || /^[a-z]:/i.test(value) ||
+      value.split('/').some(part => !part || part === '.' || part === '..' || /[\u0000-\u001f]/.test(part))) {
     throw new Error('Unsafe Forge processor output path');
   }
   return value;
@@ -17,10 +17,7 @@ async function assertRealDirectory(directory) {
   }
 }
 
-/**
- * Verify processor outputs after a separately authorized operation has run.
- * This helper never creates, modifies, or executes files.
- */
+/** Read-only verification of expected outputs; never creates or executes files. */
 export async function verifyForgeProcessorOutputs({
   instanceDirectory,
   outputs,
@@ -59,10 +56,12 @@ export async function verifyForgeProcessorOutputs({
     if (info.isSymbolicLink() || !info.isFile() || info.size < 1 || info.size > maxFileBytes) {
       throw new Error('Forge processor output is missing, not a regular file, or outside size limits: ' + relativePath);
     }
-    if (Number.isSafeInteger(output.minimumSize) && info.size < output.minimumSize) {
+    if (output.minimumSize !== undefined &&
+        (!Number.isSafeInteger(output.minimumSize) || output.minimumSize < 1 || info.size < output.minimumSize)) {
       throw new Error('Forge processor output is smaller than its required minimum: ' + relativePath);
     }
-    if (Number.isSafeInteger(output.maximumSize) && info.size > output.maximumSize) {
+    if (output.maximumSize !== undefined &&
+        (!Number.isSafeInteger(output.maximumSize) || output.maximumSize < 1 || info.size > output.maximumSize)) {
       throw new Error('Forge processor output exceeds its required maximum: ' + relativePath);
     }
     verified.push({ relativePath, size: info.size });
