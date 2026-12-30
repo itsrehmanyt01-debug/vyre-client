@@ -11,6 +11,7 @@ import { getFabricLoaderVersions, getFabricInstallMetadata, resolveFabricLibrary
 import { getForgeVersions, resolveForgeInstallerIntegrity, createForgeInstallerFilePlan, parseForgeInstallerProfile } from './services/forge-loader.js';
 import { createForgeProcessorPlan } from './services/forge-processors.js';
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
+import { createForgeLibraryFilePlan } from './services/forge-library-file-plan.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
 import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess } from './services/native-bridge.js';
@@ -92,13 +93,19 @@ async function versions(){
            status.textContent='Installer verified. Reading only install_profile.json and version.json…';
            const archive=await inspectForgeInstallerWithNativeHost({instanceId:'default',gameVersion:b.dataset.v,forgeVersion});
            const forgeProfile=parseForgeInstallerProfile({...archive,gameVersion:b.dataset.v,forgeVersion});
+           const libraryPlan=createForgeLibraryFilePlan(forgeProfile,{instanceId:'default'});
+           let libraryResult={installed:0};
+           if(libraryPlan.files.length){
+             status.textContent='Downloading '+libraryPlan.files.length+' verified Forge game libraries…';
+             libraryResult=await installGameFilesWithNativeHost(libraryPlan);
+           }
            const processorPlan=createForgeProcessorPlan(forgeProfile,{side:'client'});
            const processorArtifacts=await resolveForgeProcessorArtifactPlan(forgeProfile,processorPlan);
            if(processorArtifacts.downloads.length){
              status.textContent='Downloading '+processorArtifacts.downloads.length+' verified Forge processor dependencies into the managed libraries folder…';
              const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default'});
              const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
-             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+forgeProfile.libraries.length+' game libraries validated; '+dependencyResult.installed+' processor dependencies downloaded and verified. Processor execution, remaining Forge library installation and playable Forge setup are still pending.';
+             status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; '+libraryResult.installed+' Forge game libraries and '+dependencyResult.installed+' processor dependencies downloaded and verified. Processor execution, final metadata persistence and playable Forge setup are still pending.';
            }else{
              status.textContent='Forge installer inspected; '+downloaded.installed+' installer file verified; no extra processor dependencies required. Processor execution and full Forge installation are still pending; this profile is not playable yet.';
            }
