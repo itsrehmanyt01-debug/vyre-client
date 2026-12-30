@@ -74,3 +74,73 @@ test('fails closed when Forge checksum, size, or redirect origin is invalid', as
     : response('0123456789abcdef0123456789abcdef01234567', { url });
   await assert.rejects(() => resolveForgeInstallerIntegrity('1.20.1', '47.2.0', { fetchImpl: redirected }), /unexpected origin/);
 });
+
+
+test('validates Forge installer profile and returns processors as non-executable metadata', async () => {
+  const metadata = {
+    id: '1.20.1-forge-47.2.0',
+    inheritsFrom: '1.20.1',
+    mainClass: 'cpw.mods.modlauncher.Launcher',
+    libraries: [{
+      name: 'net.minecraftforge:forge:1.20.1-47.2.0',
+      downloads: { artifact: {
+        path: 'net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0.jar',
+        url: 'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0.jar',
+        sha1: '0123456789abcdef0123456789abcdef01234567',
+        size: 1234
+      } }
+    }]
+  };
+  const result = (await import('./forge-loader.js')).parseForgeInstallerProfile({
+    installProfile: {
+      minecraft: '1.20.1',
+      version: '1.20.1-47.2.0',
+      processors: [{ jar: 'net.minecraftforge:installertools:1.4.0', sides: ['client'], classpath: [], args: ['--task', 'SOMETHING'] }]
+    },
+    versionMetadata: metadata,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0'
+  });
+  assert.equal(result.installProfileValidated, true);
+  assert.equal(result.requiresProcessors, true);
+  assert.equal(result.processorsExecuted, false);
+  assert.equal(result.processors[0].executionEnabled, false);
+  assert.equal(result.libraries[0].sha1, '0123456789abcdef0123456789abcdef01234567');
+});
+
+test('rejects Forge installer metadata with mismatched version, unsafe library or unsupported main class', async () => {
+  const baseMetadata = {
+    id: '1.20.1-forge-47.2.0',
+    inheritsFrom: '1.20.1',
+    mainClass: 'cpw.mods.modlauncher.Launcher',
+    libraries: [{
+      name: 'net.minecraftforge:forge:1.20.1-47.2.0',
+      downloads: { artifact: {
+        path: '../escape.jar',
+        url: 'https://maven.minecraftforge.net/forge.jar',
+        sha1: '0123456789abcdef0123456789abcdef01234567',
+        size: 10
+      } }
+    }]
+  };
+  const parse = async (profile, metadata = baseMetadata) => (await import('./forge-loader.js')).parseForgeInstallerProfile({
+    installProfile: profile, versionMetadata: metadata, gameVersion: '1.20.1', forgeVersion: '47.2.0'
+  });
+  await assert.rejects(() => parse({ minecraft: '1.19.4', version: '1.20.1-47.2.0' }), /different Minecraft/);
+  await assert.rejects(() => parse({ minecraft: '1.20.1', version: '47.1.0' }), /different Forge build/);
+  await assert.rejects(() => parse({ minecraft: '1.20.1', version: '1.20.1-47.2.0' }), /integrity metadata is invalid/);
+  await assert.rejects(() => parse(
+    { minecraft: '1.20.1', version: '1.20.1-47.2.0' },
+    { ...baseMetadata, mainClass: 'evil.Main' }
+  ), /unsupported client main class/);
+});
+
+test('rejects malformed Forge processor coordinates and argument structures', async () => {
+  const metadata = { id: '1.20.1-forge-47.2.0', inheritsFrom: '1.20.1', mainClass: 'cpw.mods.modlauncher.Launcher', libraries: [] };
+  const parse = async processors => (await import('./forge-loader.js')).parseForgeInstallerProfile({
+    installProfile: { minecraft: '1.20.1', version: '1.20.1-47.2.0', processors },
+    versionMetadata: metadata, gameVersion: '1.20.1', forgeVersion: '47.2.0'
+  });
+  await assert.rejects(() => parse([{ jar: '../bad', classpath: [], args: [] }]), /processor coordinate/);
+  await assert.rejects(() => parse([{ jar: 'net.minecraftforge:tools:1.0', classpath: [], args: [42] }]), /arguments or classpath are invalid/);
+});
