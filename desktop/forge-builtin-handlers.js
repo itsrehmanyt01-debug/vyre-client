@@ -1,0 +1,106 @@
+import { lstat, mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+const INSTALLER_TOOLS = new Set(['net.minecraftforge:installertools', 'net.neoforged:installertools']);
+
+function parseFlag(args, flag) {
+  const values = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const item = args[i];
+    if (item === flag) {
+      if (typeof args[i + 1] !== 'string') throw new Error('Missing value for Forge ' + flag);
+      values.push(args[++i]);
+    } else if (item.startsWith(flag + '=')) {
+      values.push(item.slice(flag.length + 1));
+    }
+  }
+  if (values.length !== 1 || !values[0]) throw new Error('Forge task requires exactly one ' + flag);
+  return values[0];
+}
+
+function resolveManagedPath(root, raw) {
+  if (typeof raw !== 'string' || !raw.startsWith('{ROOT}/')) {
+    throw new Error('Forge built-in task path must be rooted at {ROOT}');
+  }
+  const relative = raw.slice(7);
+  const parts = relative.split('/');
+  if (!relative || relative.length > 1024 || relative.includes('\\') ||
+      parts.some(part => !part || part === '.' || part === '..') ||
+      /^[a-z]:/i.test(relative) || relative.startsWith('/')) {
+    throw new Error('Unsafe Forge built-in task path');
+  }
+  const target = path.resolve(root, ...parts);
+  const relation = path.relative(root, target);
+  if (!relation || relation.startsWith('..') || path.isAbsolute(relation)) {
+    throw new Error('Forge built-in task path escapes its instance');
+  }
+  return { target, parts };
+}
+
+async function createManagedDirectories(root, parts) {
+  let current = root;
+  for (const part of parts) {
+    current = path.join(current, part);
+    try {
+      const info = await lstat(current);
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new Error('Forge built-in task encountered an unsafe existing path component');
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      try {
+        await mkdir(current);
+      } catch (mkdirError) {
+        if (mkdirError.code !== 'EEXIST') throw mkdirError;
+      }
+      const info = await lstat(current);
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new Error('Forge built-in task created or encountered an unsafe path component');
+      }
+    }
+  }
+}
+
+/**
+ * Executes only VYRE-owned, deterministic directory operations.
+ * It never launches a third-party JAR or a shell command.
+ */
+export async function runForgeBuiltinProcessorTask({
+  toolCoordinate,
+  args,
+  instanceDirectory
+} = {}) {
+  if (typeof toolCoordinate !== 'string' ||
+      !INSTALLER_TOOLS.has(toolCoordinate.split(':').slice(0, 2).join(':'))) {
+    throw new Error('Forge built-in handler only accepts the official InstallerTools artifact');
+  }
+  if (!Array.isArray(args) || args.length > 500 ||
+      args.some(value => typeof value !== 'string' || value.length > 4096)) {
+    throw new Error('Invalid Forge built-in task arguments');
+  }
+  if (typeof instanceDirectory !== 'string' || !path.isAbsolute(instanceDirectory)) {
+    throw new Error('A managed absolute Forge instance directory is required');
+  }
+  const root = path.resolve(instanceDirectory);
+  const rootInfo = await lstat(root);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
+    throw new Error('Forge instance root must be a real directory');
+  }
+
+  const task = parseFlag(args, '--task');
+  let rawPath;
+  if (task === 'CREATE_DIR') rawPath = parseFlag(args, '--dir');
+  else if (task === 'CREATE_PARENTS') rawPath = parseFlag(args, '--target');
+  else throw new Error('Forge processor task is not implemented by a VYRE built-in handler: ' + task);
+
+  const { target, parts } = resolveManagedPath(root, rawPath);
+  const directoryParts = task === 'CREATE_PARENTS' ? parts.slice(0, -1) : parts;
+  if (directoryParts.length) await createManagedDirectories(root, directoryParts);
+  if (task === 'CREATE_DIR') {
+    const info = await lstat(target);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error('Forge CREATE_DIR target is not a safe directory');
+    }
+  }
+  return { task, path: rawPath, createdOrPresent: true, executable: false, thirdPartyCodeExecuted: false };
+}
