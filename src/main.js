@@ -154,12 +154,25 @@ async function versions(){
          status.textContent='Inspecting only NeoForge install_profile.json and version.json…';
          const archive=await inspectNeoForgeInstallerWithNativeHost({instanceId:'default',gameVersion:b.dataset.v,neoForgeVersion:neoVersion});
          const neoProfile=parseNeoForgeInstallerProfile({...archive,gameVersion:b.dataset.v,neoForgeVersion:neoVersion});
+         const processorPlan=createForgeProcessorPlan(neoProfile,{side:'client'});
+         const processorReview=createForgeProcessorPreflight(processorPlan);
+         status.textContent=processorReview.summary+' Reviewed '+processorReview.operationCount+' NeoForge operation(s); execution remains disabled.';
+         const processorArtifacts=await resolveForgeProcessorArtifactPlan(neoProfile,processorPlan);
+         if(processorArtifacts.downloads.length){
+           status.textContent='Downloading '+processorArtifacts.downloads.length+' verified NeoForge processor dependencies…';
+           const dependencyPlan=createForgeProcessorDependencyFilePlan(processorArtifacts,{instanceId:'default',gameVersion:b.dataset.v});
+           const dependencyResult=await installGameFilesWithNativeHost(dependencyPlan);
+           status.textContent=dependencyResult.installed+' NeoForge processor dependencies verified. Preparing Minecraft + NeoForge files…';
+         }
          const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
          if(!platform)throw new Error('This native platform is not supported for NeoForge installation.');
          const prepared=await prepareMinecraftInstallPlan({version:b.dataset.v,instanceId:'default',platform:{os:platform,arch:'x64'},neoforgeProfile:neoProfile});
          status.textContent='Downloading '+prepared.installPlan.fileCount+' verified Minecraft and NeoForge files ('+(prepared.installPlan.totalBytes/1048576).toFixed(1)+' MB)…';
          const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
-         status.textContent='Extracting NeoForge/Minecraft native libraries…';
+         const processorManifest=createForgeProcessorPathManifest(processorPlan,{instanceId:'default',gameVersion:b.dataset.v});
+         const inputVerification=await verifyForgeProcessorInputsWithNativeHost({instanceId:'default',manifest:processorManifest});
+         if(!inputVerification.ready)throw new Error(describeForgeProcessorVerificationIssues(inputVerification));
+         status.textContent='Verified '+inputVerification.steps.length+' NeoForge processor step(s) and '+inputVerification.steps.reduce((count,step)=>count+step.files.length,0)+' tool/input file(s). No installer code was executed. Extracting NeoForge/Minecraft native libraries…';
          const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
          const nativeResult=await extractNativeLibrariesWithNativeHost({instanceId:'default',versionId:b.dataset.v,archives:nativePlan.archives});
          const metadata={...prepared.metadata,vyreNeoForgeProfile:true,vyreNeoForgeProcessorsPending:neoProfile.requiresProcessors,vyreNeoForgeProcessorCount:neoProfile.processors.length};
@@ -168,7 +181,7 @@ async function versions(){
          const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
          const runtimePlan=javaRequirement.legacy?createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'}):createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
          const runtimeResult=await provisionJavaRuntime(runtimePlan);set('vyre-java-'+b.dataset.v,runtimeResult.javaExecutable);
-         status.textContent='NeoForge preparation complete: '+downloaded.installed+' installer, '+gameResult.installed+' game/library files, '+nativeResult.extracted+' native files and Java '+runtimePlan.majorVersion+'. '+neoProfile.processors.length+' installer processor(s) were detected but not executed; Play stays blocked until their safe implementation is available.';
+         status.textContent='NeoForge preparation complete: '+downloaded.installed+' installer, '+gameResult.installed+' game/library files, '+nativeResult.extracted+' native files, '+inputVerification.steps.length+' processor step(s) preflighted and Java '+runtimePlan.majorVersion+' installed. Processor execution remains disabled; Play stays blocked when installer processors are required.';
        }catch(error){status.textContent=error.message;}finally{neoButton.disabled=false;}};
      }
      if(!installableLoader)return;
