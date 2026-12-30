@@ -105,3 +105,17 @@ test('rejects corrupt payloads and oversized archives', async t => {
 test('rejects non-absolute paths and unsupported archive files', async t => {
   await assert.rejects(extractNativeArchive({ archivePath: 'relative.zip', outputDirectory: '/tmp/out' }), /Absolute archive/);
 });
+
+
+test('extracts only explicitly allowlisted archive entries', async t => {
+  const paths = await fixture(t);
+  await writeFile(paths.archivePath, makeZip([
+    ['install_profile.json', '{"minecraft":"1.20.1"}', 8],
+    ['version.json', '{"id":"1.20.1-forge"}', 8],
+    ['unexpected.bin', 'must-not-extract', 0]
+  ]));
+  const result = await extractNativeArchive({ ...paths, includes: ['install_profile.json', 'version.json'] });
+  assert.equal(result.extracted, 2);
+  assert.equal(await readFile(path.join(paths.outputDirectory, 'install_profile.json'), 'utf8'), '{"minecraft":"1.20.1"}');
+  await assert.rejects(readFile(path.join(paths.outputDirectory, 'unexpected.bin')));
+});
