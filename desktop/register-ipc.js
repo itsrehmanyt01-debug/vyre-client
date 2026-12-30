@@ -4,6 +4,7 @@ import { readFile, access } from 'node:fs/promises';
 import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
+import { inspectForgeInstallerArchive } from './forge-installer-inspector.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
@@ -17,6 +18,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installJavaRuntime: 'vyre:runtime:install',
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
+  inspectForgeInstaller: 'vyre:forge:inspect-installer',
   saveVersionMetadata: 'vyre:version:save',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
@@ -56,7 +58,7 @@ function validateRuntimeRequest(payload) {
 /** Register the narrow Electron IPC surface. The renderer never receives Node APIs. */
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
-  platform = process.platform, userDataPath, installRuntimeFiles = installVerifiedNativeFiles,
+  platform = process.platform, userDataPath, inspectForgeArchive = inspectForgeInstallerArchive, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive,
   saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods, applyVanillaOptions = applyVanillaPerformanceProfile, applyOptiFineOptions = applyOptiFinePerformanceProfile
 }) {
@@ -236,6 +238,24 @@ export function registerVyreIpc({
       results.push(await extractArchive({ archivePath, outputDirectory, excludes: archive.excludes || [] }));
     }
     return { instanceId, versionId, outputDirectory, archives: results.length, extracted: results.reduce((sum, item) => sum + item.extracted, 0) };
+  });
+
+  handle(VYRE_IPC_CHANNELS.inspectForgeInstaller, async payload => {
+    const instanceId = payload?.instanceId;
+    const gameVersion = payload?.gameVersion;
+    const forgeVersion = payload?.forgeVersion;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        typeof gameVersion !== 'string' || !/^1\\.\\d+(?:\\.\\d+)?$/.test(gameVersion) ||
+        typeof forgeVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]{0,79}$/.test(forgeVersion)) {
+      throw new Error('Invalid Forge installer inspection request');
+    }
+    const archivePath = pathApi.join(
+      userDataPath, 'instances', instanceId, 'forge-installers',
+      'forge-' + gameVersion + '-' + forgeVersion + '-installer.jar'
+    );
+    return inspectForgeArchive({ archivePath });
   });
 
   handle(VYRE_IPC_CHANNELS.saveVersionMetadata, async payload => {
