@@ -69,11 +69,31 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             val library = libraries.optJSONObject(index) ?: continue
             // Android must not install Linux/Windows/macOS native classifiers.
             // The Android renderer will provide its own native integration later.
-            val artifact = library.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
-            val relative = safeRelative(artifact.optString("path"))
-            val url = artifact.optString("url")
-            val sha1 = artifact.optString("sha1")
-            val size = artifact.optLong("size", -1L)
+            val artifact = library.optJSONObject("downloads")?.optJSONObject("artifact")
+            val relative: String
+            val url: String
+            val sha1: String
+            val size: Long
+            if (artifact != null) {
+                relative = safeRelative(artifact.optString("path"))
+                url = artifact.optString("url")
+                sha1 = artifact.optString("sha1")
+                size = artifact.optLong("size", -1L)
+            } else {
+                // Older (pre-downloads.artifact) Mojang metadata uses Maven coordinates.
+                // Resolve the repository checksum sidecar over HTTPS before downloading.
+                if (library.has("natives")) continue
+                val coordinate = library.optString("name")
+                val parsed = parseMavenCoordinate(coordinate)
+                relative = parsed.first
+                val base = library.optString("url", "https://libraries.minecraft.net/")
+                require(base.startsWith("https://", true)) { "Legacy library repository must use HTTPS" }
+                val normalizedBase = if (base.endsWith("/")) base else "$base/"
+                url = normalizedBase + relative
+                val checksumText = String(fetch(url + ".sha1", 256), Charsets.UTF_8).trim()
+                sha1 = checksumText.take(40)
+                size = -1L
+            }
             validateDescriptor(url, sha1, size)
             downloadVerified(url, File(root, "libraries/$relative"), sha1, size)
             libraryCount++
@@ -124,7 +144,7 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
         val host = URL(url).host.lowercase(Locale.ROOT)
         require(host in allowedHosts) { "Minecraft download host is not allowlisted: $host" }
         require(sha1.matches(Regex("[a-fA-F0-9]{40}"))) { "Minecraft file is missing a valid SHA-1 checksum" }
-        require(size in 0..MAX_FILE) { "Minecraft file size is missing or exceeds the safety limit" }
+        require(size == -1L || size in 0..MAX_FILE) { "Minecraft file size exceeds the safety limit" }
     }
 
     private fun fetch(url: String, limit: Long): ByteArray {
@@ -150,15 +170,14 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
 
     private fun downloadVerified(url: String, target: File, expectedSha1: String, expectedSize: Long) {
         if (target.isFile && target.length() == expectedSize && sha1(target) == expectedSha1.lowercase(Locale.ROOT)) return
-        downloadedTotal += expectedSize
-        require(downloadedTotal <= MAX_TOTAL) { "Minecraft installation exceeds the 3 GiB safety limit" }
         ensureDirectory(target.parentFile ?: error("Invalid Minecraft target directory"))
         val temp = File(target.parentFile, target.name + ".vyre-part")
         if (temp.exists()) temp.delete()
         val connection = openConnection(url)
         try {
             val length = connection.contentLengthLong
-            require(length < 0 || length == expectedSize) { "Minecraft download size does not match metadata" }
+            require(length < 0 || length <= MAX_FILE) { "Minecraft download exceeds the per-file size limit" }
+            require(expectedSize < 0 || length < 0 || length == expectedSize) { "Minecraft download size does not match metadata" }
             var total = 0L
             val digest = MessageDigest.getInstance("SHA-1")
             FileOutputStream(temp).use { output ->
@@ -168,16 +187,18 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        require(total <= expectedSize && total <= MAX_FILE) { "Minecraft download exceeded declared size" }
+                        require((expectedSize < 0 || total <= expectedSize) && total <= MAX_FILE) { "Minecraft download exceeded declared size" }
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
                     }
                 }
                 output.fd.sync()
             }
-            require(total == expectedSize) { "Minecraft download ended before the declared size" }
+            require(expectedSize < 0 || total == expectedSize) { "Minecraft download ended before the declared size" }
+            require(downloadedTotal + total <= MAX_TOTAL) { "Minecraft installation exceeds the 3 GiB safety limit" }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             require(actual == expectedSha1.lowercase(Locale.ROOT)) { "Minecraft SHA-1 verification failed for ${target.name}" }
+            downloadedTotal += total
             if (target.exists() && !target.delete()) error("Could not replace an existing Minecraft file")
             require(temp.renameTo(target)) { "Could not activate verified Minecraft file" }
         } catch (error: Exception) {
@@ -213,6 +234,28 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             }
         }
         error("Minecraft download exceeded the redirect limit")
+    }
+
+    private fun parseMavenCoordinate(coordinate: String): Pair<String, String> {
+        require(coordinate.isNotBlank() && coordinate.length <= 300) { "Invalid legacy library coordinate" }
+        val extensionSplit = coordinate.split("@", limit = 2)
+        val extension = if (extensionSplit.size == 2) extensionSplit[1] else "jar"
+        require(extension.matches(Regex("[A-Za-z0-9]{1,10}"))) { "Invalid legacy library extension" }
+        val parts = extensionSplit[0].split(":")
+        require(parts.size in 3..4 && parts.all { it.isNotBlank() && !it.contains("..") }) {
+            "Unsupported legacy library coordinate"
+        }
+        val groupPath = parts[0].replace('.', '/')
+        require(groupPath.split('/').all { it.matches(Regex("[A-Za-z0-9_-]+")) }) { "Invalid Maven group path" }
+        val artifact = parts[1]
+        val version = parts[2]
+        require(artifact.matches(Regex("[A-Za-z0-9_.+-]+")) && version.matches(Regex("[A-Za-z0-9_.+-]+"))) {
+            "Invalid Maven artifact coordinate"
+        }
+        val classifier = if (parts.size == 4) "-${parts[3]}" else ""
+        val filename = "$artifact-$version$classifier.$extension"
+        val path = "$groupPath/$artifact/$version/$filename"
+        return Pair(safeRelative(path), path)
     }
 
     private fun safeRelative(value: String): String {
