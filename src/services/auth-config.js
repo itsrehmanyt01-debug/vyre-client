@@ -18,7 +18,7 @@ export const AUTH_CONFIG = Object.freeze({
   }),
 
   elyby: Object.freeze({
-    clientId: 'PASTE_ELYBY_CLIENT_ID_HERE',
+    clientId: 'vyre-client',
     // Use the exact redirect URI registered for the Ely.by app.
     redirectUri: '',
   }),
