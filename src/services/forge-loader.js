@@ -109,6 +109,32 @@ export async function resolveForgeInstallerIntegrity(gameVersion, forgeVersion, 
 }
 
 
+
+function normalizeForgeProcessorData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid Forge processor data map');
+  }
+  const entries = Object.entries(data);
+  if (entries.length > 200) throw new Error('Forge processor data map is too large');
+  const normalized = {};
+  for (const [key, raw] of entries) {
+    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(key)) throw new Error('Invalid Forge processor data key');
+    let value = raw;
+    let side = 'client';
+    if (Array.isArray(raw)) {
+      if (raw.length !== 2 || !['client', 'server'].includes(raw[0])) {
+        throw new Error('Invalid Forge processor data entry: ' + key);
+      }
+      [side, value] = raw;
+    }
+    if (typeof value !== 'string' || value.length > 4096 || value.includes('\0')) {
+      throw new Error('Invalid Forge processor data value: ' + key);
+    }
+    normalized[key] = { side, value };
+  }
+  return normalized;
+}
+
 const FORGE_MAIN_CLASSES = new Set([
   'net.minecraft.launchwrapper.Launch',
   'cpw.mods.modlauncher.Launcher',
@@ -210,6 +236,7 @@ export function parseForgeInstallerProfile({
     metadata,
     libraries,
     processors: normalizedProcessors,
+    data: normalizeForgeProcessorData(installProfile.data ?? installProfile.install?.data ?? {}),
     requiresProcessors: normalizedProcessors.length > 0,
     processorsExecuted: false,
     installProfileValidated: true
