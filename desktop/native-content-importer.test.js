@@ -28,11 +28,15 @@ test('rejects traversal, wrong extensions, malformed data and unsafe destination
       files: [{ filename: '../bad.jar', base64: 'YWJj' }] }), /Invalid file/);
     await assert.rejects(importLocalContent({ instanceDirectory: root, targetDirectory: 'mods',
       files: [{ filename: 'pack.zip', base64: 'YWJj' }] }), /Invalid file/);
+    const unsafeRoot = await mkdtemp(path.join(os.tmpdir(), 'vyre-content-unsafe-'));
     const outside = await mkdtemp(path.join(os.tmpdir(), 'vyre-content-outside-'));
     try {
-      await symlink(outside, path.join(root, 'mods'), 'dir');
-      await assert.rejects(importLocalContent({ instanceDirectory: root, targetDirectory: 'mods',
+      await symlink(outside, path.join(unsafeRoot, 'mods'), 'dir');
+      await assert.rejects(importLocalContent({ instanceDirectory: unsafeRoot, targetDirectory: 'mods',
         files: [{ filename: 'safe.jar', base64: 'YWJj' }] }), /destination is unsafe/);
-    } finally { await rm(outside, { recursive: true, force: true }); }
+    } finally {
+      await rm(unsafeRoot, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
