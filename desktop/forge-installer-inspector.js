@@ -25,7 +25,9 @@ export async function inspectForgeInstallerArchive({ archivePath, extractArchive
     });
     const readMetadata = async filename => {
       const filePath = path.join(outputDirectory, filename);
-      const fileInfo = await lstat(filePath);
+      let fileInfo;
+      try { fileInfo = await lstat(filePath); }
+      catch { throw new Error('Forge installer is missing valid ' + filename); }
       if (fileInfo.isSymbolicLink() || !fileInfo.isFile() || fileInfo.size <= 0 ||
           fileInfo.size > MAX_PROFILE_JSON_BYTES) {
         throw new Error('Forge installer is missing valid ' + filename);
