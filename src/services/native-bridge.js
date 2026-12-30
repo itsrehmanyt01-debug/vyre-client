@@ -232,6 +232,20 @@ export async function applyOptiFinePerformanceWithNativeHost({ instanceId, setti
 }
 
 
+/** Verify declared Forge processor outputs in a managed instance without executing code. */
+export async function verifyForgeProcessorOutputsWithNativeHost({ instanceId, outputs } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.verifyForgeProcessorOutputs !== 'function') {
+    throw new Error('Forge processor output verification is available only in a supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !instanceId || !Array.isArray(outputs) || outputs.length > 200 ||
+      outputs.some(output => typeof output !== 'string')) {
+    throw new Error('A managed instance and bounded Forge output list are required');
+  }
+  return bridge.verifyForgeProcessorOutputs({ instanceId, outputs });
+}
+
+
 /** Verify Forge processor inputs without executing installer-supplied code. */
 export async function verifyForgeProcessorInputsWithNativeHost({ instanceId, manifest } = {}) {
   const bridge = getNativeBridge();
