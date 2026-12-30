@@ -104,7 +104,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
-            .put("modpackImport", true).put("localContentImport", true).put("gameFiles", false)
+            .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
+            .put("nativeInputOverlay", false).put("androidGameRuntime", false).put("renderingBridge", false)
+            .put("gameFiles", false)
             .put("javaRuntime", false).put("launch", false)
             .put("microsoftAuth", false).put("elyByAuth", false)
             .put("fabricLaunch", false).put("quiltLaunch", false)
