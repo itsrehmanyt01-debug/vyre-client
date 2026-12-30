@@ -109,17 +109,21 @@ export async function verifyForgeProcessorInputs({ instanceDirectory, manifest }
       toolPath: step.toolPath,
       files,
       outputs,
-      ready: files.every(file => file.exists),
+      ready: files.every(file => file.exists) && outputs.every(output => output.parentExists && !output.exists),
       executionEnabled: false
     });
   }
   const missing = steps.flatMap(step => step.files.filter(file => !file.exists).map(file => file.path));
+  const outputIssues = steps.flatMap(step => step.outputs
+    .filter(output => !output.parentExists || output.exists)
+    .map(output => ({ path: output.path, reason: output.exists ? 'already-exists' : 'parent-missing' })));
   return {
     verified: true,
     executable: false,
     ready: steps.every(step => step.ready),
     steps,
     missing: [...new Set(missing)],
+    outputIssues,
     note: 'Existence, regular-file type, size and SHA-1 were inspected locally. No processor was executed; hashes are observations, not trusted expected checksums.'
   };
 }
