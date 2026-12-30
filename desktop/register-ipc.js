@@ -247,7 +247,7 @@ export function registerVyreIpc({
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' ||
-        typeof gameVersion !== 'string' || !/^1\\.\\d+(?:\\.\\d+)?$/.test(gameVersion) ||
+        typeof gameVersion !== 'string' || !/^1\.\d+(?:\.\d+)?$/.test(gameVersion) ||
         typeof forgeVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]{0,79}$/.test(forgeVersion)) {
       throw new Error('Invalid Forge installer inspection request');
     }
