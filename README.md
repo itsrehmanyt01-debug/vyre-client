@@ -9,7 +9,9 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 ### Android (early native build)
 - Native Android APK project and WebView host are added, with a dedicated GitHub Actions debug-APK build.
 - Modrinth `.mrpack` import downloads and SHA-512 verifies the archive, validates ZIP paths, verifies required mod files by SHA-1, and imports client overrides into app-private instance storage.
-- Android modpack import is **file import only** at this stage. Android Java runtime, Minecraft game-file provisioning, loader setup, and actual game launching are not implemented; imported packs are not yet playable on Android.
+- Android Java 8/17/21/25 runtime installer is implemented with pinned SHA-256, ABI validation, safe extraction and JVM smoke test.
+- Android Vanilla Minecraft game-file provisioning is implemented: official Mojang version metadata, client JAR, library artifacts, asset index and asset objects are downloaded into app-private storage and SHA-1 verified.
+- Android game-file provisioning currently supports Vanilla only. Android Fabric/Quilt setup, native rendering, game launch and physical-device gameplay testing remain incomplete; installed files are not yet playable.
 
 ### Desktop (Windows + Linux)
 - Electron desktop host with context-isolated preload and allowlisted IPC.
@@ -29,7 +31,7 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Automated OptiFine installer.
 - Microsoft and Ely.by authentication are marked **Coming Soon** until secure OAuth, token storage and account verification are implemented and tested.
 - Forge/NeoForge modpack import pending processor sandboxing; optional Modrinth pack files are skipped by default. Full skins/capes account management remains incomplete.
-- Android Java/runtime integration, Minecraft game-file provisioning, loader setup, playable launch integration and physical-device testing.
+- Android Fabric/Quilt loader setup, native rendering, playable launch integration and physical-device testing. Android Vanilla game-file and Java runtime provisioning are implemented but not yet validated on a physical device.
 - Signed release artifacts and production auto-update installation.
 - Installer size optimization (the 50–60 MB target is not yet validated).
 
@@ -59,7 +61,7 @@ A green CI run confirms tests/builds/packages only. It does not prove that Minec
 
 The desktop UI includes a local PNG preview for Minecraft skin textures (64×64 or legacy 64×32) and cape textures (64×32), with a 2 MB file-size limit and original-file download. This is a local preview utility only: it does **not** edit textures, upload/equip skins or capes, or sync them to a Minecraft account. Secure Microsoft/Ely.by authentication and provider-supported cosmetic upload APIs are still required for in-game account changes.
 
-Modrinth resource packs and shaders can be installed into their standard instance folders after SHA-512/size verification. Modrinth .mrpack packs can be imported into the default desktop instance for Vanilla, Fabric and Quilt, including required files, client overrides, matching game/loader metadata and Java runtime setup. Android has an early native APK host and verified `.mrpack` file importer into app-private storage, but Android Java runtime/game-file provisioning/loader setup/launch are not implemented yet. Forge/NeoForge packs remain Coming Soon; optional pack files are skipped. Local skin/cape PNG painting and export do not upload cosmetics to accounts. Do not treat a successful CI build as proof of in-game installation.
+Modrinth resource packs and shaders can be installed into their standard instance folders after SHA-512/size verification. Modrinth .mrpack packs can be imported into the default desktop instance for Vanilla, Fabric and Quilt, including required files, client overrides, matching game/loader metadata and Java runtime setup. Android has an early native APK host, verified `.mrpack` importer, Android-native Java runtime installer, and Vanilla Minecraft game-file provisioning into app-private storage. Fabric/Quilt Android adapters, native rendering, launch and device gameplay testing are still pending. Forge/NeoForge packs remain Coming Soon; optional pack files are skipped. Local skin/cape PNG painting and export do not upload cosmetics to accounts. Do not treat a successful CI build as proof of in-game installation.
 
 
 ## Managed Modrinth content
@@ -81,8 +83,8 @@ VYRE is implementing its own Android launcher/runtime integration rather than em
 
 ### Not yet implemented or verified on Android
 - Native in-game overlay attached to a Minecraft rendering surface; the current editor edits and saves layouts only.
-- Android Java 8/17/21 runtime downloads, ABI-specific runtime extraction and verification.
-- Android Minecraft client/library/assets provisioning and launch lifecycle.
+- Android Java runtime downloads, ABI-specific runtime extraction and verification (implemented; physical-device validation pending).
+- Android Vanilla Minecraft client/library/assets provisioning (implemented; physical-device validation pending) and launch lifecycle.
 - Android LWJGL/OpenGL rendering bridge and keyboard/mouse event injection.
 - Android Fabric and Quilt installation/launch adapters. Desktop Fabric/Quilt support does not imply Android support.
 - Physical-device gameplay testing across Minecraft versions and GPU/Android combinations.
