@@ -1,4 +1,5 @@
-import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { extractNativeArchive } from './native-archive.js';
 import path from 'node:path';
 
@@ -85,7 +86,8 @@ async function createManagedDirectories(root, parts) {
 export async function runForgeBuiltinProcessorTask({
   toolCoordinate,
   args,
-  instanceDirectory
+  instanceDirectory,
+  fetchImpl = globalThis.fetch
 } = {}) {
   if (typeof toolCoordinate !== 'string' ||
       !INSTALLER_TOOLS.has(toolCoordinate.split(':').slice(0, 2).join(':'))) {
@@ -190,6 +192,85 @@ export async function runForgeBuiltinProcessorTask({
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
+  } else if (task === 'DOWNLOAD_MOJMAPS') {
+    const version = parseFlag(args, '--version');
+    const side = parseFlag(args, '--side');
+    const outputRaw = parseFlag(args, '--output');
+    if (!/^\\d+\\.\\d+(?:\\.\\d+)?(?:-pre\\d+)?(?:-rc\\d+)?$/.test(version) ||
+        !['client', 'server'].includes(side)) {
+      throw new Error('Forge DOWNLOAD_MOJMAPS requires a valid Minecraft version and client/server side');
+    }
+    if (typeof fetchImpl !== 'function') throw new Error('Secure Mojang metadata fetch is unavailable');
+    const output = resolveManagedPath(root, outputRaw);
+    const fetchOfficial = async (url, allowedHosts, maxBytes, label) => {
+      const requested = new URL(url);
+      if (requested.protocol !== 'https:' || !allowedHosts.includes(requested.hostname) ||
+          requested.username || requested.password || requested.port) {
+        throw new Error('Forge DOWNLOAD_MOJMAPS rejected untrusted ' + label + ' URL');
+      }
+      const response = await fetchImpl(requested.href, { redirect: 'follow' });
+      if (!response?.ok) throw new Error('Forge DOWNLOAD_MOJMAPS could not fetch ' + label);
+      const finalUrl = new URL(response.url || requested.href);
+      if (finalUrl.protocol !== 'https:' || !allowedHosts.includes(finalUrl.hostname) ||
+          finalUrl.username || finalUrl.password || finalUrl.port) {
+        throw new Error('Forge DOWNLOAD_MOJMAPS rejected redirected ' + label + ' URL');
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (!bytes.length || bytes.length > maxBytes) throw new Error('Forge DOWNLOAD_MOJMAPS ' + label + ' exceeds size limits');
+      return bytes;
+    };
+    const manifestBytes = await fetchOfficial(
+      'https://launchermeta.mojang.com/mc/game/version_manifest.json',
+      ['launchermeta.mojang.com'], 16 * 1024 * 1024, 'version manifest'
+    );
+    const manifest = JSON.parse(manifestBytes.toString('utf8'));
+    if (!Array.isArray(manifest.versions) || manifest.versions.length > 10000) {
+      throw new Error('Forge DOWNLOAD_MOJMAPS received an invalid version manifest');
+    }
+    const versionEntry = manifest.versions.find(item => item?.id === version);
+    if (!versionEntry || typeof versionEntry.url !== 'string') {
+      throw new Error('Forge DOWNLOAD_MOJMAPS Minecraft version is missing from the official manifest');
+    }
+    const versionBytes = await fetchOfficial(
+      versionEntry.url, ['launchermeta.mojang.com'], 16 * 1024 * 1024, 'version metadata'
+    );
+    const metadata = JSON.parse(versionBytes.toString('utf8'));
+    const mapping = metadata?.downloads?.[side + '_mappings'];
+    if (!mapping || typeof mapping.url !== 'string' ||
+        !Number.isSafeInteger(mapping.size) || mapping.size < 1 || mapping.size > 64 * 1024 * 1024 ||
+        typeof mapping.sha1 !== 'string' || !/^[a-f0-9]{40}$/i.test(mapping.sha1)) {
+      throw new Error('Forge DOWNLOAD_MOJMAPS mapping metadata is missing valid SHA-1/size information');
+    }
+    const mappingBytes = await fetchOfficial(
+      mapping.url, ['launcher.mojang.com'], 64 * 1024 * 1024, side + ' mappings'
+    );
+    const digest = createHash('sha1').update(mappingBytes).digest('hex');
+    if (mappingBytes.length !== mapping.size || digest.toLowerCase() !== mapping.sha1.toLowerCase()) {
+      throw new Error('Forge DOWNLOAD_MOJMAPS mapping size or SHA-1 verification failed');
+    }
+    await createManagedDirectories(root, output.parts.slice(0, -1));
+    try {
+      await lstat(output.target);
+      throw new Error('Forge DOWNLOAD_MOJMAPS refuses to overwrite an existing output');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const staging = await mkdtemp(path.join(root, '.vyre-mojmaps-'));
+    const stagedFile = path.join(staging, 'mappings.txt');
+    try {
+      await writeFile(stagedFile, mappingBytes, { flag: 'wx', mode: 0o600 });
+      const stagedInfo = await lstat(stagedFile);
+      if (stagedInfo.isSymbolicLink() || !stagedInfo.isFile() || stagedInfo.size !== mapping.size) {
+        throw new Error('Forge DOWNLOAD_MOJMAPS staged output failed validation');
+      }
+      await rename(stagedFile, output.target);
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+    return {
+      task, version, side, output: outputRaw, size: mappingBytes.length,
+      sha1: digest, source: 'official-mojang', thirdPartyCodeExecuted: false
+    };
   } else if (task === 'MCP_DATA') {
     const inputRaw = parseFlag(args, '--input');
     const outputRaw = parseFlag(args, '--output');
