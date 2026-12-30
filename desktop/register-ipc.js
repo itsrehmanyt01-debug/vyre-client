@@ -5,6 +5,7 @@ import { createMinecraftProcessManager } from './native-process-manager.js';
 import { installVerifiedNativeFiles, resolveJavaExecutable } from './native-file-installer.js';
 import { extractNativeArchive } from './native-archive.js';
 import { inspectForgeInstallerArchive } from './forge-installer-inspector.js';
+import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
@@ -19,6 +20,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installGameFiles: 'vyre:game-files:install',
   extractNatives: 'vyre:natives:extract',
   inspectForgeInstaller: 'vyre:forge:inspect-installer',
+  verifyForgeProcessorInputs: 'vyre:forge:verify-inputs',
   saveVersionMetadata: 'vyre:version:save',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
@@ -256,6 +258,19 @@ export function registerVyreIpc({
       'forge-' + gameVersion + '-' + forgeVersion + '-installer.jar'
     );
     return inspectForgeArchive({ archivePath });
+  });
+
+  handle(VYRE_IPC_CHANNELS.verifyForgeProcessorInputs, async payload => {
+    const instanceId = payload?.instanceId;
+    const manifest = payload?.manifest;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || manifest?.instanceId !== instanceId ||
+        manifest?.executable !== false || !Array.isArray(manifest.steps) || manifest.steps.length > 200) {
+      throw new Error('Invalid Forge processor input verification request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return verifyForgeInputs({ instanceDirectory, manifest });
   });
 
   handle(VYRE_IPC_CHANNELS.saveVersionMetadata, async payload => {
