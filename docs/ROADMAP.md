@@ -277,3 +277,10 @@ This milestone does not enable Forge processors or make Forge playable. Next wor
 ## Forge processor task classification (in progress)
 
 Added a diagnostic task catalogue for the documented InstallerTools task names (including MCP_DATA, mapping, extraction and bundler tasks). The preflight now identifies whether a processor uses the recognized InstallerTools artifact and a known task name, or whether it is unknown/untrusted. Recognition is explicitly not execution permission: all processors remain blocked until each operation has a separately audited implementation and the operating-system sandbox is qualified. No third-party processor JAR is launched by this change.
+
+
+## Forge built-in directory task handlers (in progress)
+
+Added VYRE-owned implementations for the documented InstallerTools `CREATE_DIR` and `CREATE_PARENTS` operations. They accept only the official Forge/NeoForge InstallerTools coordinate family, require paths rooted at the managed `{ROOT}` instance, reject traversal/absolute paths and symlinked components, and create directories without launching Java or executing installer-supplied code. Tests cover nested directory creation, parent-only creation, traversal, unrelated tool coordinates, unknown tasks and symlink rejection.
+
+This is a narrow first handler milestone, not full Forge processor support. `MCP_DATA`, mapping, archive extraction, bundler and all other operations remain blocked. These helpers are not yet wired into the Forge install pipeline; the OS sandbox gate remains fail-closed, and real Forge gameplay is not yet verified.
