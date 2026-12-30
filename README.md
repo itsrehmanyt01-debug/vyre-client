@@ -14,7 +14,8 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Fabric and Quilt metadata/install/launch integration.
 - Forge and NeoForge installer inspection, normalized client/server processor plans, official Maven tool-dependency resolution, verified input preflight and restricted deterministic built-in handlers.
 - Forge/NeoForge processor execution remains fail-closed: arbitrary installer code and complex mapping/bytecode transformations are never run without a qualified OS sandbox and audited task implementations.
-- Modrinth/CurseForge discovery foundations and loader-aware performance-mod profiles.
+- Modrinth/CurseForge discovery, loader-aware performance profiles, and verified one-click Modrinth mod installation for Fabric/Quilt desktop instances (required dependency resolution, SHA-512 and byte-size verification, and managed-file receipts).
+- Modpack import/install/launch, general resource-pack and shader installation, full skin/cape editing, and complete CurseForge installation workflows remain incomplete.
 - Native update manifest checking exists, but signed artifact publishing and end-to-end native update installation are not complete.
 
 ### Not yet complete / not yet verified
