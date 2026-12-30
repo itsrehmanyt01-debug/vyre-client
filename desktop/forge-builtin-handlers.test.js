@@ -265,8 +265,8 @@ function makeBundlerEntries({ payload = 'nested server jar', listedHash, listedP
   const bytes = Buffer.from(payload);
   const hash = listedHash ?? createHash('sha256').update(bytes).digest('hex');
   return [
-    ['META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\\r\\nBundler-Format: ' + format + '\\r\\n\\r\\n'],
-    ['META-INF/versions.list', hash + '\\t1.20.1\\t' + listedPath + '\\n'],
+    ['META-INF/MANIFEST.MF', 'Manifest-Version: 1.0\r\nBundler-Format: ' + format + '\r\n\r\n'],
+    ['META-INF/versions.list', hash + '\t1.20.1\t' + listedPath + '\n'],
     ['META-INF/versions/' + listedPath, bytes],
     ['META-INF/unrelated.txt', 'must not extract']
   ];
