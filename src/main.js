@@ -249,9 +249,40 @@ async function versions(){
       <p>Prepare official version metadata, inherited libraries and verified game files for this instance.</p>
       <p class="subnote">Vanilla, Fabric, Quilt and NeoForge installer metadata/file preparation are connected. NeoForge processor execution remains safely disabled. Forge processor execution and automatic OptiFine installation remain pending.</p>
       <p class="subnote">${loader.value==='Vanilla'?'Vanilla installation is selected.':loader.value==='Fabric'?'Fabric installation is selected.':loader.value==='Quilt'?'Quilt installation is selected.':loader.value==='NeoForge'?'Choose an official NeoForge build to prepare its verified installer and game files.':loader.value==='Forge'?'Choose an official Forge build to download and inspect its embedded metadata.':'You selected '+esc(loader.value)+'. This loader is not available yet; choose Vanilla, Fabric, Quilt, NeoForge or Forge inspection.'}</p>
-      ${loader.value==='Forge'?`<label>OFFICIAL FORGE BUILD</label><select id="forge-build">${forgeBuilds.map(item=>'<option value="'+esc(item.forgeVersion)+'">'+esc(item.forgeVersion)+' · '+esc(item.channel)+'</option>').join('')}</select><button class="primary" id="inspect-forge" ${caps.gameFiles&&forgeBuilds.length?'':'disabled'}>DOWNLOAD & INSPECT FORGE</button>`:''}
-      ${loader.value==='NeoForge'?`<label>OFFICIAL NEOFORGE BUILD</label><select id="neoforge-build">${neoForgeBuilds.map(item=>'<option value="'+esc(item.neoForgeVersion)+'">'+esc(item.neoForgeVersion)+' · '+esc(item.channel)+'</option>').join('')}</select><button class="primary" id="install-neoforge" ${caps.gameFiles&&neoForgeBuilds.length?'':'disabled'}>INSTALL & PREPARE NEOFORGE</button>`:''}
-      <button class="primary" id="install-version" ${caps.gameFiles&&installableLoader?'':'disabled'}>${caps.gameFiles&&installableLoader?'INSTALL '+(loader.value==='Fabric'?'FABRIC':loader.value==='Quilt'?'QUILT':loader.value==='NeoForge'?'NEOFORGE':'VANILLA')+' WITH VYRE':'LOADER NOT AVAILABLE'}</button><div class="release-list" id="install-status"></div></article>`;
+      ${loader.value==='Forge'?`<label>OFFICIAL FORGE BUILD</label><select id="forge-build">${forgeBuilds.map(item=>'<option value="'+esc(item.forgeVersion)+'">'+esc(item.forgeVersion)+' · '+esc(item.channel)+'</option>').join('')}</select><button class="primary" id="inspect-forge" ${caps.gameFiles&&forgeBuilds.length&&!window.vyreAndroid?'':'disabled'}>DOWNLOAD & INSPECT FORGE</button>`:''}
+      ${loader.value==='NeoForge'?`<label>OFFICIAL NEOFORGE BUILD</label><select id="neoforge-build">${neoForgeBuilds.map(item=>'<option value="'+esc(item.neoForgeVersion)+'">'+esc(item.neoForgeVersion)+' · '+esc(item.channel)+'</option>').join('')}</select><button class="primary" id="install-neoforge" ${caps.gameFiles&&neoForgeBuilds.length&&!window.vyreAndroid?'':'disabled'}>INSTALL & PREPARE NEOFORGE</button>`:''}
+      <button class="primary" id="install-version" ${caps.gameFiles&&installableLoader&&!window.vyreAndroid?'':'disabled'}>${caps.gameFiles&&installableLoader&&!window.vyreAndroid?'INSTALL '+(loader.value==='Fabric'?'FABRIC':loader.value==='Quilt'?'QUILT':loader.value==='NeoForge'?'NEOFORGE':'VANILLA')+' WITH VYRE':'DESKTOP INSTALLER'}</button>${window.vyreAndroid?'<button class="primary" id="install-android-version">INSTALL VANILLA FILES ON ANDROID</button>':''}<div class="release-list" id="install-status"></div></article>`;
+     if(window.vyreAndroid){
+       const androidButton=$('#install-android-version'),status=$('#install-status');
+       if(androidButton){
+         if(loader.value!=='Vanilla'){
+           androidButton.disabled=true;
+           androidButton.textContent='ANDROID '+loader.value.toUpperCase()+' SUPPORT COMING SOON';
+           status.textContent='Android game-file provisioning currently supports Vanilla metadata only. Fabric and Quilt Android adapters are still pending.';
+         }else{
+           androidButton.onclick=async()=>{
+             androidButton.disabled=true;androidButton.textContent='INSTALLING…';
+             status.textContent='Fetching Mojang metadata and downloading verified Minecraft client, libraries and assets. Keep VYRE open.';
+             try{
+               const callbackId='mc-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+               const result=await new Promise((resolve,reject)=>{
+                 window.__vyreAndroidPending=window.__vyreAndroidPending||{};
+                 window.__vyreAndroidPending[callbackId]={resolve,reject};
+                 window.__vyreAndroidResolve=(id,payload)=>{
+                   const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
+                   delete window.__vyreAndroidPending[id];
+                   if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
+                   else pending.reject(new Error(payload?.value||'Android Minecraft installation failed'));
+                 };
+                 window.vyreAndroid.installMinecraftVersion(b.dataset.v,callbackId);
+               });
+               status.textContent='Minecraft '+result.version+' installed: '+result.librariesInstalled+' libraries and '+result.assetsInstalled+' assets verified. Client JAR and version metadata saved. '+result.message;
+             }catch(error){status.textContent='Minecraft installation failed: '+error.message;}
+             finally{androidButton.disabled=false;androidButton.textContent='INSTALL VANILLA FILES ON ANDROID';}
+           };
+         }
+       }
+     }
      if(loader.value==='Forge'){
        const inspectButton=$('#inspect-forge'),status=$('#install-status');
        if(inspectButton)inspectButton.onclick=async()=>{
