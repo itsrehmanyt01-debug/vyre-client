@@ -229,7 +229,7 @@ export async function runForgeBuiltinProcessorTask({
     }
     const versionEntry = manifest.versions.find(item => item?.id === version);
     if (!versionEntry || typeof versionEntry.url !== 'string') {
-      throw new Error('Forge DOWNLOAD_MOJMAPS Minecraft version is missing from the official manifest');
+      throw new Error('Forge DOWNLOAD_MOJMAPS requires a valid Minecraft version present in the official manifest');
     }
     const versionBytes = await fetchOfficial(
       versionEntry.url, ['launchermeta.mojang.com', 'piston-meta.mojang.com'], 16 * 1024 * 1024, 'version metadata'
