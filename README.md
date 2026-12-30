@@ -77,17 +77,18 @@ The Cosmetics page supports local pixel painting and PNG export for valid skin/c
 VYRE is implementing its own Android launcher/runtime integration rather than embedding another launcher's application or engine. Minecraft's game code remains the official Mojang-distributed game; VYRE owns the surrounding Java runtime provisioning, version/library installation, loader metadata integration, process lifecycle, Android rendering/input bridge and control editor.
 
 ### Implemented foundation
-- VYRE-branded keyboard/mouse control-layout editor in the launcher UI.
+- VYRE-branded keyboard/mouse control-layout editor and native Android Pojav-style touch-button overlay on the VYRE renderer preview.
 - Default WASD, jump, sneak, sprint, inventory, drop, left-click and right-click layout.
 - Drag-to-position controls, key/mouse binding selection, opacity adjustment, add/remove controls, multiple named layouts, local persistence and default reset.
+- Native Android overlay validates saved layouts, supports simultaneous touch buttons and emits paired key/mouse down/up events using GLFW-compatible codes into a bounded native event queue. Held controls are released on touch cancellation, app pause, preview close and activity teardown.
 - Versioned layout schema with strict bounds, binding allowlist, duplicate-ID checks and layout-count limits.
 
 ### Not yet implemented or verified on Android
-- Native in-game overlay attached to a Minecraft rendering surface; the current editor edits and saves layouts only.
+- Minecraft gameplay integration: the overlay is currently attached to VYRE's native GLES preview surface, not a running Minecraft renderer. The input queue exposes events for the future game loop, but Minecraft is not yet consuming them.
 - Android Java runtime downloads, ABI-specific runtime extraction and verification (implemented; physical-device validation pending).
 - VYRE-owned GLES2 native surface, preview, scoped LWJGL-shaped-to-GLES2 facade, and Android display/window lifecycle adapter (implemented; physical-device GPU/orientation/context-loss validation pending; not Minecraft rendering).
 - Android Vanilla Minecraft client/library/assets provisioning (implemented; physical-device validation pending) and launch lifecycle.
-- Full/drop-in LWJGL 2/3 compatibility, broader GLES3 profile, Minecraft rendering integration and keyboard/mouse event injection. The current facade covers only a scoped GLES2-compatible subset, and the preview validates VYRE's own surface/render loop—not Minecraft. Display diagnostics expose Android pixel size, density, refresh rate, orientation, EGL surface size, context recreation count and rendered-frame count; frame pacing remains platform-managed by GLSurfaceView/EGL.
+- Full/drop-in LWJGL 2/3 compatibility, broader GLES3 profile, Minecraft rendering integration and wiring the native input queue into the actual Minecraft keyboard/mouse backend. The current facade covers only a scoped GLES2-compatible subset, and the preview validates VYRE's own surface/render loop—not Minecraft. The preview can display saved touch controls and enqueue GLFW-style keyboard/mouse press/release events; no Minecraft process is currently consuming those events. Display diagnostics expose Android pixel size, density, refresh rate, orientation, EGL surface size, context recreation count and rendered-frame count; frame pacing remains platform-managed by GLSurfaceView/EGL.
 - Android Fabric and Quilt installation/launch adapters. Desktop Fabric/Quilt support does not imply Android support.
 - Physical-device gameplay testing across Minecraft versions and GPU/Android combinations.
 
