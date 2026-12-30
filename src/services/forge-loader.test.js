@@ -144,3 +144,37 @@ test('rejects malformed Forge processor coordinates and argument structures', as
   await assert.rejects(() => parse([{ jar: '../bad', classpath: [], args: [] }]), /processor coordinate/);
   await assert.rejects(() => parse([{ jar: 'net.minecraftforge:tools:1.0', classpath: [], args: [42] }]), /arguments or classpath are invalid/);
 });
+
+test('normalizes client/server Forge processor data and rejects malformed values', async () => {
+  const { parseForgeInstallerProfile } = await import('./forge-loader.js');
+  const metadata = {
+    id: '1.20.1-forge-47.2.0',
+    inheritsFrom: '1.20.1',
+    mainClass: 'cpw.mods.modlauncher.Launcher',
+    libraries: []
+  };
+  const result = parseForgeInstallerProfile({
+    installProfile: {
+      minecraft: '1.20.1',
+      version: '1.20.1-47.2.0',
+      data: { CLIENT_JAR: ['client', '{ROOT}/client.jar'], SHARED: 'value' }
+    },
+    versionMetadata: metadata,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0'
+  });
+  assert.deepEqual(result.data, {
+    CLIENT_JAR: { side: 'client', value: '{ROOT}/client.jar' },
+    SHARED: { side: 'client', value: 'value' }
+  });
+  assert.throws(() => parseForgeInstallerProfile({
+    installProfile: {
+      minecraft: '1.20.1',
+      version: '1.20.1-47.2.0',
+      data: { BAD: ['both', 'value'] }
+    },
+    versionMetadata: metadata,
+    gameVersion: '1.20.1',
+    forgeVersion: '47.2.0'
+  }), /Invalid Forge processor data entry/);
+});
