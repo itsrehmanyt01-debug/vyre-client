@@ -202,6 +202,19 @@ export async function installPerformanceModsWithNativeHost({ instanceId, files, 
 }
 
 
+/** Import user-selected local files into a managed desktop instance. */
+export async function importLocalContentWithNativeHost({ instanceId, targetDirectory, files } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.importLocalContent !== 'function') {
+    throw new Error('Local file import is available only in the supported VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || !['mods', 'resourcepacks', 'shaderpacks'].includes(targetDirectory) ||
+      !Array.isArray(files) || !files.length || files.length > 20) {
+    throw new Error('Choose valid local files and a supported content folder.');
+  }
+  return bridge.importLocalContent({ instanceId, targetDirectory, files });
+}
+
 /** Inspect a downloaded Modrinth .mrpack archive in the isolated native host. */
 export async function inspectModrinthModpackWithNativeHost({ instanceId, archiveFilename, expectedSha512 } = {}) {
   const bridge = getNativeBridge();
