@@ -219,15 +219,16 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
     }
 
     private fun fallbackJavaMajor(version: String): Int {
-        val m = Regex("""^(?:1\.)?(\d+)(?:\.(\d+))?""").find(version)
-        val major = m?.groupValues?.get(1)?.toIntOrNull() ?: return 17
-        val minor = m?.groupValues?.get(2)?.toIntOrNull() ?: 0
+        val normalized = version.removePrefix("1.")
+        val parts = normalized.split(".")
+        val major = parts.firstOrNull()?.toIntOrNull() ?: return 17
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
         return when {
+            version.startsWith("1.8") || (version.startsWith("1.") && major <= 16) -> 8
+            version.startsWith("1.17") -> 16
+            version.startsWith("1.18") || version.startsWith("1.19") -> 17
+            version.startsWith("1.20") && minor <= 4 -> 17
             major >= 26 -> 25
-            major == 1 && minor <= 16 -> 8
-            major == 1 && minor == 17 -> 16
-            major == 1 && minor < 20 -> 17
-            major == 1 && minor == 20 && (Regex("""^1\.20\.(\d+)""").find(version)?.groupValues?.get(1)?.toIntOrNull() ?: 99) <= 4 -> 17
             else -> 21
         }
     }
