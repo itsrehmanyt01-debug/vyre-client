@@ -196,7 +196,7 @@ export async function runForgeBuiltinProcessorTask({
     const version = parseFlag(args, '--version');
     const side = parseFlag(args, '--side');
     const outputRaw = parseFlag(args, '--output');
-    if (!/^\\d+\\.\\d+(?:\\.\\d+)?(?:-pre\\d+)?(?:-rc\\d+)?$/.test(version) ||
+    if (!/^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?(?:-pre[0-9]+)?(?:-rc[0-9]+)?$/.test(version) ||
         !['client', 'server'].includes(side)) {
       throw new Error('Forge DOWNLOAD_MOJMAPS requires a valid Minecraft version and client/server side');
     }
