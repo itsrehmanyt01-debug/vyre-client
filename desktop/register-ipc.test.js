@@ -202,7 +202,7 @@ test('routes Forge installer inspection to a deterministic managed archive path'
   const event = { senderFrame: { url: 'file:///app/index.html' } };
   const result = await handler(event, { instanceId: 'default', gameVersion: '1.20.1', forgeVersion: '47.2.0' });
   assert.deepEqual(result, { inspected: true, processorsExecuted: false });
-  assert.equal(calls[0].archivePath, '/tmp/vyre-test/instances/default/forge-installers/forge-1.20.1-47.2.0-installer.jar');
+  assert.equal(calls[0].archivePath, path.win32.join('/tmp/vyre-test', 'instances', 'default', 'forge-installers', 'forge-1.20.1-47.2.0-installer.jar'));
   await assert.rejects(handler(event, { instanceId: '../escape', gameVersion: '1.20.1', forgeVersion: '47.2.0' }), /Invalid Forge installer inspection/);
   await assert.rejects(handler(event, { instanceId: 'default', gameVersion: '../bad', forgeVersion: '47.2.0' }), /Invalid Forge installer inspection/);
   await assert.rejects(handler(event, { instanceId: 'default', gameVersion: '1.20.1', forgeVersion: '../bad' }), /Invalid Forge installer inspection/);
