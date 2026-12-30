@@ -19,6 +19,7 @@ const bridge = Object.freeze({
   applyVanillaPerformance: payload => ipcRenderer.invoke('vyre:performance:vanilla', payload),
   applyOptiFinePerformance: payload => ipcRenderer.invoke('vyre:performance:optifine', payload),
   extractNativeLibraries: payload => ipcRenderer.invoke('vyre:natives:extract', payload),
+  inspectForgeInstaller: payload => ipcRenderer.invoke('vyre:forge:inspect-installer', payload),
   saveMinecraftVersionMetadata: payload => ipcRenderer.invoke('vyre:version:save', payload)
 });
 
