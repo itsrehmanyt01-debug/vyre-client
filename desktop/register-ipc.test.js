@@ -209,6 +209,24 @@ test('routes Forge installer inspection to a deterministic managed archive path'
 });
 
 
+test('routes Forge processor output verification only to the selected managed instance', async () => {
+  const ipcMain = createIpcMock();
+  const calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    verifyForgeOutputs: async request => { calls.push(request); return { verified: true, outputCount: request.outputs.length }; }
+  });
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const handler = ipcMain.handlers.get(VYRE_IPC_CHANNELS.verifyForgeProcessorOutputs);
+  const result = await handler(event, { instanceId: 'default', outputs: ['libraries/generated.jar'] });
+  assert.deepEqual(result, { verified: true, outputCount: 1 });
+  assert.equal(calls[0].instanceDirectory, path.join('/tmp/vyre-test', 'instances', 'default'));
+  await assert.rejects(handler(event, { instanceId: '../escape', outputs: [] }), /Invalid Forge processor output verification/);
+  await assert.rejects(handler(event, { instanceId: 'default', outputs: Array(201).fill('x.jar') }), /Invalid Forge processor output verification/);
+  await assert.rejects(handler(event, { instanceId: 'default', outputs: ['x.jar', 4] }), /Invalid Forge processor output verification/);
+});
+
+
 test('routes Forge processor input verification to the selected managed instance', async () => {
   const ipcMain = createIpcMock();
   const calls = [];
