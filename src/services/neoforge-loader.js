@@ -108,7 +108,8 @@ export function parseNeoForgeInstallerProfile({installProfile,versionMetadata,ga
   if(!artifact){unresolvedProcessorLibraries.push(library.name);continue;}
   if(typeof artifact.path!=='string'||typeof artifact.url!=='string'||artifact.path.length>1024||artifact.path.startsWith('/')||artifact.path.includes('\\')||artifact.path.split('/').some(part=>!part||part==='.'||part==='..')||!/^[a-f0-9]{40}$/i.test(artifact.sha1||'')||!Number.isSafeInteger(artifact.size)||artifact.size<=0)throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
   let url;try{url=new URL(artifact.url)}catch{throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name)}
-  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!['maven.neoforged.net','maven.minecraftforge.net'].includes(url.hostname))throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
+  const expectedArtifactPath=url.hostname==='maven.neoforged.net'?'/releases/'+artifact.path:'/'+artifact.path;
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!['maven.neoforged.net','maven.minecraftforge.net'].includes(url.hostname)||url.pathname!==expectedArtifactPath)throw new Error('Invalid NeoForge processor library integrity metadata: '+library.name);
   if(processorPaths.has(artifact.path))throw new Error('Duplicate NeoForge processor library path: '+artifact.path);processorPaths.add(artifact.path);
   processorLibraries.push({coordinate:library.name,path:artifact.path,url:url.href,sha1:artifact.sha1.toLowerCase(),size:artifact.size});
  }
