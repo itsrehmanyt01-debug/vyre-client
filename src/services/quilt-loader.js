@@ -49,7 +49,7 @@ export function validateQuiltProfile(profile, gameVersion, loaderVersion) {
     const base = requireHttpsUrl(library.url || 'https://maven.quiltmc.org/repository/release/', 'Quilt Maven');
     if (base.search || base.hash) throw new Error('Quilt Maven URL contains unsupported URL components');
     const [group, artifact, version] = parts;
-    const path = `${group.replace(/\\./g, '/')}/${artifact}/${version}/${artifact}-${version}.jar`;
+    const path = \${group.replace(/\./g, '/')}/\${artifact}/\${version}/\${artifact}-\${version}.jar\`;
     const sha1 = typeof library.sha1 === 'string' && /^[a-f0-9]{40}$/i.test(library.sha1) ? library.sha1.toLowerCase() : null;
     const size = Number.isSafeInteger(library.size) && library.size >= 0 ? library.size : null;
     return { coordinate: library.name, url: new URL(path, base.href.endsWith('/') ? base : `${base.href}/`).href,
@@ -93,9 +93,9 @@ export async function resolveQuiltLibraryIntegrity(profile, { fetchImpl = fetch,
       if (response.url && requireHttpsUrl(response.url, label).origin !== artifactUrl.origin) throw new Error(`${label} redirected to an unexpected origin`);
     }
     const sizeHeader = head.headers?.get?.('content-length');
-    const size = sizeHeader && /^\\d+$/.test(sizeHeader) ? Number(sizeHeader) : NaN;
+    const size = sizeHeader && /^\d+$/.test(sizeHeader) ? Number(sizeHeader) : NaN;
     if (!Number.isSafeInteger(size) || size < 0) throw new Error(`Quilt artifact is missing an exact content length: ${item.path}`);
-    const match = (await checksum.text()).trim().match(/^([a-f0-9]{40})(?:\\s+\\*?[^\\s]+)?$/i);
+    const match = (await checksum.text()).trim().match(/^([a-f0-9]{40})(?:\s+\*?[^\s]+)?$/i);
     if (!match) throw new Error(`Quilt artifact has an invalid SHA-1 sidecar: ${item.path}`);
     libraries.push({ ...item, size, sha1: match[1].toLowerCase() });
   }
