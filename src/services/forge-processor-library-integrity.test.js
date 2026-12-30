@@ -65,3 +65,22 @@ test('bounds dependency list and rejects invalid coordinates before network acce
   await assert.rejects(() => resolveForgeProcessorLibraryIntegrity(Array(201).fill('net.minecraftforge:tool:1.0'), { fetchImpl }), /bounded/);
   assert.equal(calls, 0);
 });
+
+
+test('resolves NeoForge processor tools only from the official NeoForge Maven repository',async()=>{
+ const descriptor=createForgeProcessorLibraryDescriptor('net.neoforged:installertools:2.1.2');
+ assert.equal(descriptor.url,'https://maven.neoforged.net/releases/net/neoforged/installertools/2.1.2/installertools-2.1.2.jar');
+ assert.equal(descriptor.source,'official-neoforged-maven');
+ const fetchImpl=async(url,options={})=>response(options.method==='HEAD'?'':'c'.repeat(40)+'  installertools.jar',{
+  url,headers:options.method==='HEAD'?{'content-length':'2048'}:{}
+ });
+ const result=await resolveForgeProcessorLibraryIntegrity(['net.neoforged:installertools:2.1.2'],{fetchImpl});
+ assert.equal(result[0].url,descriptor.url);
+ assert.equal(result[0].size,2048);
+ assert.equal(result[0].sha1,'c'.repeat(40));
+ assert.equal(result[0].source,'official-neoforged-maven');
+});
+
+test('does not guess repositories for unrelated processor coordinates',()=>{
+ assert.throws(()=>createForgeProcessorLibraryDescriptor('org.ow2.asm:asm:9.7'),/No approved official/);
+});
