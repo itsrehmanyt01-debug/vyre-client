@@ -57,7 +57,8 @@ async function ensureDirectory(root, directory) {
 export async function extractNativeArchive({ archivePath, outputDirectory, excludes = [], includes = null, maxArchiveBytes = MAX_ARCHIVE_BYTES } = {}) {
   if (typeof archivePath !== 'string' || !path.isAbsolute(archivePath) ||
       typeof outputDirectory !== 'string' || !path.isAbsolute(outputDirectory) ||
-      !Array.isArray(excludes) || excludes.some(item => typeof item !== 'string') ||\n      (includes !== null && (!Array.isArray(includes) || includes.some(item => typeof item !== 'string')))) {
+      !Array.isArray(excludes) || excludes.some(item => typeof item !== 'string') ||
+      (includes !== null && (!Array.isArray(includes) || includes.some(item => typeof item !== 'string')))) {
     throw new Error('Absolute archive and output paths are required');
   }
   const archiveInfo = await lstat(archivePath);
