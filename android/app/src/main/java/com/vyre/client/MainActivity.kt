@@ -115,6 +115,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        vyreInputBridge.releaseAll()
         engineSurface?.onPause()
         displayController.restoreLauncherDisplay()
         worker.shutdownNow()
@@ -181,7 +182,8 @@ class MainActivity : Activity() {
                 .put("minecraftFilesInstalled", AndroidMinecraftInstaller(filesDir).installedVersions().length() > 0)
                 .put("installedMinecraftVersions", AndroidMinecraftInstaller(filesDir).installedVersions())
                 .put("rendererReady", false)
-                .put("inputBridgeReady", false)
+                .put("inputBridgeReady", true)
+                .put("minecraftInputConnected", false)
                 .put("launchReady", false)
                 .put("status", "runtime-installer-available")
                 .toString()
