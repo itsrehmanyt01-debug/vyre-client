@@ -222,3 +222,8 @@ A native read-only verifier now checks declared processor output files under a m
 ## Forge generated-output verification foundation (in progress)
 
 Added a read-only verifier for expected processor outputs. It checks that each declared output exists as a non-empty regular file inside the managed instance, rejects traversal and symlinked path components, detects duplicate declarations, and enforces configurable size bounds. This is a post-operation integrity check only: no processor is executed or authorized by this verifier. Operation-specific output expectations and a constrained executor remain pending.
+
+
+## Forge processor path manifest (in progress)
+
+Added a non-executable manifest builder that resolves processor tool/classpath Maven coordinates to managed `libraries/` paths and identifies declared `{ROOT}` input/output files. All resolved paths are constrained to the instance-relative namespace; traversal, absolute and malformed paths are rejected. Raw arguments are retained for future task-specific handlers. This is still planning metadata, not a processor executor or proof that inputs exist.
