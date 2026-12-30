@@ -34,6 +34,8 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         .put("glRenderer", glRenderer)
         .put("glVersion", glVersion)
         .put("renderMode", "continuous")
+        .put("backend", "VYRE-ANDROID-GLES2")
+        .put("minecraftRendererIntegrated", false)
         .put("vsync", "platform EGL swap pacing")
     init {
         setEGLContextClientVersion(2)
