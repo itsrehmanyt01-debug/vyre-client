@@ -307,7 +307,7 @@ test('BUNDLER_EXTRACT rejects bad format, hashes, unsafe paths, missing payload 
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ format: '2.0' })));
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /Bundler-Format 1.0/);
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '../escape.jar' })));
-    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /unsafe bundled JAR path/);
+    await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /unsafe bundled JAR path|Unsafe path in native archive/);
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries({ listedPath: '1.20.1/missing.jar' })));
     await assert.rejects(runForgeBuiltinProcessorTask({ ...base, args }), /selected version JAR is missing/);
     await writeFile(path.join(root, 'bundle.jar'), makeStoredZip(makeBundlerEntries()));
