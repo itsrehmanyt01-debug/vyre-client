@@ -10,6 +10,7 @@ import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js'
 import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
+import { importLocalContent } from './native-content-importer.js';
 import { inspectModrinthModpack, installModrinthModpack } from './native-modpack-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
 
@@ -31,6 +32,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installModrinthModpack: 'vyre:modpack:install',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
+  importLocalContent: 'vyre:content:import-local',
   applyVanillaPerformance: 'vyre:performance:vanilla',
   applyOptiFinePerformance: 'vyre:performance:optifine'
 });
@@ -232,6 +234,15 @@ export function registerVyreIpc({
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     return uninstallMods({ instanceDirectory, targetDirectory: payload.targetDirectory || 'mods' });
+  });
+
+  handle(VYRE_IPC_CHANNELS.importLocalContent, async payload => {
+    const instanceId = payload?.instanceId;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..') throw new Error('Invalid local content import instance');
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return importLocalContent({ instanceDirectory, targetDirectory: payload.targetDirectory, files: payload.files });
   });
 
   handle(VYRE_IPC_CHANNELS.applyVanillaPerformance, async payload => {
