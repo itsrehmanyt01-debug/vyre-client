@@ -28,7 +28,7 @@ function validateArtifact(artifact) {
  * already-verified artifact catalogue. No Maven URL guessing or network fetching.
  */
 export function resolveForgeProcessorArtifacts(profile, processorPlan, {
-  artifacts = profile?.libraries,
+  artifacts = profile ? [...(profile.libraries ?? []), ...(profile.processorLibraries ?? [])] : undefined,
   maxArtifacts = 200
 } = {}) {
   if (!profile || profile.installProfileValidated !== true ||
