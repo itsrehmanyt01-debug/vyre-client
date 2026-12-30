@@ -281,3 +281,36 @@ export function parseForgeInstallerProfile({
     installProfileValidated: true
   };
 }
+
+
+/** Build a native verified-download plan for the official Forge installer JAR. */
+export function createForgeInstallerFilePlan(integrity, { instanceId } = {}) {
+  if (!integrity || integrity.verifiedMetadata !== true ||
+      typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+      typeof integrity.gameVersion !== 'string' || !/^1\.\d+(?:\.\d+)?$/.test(integrity.gameVersion) ||
+      typeof integrity.forgeVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]{0,79}$/.test(integrity.forgeVersion) ||
+      typeof integrity.url !== 'string' || !/^https:\/\//i.test(integrity.url) ||
+      !/^[a-f0-9]{40}$/i.test(integrity.sha1 || '') ||
+      !Number.isSafeInteger(integrity.size) || integrity.size <= 0) {
+    throw new Error('A verified Forge installer descriptor and managed instance are required');
+  }
+  const url = new URL(integrity.url);
+  if (url.origin !== 'https://maven.minecraftforge.net' || url.username || url.password || url.search || url.hash) {
+    throw new Error('Forge installer URL is not on the official Maven origin');
+  }
+  const expected = createForgeInstallerDescriptor(integrity.gameVersion, integrity.forgeVersion);
+  if (url.href !== expected.url || integrity.filename !== expected.filename) {
+    throw new Error('Forge installer descriptor does not match the selected official build');
+  }
+  return {
+    instanceId,
+    gameVersion: integrity.gameVersion,
+    files: [{
+      type: 'file',
+      path: 'forge-installers/' + expected.filename,
+      url: expected.url,
+      sha1: integrity.sha1.toLowerCase(),
+      size: integrity.size
+    }]
+  };
+}
