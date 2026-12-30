@@ -6,6 +6,11 @@ A cross-platform Minecraft Java launcher project targeting Android, Windows and 
 
 VYRE is an active launcher foundation, not yet a fully production-ready Minecraft launcher.
 
+### Android (early native build)
+- Native Android APK project and WebView host are added, with a dedicated GitHub Actions debug-APK build.
+- Modrinth `.mrpack` import downloads and SHA-512 verifies the archive, validates ZIP paths, verifies required mod files by SHA-1, and imports client overrides into app-private instance storage.
+- Android modpack import is **file import only** at this stage. Android Java runtime, Minecraft game-file provisioning, loader setup, and actual game launching are not implemented; imported packs are not yet playable on Android.
+
 ### Desktop (Windows + Linux)
 - Electron desktop host with context-isolated preload and allowlisted IPC.
 - Windows NSIS and Linux AppImage/DEB packaging workflows.
@@ -24,7 +29,7 @@ VYRE is an active launcher foundation, not yet a fully production-ready Minecraf
 - Automated OptiFine installer.
 - Microsoft and Ely.by authentication.
 - Forge/NeoForge modpack import pending processor sandboxing; optional Modrinth pack files are skipped by default. Full skins/capes account management remains incomplete.
-- Android native application, Java/runtime integration, APK packaging and device testing.
+- Android Java/runtime integration, Minecraft game-file provisioning, loader setup, playable launch integration and physical-device testing.
 - Signed release artifacts and production auto-update installation.
 - Installer size optimization (the 50–60 MB target is not yet validated).
 
@@ -54,7 +59,7 @@ A green CI run confirms tests/builds/packages only. It does not prove that Minec
 
 The desktop UI includes a local PNG preview for Minecraft skin textures (64×64 or legacy 64×32) and cape textures (64×32), with a 2 MB file-size limit and original-file download. This is a local preview utility only: it does **not** edit textures, upload/equip skins or capes, or sync them to a Minecraft account. Secure Microsoft/Ely.by authentication and provider-supported cosmetic upload APIs are still required for in-game account changes.
 
-Modrinth resource packs and shaders can be installed into their standard instance folders after SHA-512/size verification. Modrinth .mrpack packs can be imported into the default desktop instance for Vanilla, Fabric and Quilt, including required files, client overrides, matching game/loader metadata and Java runtime setup. Forge/NeoForge packs remain Coming Soon; optional pack files are skipped. Local skin/cape PNG painting and export do not upload cosmetics to accounts. Do not treat a successful CI build as proof of in-game installation.
+Modrinth resource packs and shaders can be installed into their standard instance folders after SHA-512/size verification. Modrinth .mrpack packs can be imported into the default desktop instance for Vanilla, Fabric and Quilt, including required files, client overrides, matching game/loader metadata and Java runtime setup. Android has an early native APK host and verified `.mrpack` file importer into app-private storage, but Android Java runtime/game-file provisioning/loader setup/launch are not implemented yet. Forge/NeoForge packs remain Coming Soon; optional pack files are skipped. Local skin/cape PNG painting and export do not upload cosmetics to accounts. Do not treat a successful CI build as proof of in-game installation.
 
 
 ## Managed Modrinth content
