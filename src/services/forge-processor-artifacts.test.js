@@ -112,3 +112,25 @@ test('does not guess undeclared missing processor coordinates', async () => {
   }), /Missing verified Forge processor artifacts/);
   assert.equal(calls, 0);
 });
+
+import { createForgeProcessorDependencyFilePlan } from './forge-processor-artifacts.js';
+
+test('creates instance-scoped library download plan for verified processor tools', () => {
+  const artifactPlan = resolveForgeProcessorArtifacts(profile, plan, { artifacts });
+  const filePlan = createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: 'default' });
+  assert.equal(filePlan.root, 'instances/default');
+  assert.equal(filePlan.fileCount, 2);
+  assert.equal(filePlan.files[0].path, 'libraries/net/minecraftforge/installertools/1.4.0/installertools-1.4.0.jar');
+  assert.equal(filePlan.files[0].kind, 'forge-processor-dependency');
+  assert.equal(filePlan.executable, false);
+  assert.equal(filePlan.totalBytes, 3072);
+});
+
+test('rejects unsafe instance IDs and duplicate processor dependency paths', () => {
+  const artifactPlan = resolveForgeProcessorArtifacts(profile, plan, { artifacts });
+  assert.throws(() => createForgeProcessorDependencyFilePlan(artifactPlan, { instanceId: '../escape' }), /safe instance ID/);
+  assert.throws(() => createForgeProcessorDependencyFilePlan({
+    ...artifactPlan,
+    downloads: [artifacts[0], artifacts[0]]
+  }, { instanceId: 'default' }), /Duplicate Forge processor dependency path/);
+});
