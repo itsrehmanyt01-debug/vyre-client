@@ -102,10 +102,12 @@ internal class VyreAndroidWindowBridge {
         .put("glfwReady", false)
         .put("lwjglReady", false)
         .put("failure", failure)
+        .put("nativeQueuedInputEvents", try { nativeInputQueueSize() } catch (_: UnsatisfiedLinkError) { -1 })
 
     private external fun nativeAttachSurface(surface: Surface): Boolean
     private external fun nativeResizeSurface(width: Int, height: Int): Boolean
     private external fun nativeDetachSurface()
     private external fun nativeQueueInput(kind: Int, code: Int, action: Int, timestampNanos: Long)
     private external fun nativePollInput(): LongArray?
+    private external fun nativeInputQueueSize(): Int
 }
