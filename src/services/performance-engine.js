@@ -3,7 +3,11 @@ function safeFile(file, projectName) {
   if (!file || typeof file.url !== 'string' || !/^https:\/\//i.test(file.url) || typeof file.filename !== 'string' || !file.filename || file.filename !== file.filename.split(/[\\/]/).pop() || file.filename.startsWith('.') || /[\\/:\\0]/.test(file.filename) || !SHA512.test(file.hashes?.sha512 || '') || !Number.isSafeInteger(file.size) || file.size <= 0) throw new Error('Modrinth returned an unsafe or unverifiable file for ' + projectName);
   return {filename:file.filename,url:file.url,sha512:file.hashes.sha512.toLowerCase(),size:file.size};
 }
-export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion}={}) {
+export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion,targetPlatform='desktop',architecture='x64'}={}) {
+  const platform=String(targetPlatform||'').toLowerCase(),arch=String(architecture||'').toLowerCase();
+  const supportedArchitectures={android:['arm32','arm64','armeabi-v7a','arm64-v8a'],windows:['x86','x64','ia32','x64'],linux:['x64','x86_64']};
+  if(!supportedArchitectures[platform] || !supportedArchitectures[platform].includes(arch)) throw new Error('Unsupported performance target platform/architecture: '+platform+' / '+arch);
+  if(platform==='android') throw new Error('Android Minecraft runtime and renderer are not connected yet. Automatic Sodium/mod installation is disabled on Android until Fabric/Quilt gameplay is supported.');
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ''))) throw new Error('A stable Minecraft game version is required');
   const normalizedLoader=String(loader || '').toLowerCase();
   if (!['fabric','quilt','forge','neoforge'].includes(normalizedLoader)) throw new Error('Performance mods are not available for this loader');
@@ -38,5 +42,5 @@ export async function resolvePerformanceInstallPlan({gameVersion,loader,selected
   for(const item of resolved.values())if(incompatibleProjects.has(item.projectId))throw new Error('Selected performance mods declare an incompatible dependency: '+item.name);
   const files=[...resolved.values()], names=new Set();
   for(const file of files){if(names.has(file.filename)) throw new Error('Two selected mods use the same filename: '+file.filename);names.add(file.filename);}
-  return {gameVersion,loader:normalizedLoader,files,totalBytes:files.reduce((n,f)=>n+f.size,0),projectCount:files.length,requiresConfirmation:true,verifiedBy:'Modrinth SHA-512 metadata'};
+  return {gameVersion,loader:normalizedLoader,targetPlatform:platform,architecture:arch,files,totalBytes:files.reduce((n,f)=>n+f.size,0),projectCount:files.length,requiresConfirmation:true,verifiedBy:'Modrinth SHA-512 metadata'};
 }
