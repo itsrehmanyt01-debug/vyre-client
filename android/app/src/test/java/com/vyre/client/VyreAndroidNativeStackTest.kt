@@ -26,7 +26,7 @@ class VyreAndroidNativeStackTest {
         val profile = VyreAndroidNativeStack.resolve("26.3")
         assertEquals(VyreAndroidNativeStack.WindowBackend.SDL3, profile.windowBackend)
         assertTrue(profile.requiredLibraries.contains("SDL3"))
-        assertTrue(profile.requiredLibraries.contains("lwjgl_sdl"))
+        assertFalse(profile.requiredLibraries.contains("lwjgl_sdl"))
         assertFalse(profile.requiredLibraries.contains("glfw"))
     }
 
