@@ -48,6 +48,7 @@ jobs:
               '-B "$WORK/android"': '-B "$WORK/android-${abi}"',
               '-DANDROID_ABI=arm64-v8a': '-DANDROID_ABI="$abi"',
               'cmake --build "$WORK/android"': 'cmake --build "$WORK/android-${abi}"',
+              'local so="$WORK/android/libSDL3.so"': 'local so="$WORK/android-${abi}/libSDL3.so"',
               'case "$(file "$so")" in *aarch64*) ;; *) echo "  ✗ aarch64 가 아닙니다"; return 1 ;; esac':
                   'case "$abi:$(file "$so")" in arm64-v8a:*aarch64*|armeabi-v7a:*ARM*) ;; *) echo "  ✗ Android ABI mismatch: $abi"; return 1 ;; esac',
               '"$ROOT/Runtime/SDL3/android/arm64-v8a"': '"$ROOT/Runtime/SDL3/android/$abi"',
