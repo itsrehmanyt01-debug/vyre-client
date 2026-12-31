@@ -8,120 +8,107 @@ import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 
-/**
- * Inspects Android-packaged JNI libraries before a game backend is allowed to
- * load them. This is deliberately not a substitute for shipping a tested,
- * Android-compatible LWJGL build: the repository currently contains no JNI
- * binaries, so readiness remains false until matching libraries are packaged.
- */
+/** Inspects Android-packaged JNI libraries before a game backend is allowed to load them. */
 internal class VyreAndroidNativeRuntime(private val context: Context) {
-
     private val libraryDirectory = File(context.applicationInfo.nativeLibraryDir).canonicalFile
 
-    fun diagnostics(): JSONObject {
+    fun diagnostics(versionId: String? = null): JSONObject {
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
-        val selectedAbi = supportedAbis.firstOrNull { abi -> abi in VyreElfInspector.supportedAbis }
+        val selectedAbi = supportedAbis.firstOrNull { it in VyreElfInspector.supportedAbis }
+        val files = libraryDirectory.listFiles()?.filter { it.isFile && it.name.endsWith(".so") }
+            ?.sortedBy { it.name }.orEmpty()
         val libraries = JSONArray()
-        val files = libraryDirectory.listFiles()
-            ?.filter { it.isFile && it.name.endsWith(".so") }
-            ?.sortedBy { it.name }
-            .orEmpty()
-
         files.forEach { file ->
             val elf = VyreElfInspector.inspect(file, selectedAbi)
-            libraries.put(JSONObject()
-                .put("name", file.name)
-                .put("sizeBytes", file.length())
-                .put("elfValid", elf != null)
-                .put("elfBits", elf?.bits ?: 0)
-                .put("elfMachine", elf?.machine ?: 0)
-                .put("abiCompatible", elf?.compatible == true))
+            libraries.put(JSONObject().put("name", file.name).put("sizeBytes", file.length())
+                .put("elfValid", elf != null).put("elfBits", elf?.bits ?: 0)
+                .put("elfMachine", elf?.machine ?: 0).put("abiCompatible", elf?.compatible == true))
         }
 
-        val validCount = files.count { VyreElfInspector.inspect(it, selectedAbi)?.compatible == true }
-        // The upstream LWJGL Android build's GLFW stub is link-time-only.
-        // A real GLFW implementation must also be packaged for runtime.
-        val requiredStack = listOf("libglfw.so", "liblwjgl.so", "liblwjgl_opengl.so")
+        val profile = versionId?.let(VyreAndroidNativeStack::resolve)
+        val requiredStack = profile?.requiredLibraries.orEmpty().sorted().map { "lib$it.so" }
         val packagedNames = files.map { it.name }.toSet()
         val missingStack = requiredStack.filterNot { it in packagedNames }
-        val stackAbiCompatible = requiredStack.all { name ->
-            val file = File(libraryDirectory, name)
+        val stackAbiCompatible = profile != null && profile.loadOrder.all { name ->
+            val file = File(libraryDirectory, "lib$name.so")
             file.isFile && VyreElfInspector.inspect(file, selectedAbi)?.compatible == true
         }
-        val nativeLibrariesReady = selectedAbi != null && missingStack.isEmpty() && stackAbiCompatible
+        val nativeLibrariesReady = profile != null &&
+            profile.windowBackend != VyreAndroidNativeStack.WindowBackend.UNSUPPORTED &&
+            selectedAbi != null && missingStack.isEmpty() && stackAbiCompatible
+
+        val reason = when {
+            versionId.isNullOrBlank() -> "Select a Minecraft version to resolve its Android native window stack"
+            profile == null || profile.windowBackend == VyreAndroidNativeStack.WindowBackend.UNSUPPORTED ->
+                "This Minecraft version has no configured Android native window profile"
+            selectedAbi == null -> "No supported Android ABI was detected"
+            missingStack.isNotEmpty() -> "Missing " + profile.windowBackend.name + " runtime libraries: " + missingStack.joinToString()
+            !stackAbiCompatible -> "The native window/LWJGL stack does not match this device ABI"
+            else -> "Native files passed ABI checks; JNI API compatibility, window lifecycle, input delivery, and real gameplay still need validation"
+        }
+
         return JSONObject()
             .put("process64Bit", Process.is64Bit())
             .put("supportedAbis", JSONArray(supportedAbis))
             .put("selectedAbi", selectedAbi ?: JSONObject.NULL)
             .put("libraryDirectoryExists", libraryDirectory.isDirectory)
             .put("packagedLibraryCount", files.size)
-            .put("abiCompatibleLibraryCount", validCount)
-            .put("requiredLwjglStack", JSONArray(requiredStack))
-            .put("missingLwjglLibraries", JSONArray(missingStack))
+            .put("abiCompatibleLibraryCount", files.count { VyreElfInspector.inspect(it, selectedAbi)?.compatible == true })
+            .put("minecraftVersion", versionId ?: JSONObject.NULL)
+            .put("windowBackend", profile?.windowBackend?.name ?: JSONObject.NULL)
+            .put("lwjglMajor", profile?.lwjglMajor ?: 0)
+            .put("requiredNativeStack", JSONArray(requiredStack))
+            .put("missingNativeLibraries", JSONArray(missingStack))
             .put("nativeLibrariesReady", nativeLibrariesReady)
-            .put("libraries", libraries)
-            // Matching .so files alone do not prove Minecraft can launch.
+            // Never mark gameplay ready from file checks alone.
             .put("nativeRuntimeReady", false)
-            .put("readinessReason", when {
-                selectedAbi == null -> "No supported Android ABI was detected"
-                missingStack.isNotEmpty() -> "Missing Android runtime libraries: " + missingStack.joinToString()
-                !stackAbiCompatible -> "The LWJGL/GLFW runtime stack does not match this device ABI"
-                else -> "Native libraries passed ABI checks; VYRE's Android Java bridge and Minecraft renderer still require integration and device tests"
-            })
+            .put("readinessReason", reason)
+            .put("libraries", libraries)
             .put("supportedAbiTargets", JSONArray(VyreElfInspector.supportedAbis))
     }
 
-    /**
-     * Loads only an explicitly named library from the app's private native
-     * library directory after ELF and ABI validation. Call on engine startup,
-     * never from a WebView or user-provided path.
-     */
+    /** Loads an explicitly named, app-private library after ELF/ABI validation. */
     fun loadPackagedLibrary(libraryName: String) {
         require(libraryName.matches(Regex("[A-Za-z0-9_]{1,80}"))) { "Invalid native library name" }
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it in VyreElfInspector.supportedAbis }
             ?: throw IllegalStateException("Unsupported Android CPU architecture")
-        val file = File(libraryDirectory, "lib$libraryName.so").canonicalFile
-        require(file.parentFile == libraryDirectory && file.isFile) {
-            "Required Android native library is not packaged"
-        }
-        val elf = VyreElfInspector.inspect(file, abi)
-            ?: throw IllegalStateException("Native library has an invalid ELF header or incompatible ABI")
-        require(elf.compatible) { "Native library ABI does not match this Android process" }
-        System.load(file.absolutePath)
+        loadValidated(libraryName, abi)
     }
 
     /**
-     * Loads GLFW before LWJGL and its OpenGL binding. Call only from game
-     * startup after all three ABI-matched Android libraries are packaged.
+     * Loads the selected version's native stack. GLFW builds must include a real
+     * Android libglfw.so as well as LWJGL's liblwjgl_glfw.so. Minecraft 26.3+
+     * uses SDL3 rather than GLFW.
      */
-    fun loadLwjglStack() {
+    fun loadLwjglStack(versionId: String) {
+        val profile = VyreAndroidNativeStack.resolve(versionId)
+        require(profile.windowBackend != VyreAndroidNativeStack.WindowBackend.UNSUPPORTED) {
+            "No Android native window backend is configured for Minecraft $versionId"
+        }
         val abi = Build.SUPPORTED_ABIS.firstOrNull { it in VyreElfInspector.supportedAbis }
             ?: throw IllegalStateException("Unsupported Android CPU architecture")
-        listOf("glfw", "lwjgl", "lwjgl_opengl").forEach { name ->
-            val file = File(libraryDirectory, "lib$name.so").canonicalFile
-            require(file.parentFile == libraryDirectory && file.isFile) {
-                "Required Android native library is not packaged: lib$name.so"
-            }
-            val elf = VyreElfInspector.inspect(file, abi)
-                ?: throw IllegalStateException("Invalid or incompatible Android native library: lib$name.so")
-            require(elf.compatible) { "Native library ABI mismatch: lib$name.so" }
-            System.load(file.absolutePath)
-        }
+        profile.loadOrder.forEach { name -> loadValidated(name, abi) }
     }
 
+    private fun loadValidated(libraryName: String, abi: String) {
+        val file = File(libraryDirectory, "lib$libraryName.so").canonicalFile
+        require(file.parentFile == libraryDirectory && file.isFile) {
+            "Required Android native library is not packaged: lib$libraryName.so"
+        }
+        val elf = VyreElfInspector.inspect(file, abi)
+            ?: throw IllegalStateException("Invalid or incompatible Android native library: lib$libraryName.so")
+        require(elf.compatible) { "Native library ABI mismatch: lib$libraryName.so" }
+        System.load(file.absolutePath)
+    }
 }
 
 /** Strict, side-effect-free ELF shared-object header validation for Android JNI payloads. */
 internal object VyreElfInspector {
     data class ElfInfo(val bits: Int, val machine: Int, val compatible: Boolean)
-
     val supportedAbis: Set<String> get() = abiMachines.keys
 
     private val abiMachines = mapOf(
-        "arm64-v8a" to 183,
-        "armeabi-v7a" to 40,
-        "x86_64" to 62,
-        "x86" to 3
+        "arm64-v8a" to 183, "armeabi-v7a" to 40, "x86_64" to 62, "x86" to 3
     )
 
     fun inspect(file: File, abi: String?): ElfInfo? {
@@ -156,7 +143,7 @@ internal object VyreElfInspector {
                 val type = readU16()
                 val machine = readU16()
                 val version = readU32()
-                if (type != 3 || version != 1L) return null // ET_DYN and current ELF version only
+                if (type != 3 || version != 1L) return null
                 val expected = abiMachines[abi] ?: return null
                 val expectedBits = if (abi == "arm64-v8a" || abi == "x86_64") 64 else 32
                 ElfInfo(bits, machine, bits == expectedBits && machine == expected)
