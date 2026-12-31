@@ -73,9 +73,12 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_vyre_client_VyreAndroidWindowBridge_nativeQueueInput(
     JNIEnv* /* env */, jobject /* instance */, jint kind, jint code,
     jint action, jlong timestamp_nanos) {
-    if ((kind != 1 && kind != 2) || action < 0 || action > 1) return;
-    if ((kind == 1 && (code < 32 || code > 348)) ||
-        (kind == 2 && (code < 0 || code > 7))) return;
+    if (kind < 1 || kind > 4) return;
+    if ((kind == 1 && (code < 32 || code > 348 || action < 0 || action > 1)) ||
+        (kind == 2 && (code < 0 || code > 7 || action < 0 || action > 1)) ||
+        ((kind == 3 || kind == 4) &&
+         (code < -10000000 || code > 10000000 ||
+          action < -10000000 || action > 10000000))) return;
 
     std::lock_guard<std::mutex> lock(input_mutex);
     if (input_events.size() >= kMaxInputEvents) input_events.pop_front();
