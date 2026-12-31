@@ -118,19 +118,16 @@ internal object VyreUniversalRenderer {
     }
 
     private fun parseVersion(value: String): Version? {
-        // Parse numeric core, prerelease, and build metadata independently.
-        // Minecraft 1.x versions and future major versions share this parser.
+        // Minecraft IDs use major.minor[.patch], optionally followed by
+        // prerelease and build metadata. Keep the numeric core unambiguous.
         val match = Regex(
-            """^(?:1\.(\d+)(?:\.(\d+))?|(\d+)(?:\.(\d+))?(?:\.(\d+))?)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$"""
+            """^(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$"""
         ).matchEntire(value) ?: return null
 
-        val isMinecraftOne = value.startsWith("1.")
-        val major = if (isMinecraftOne) 1 else match.groupValues[3].toIntOrNull() ?: return null
-        val minor = (if (isMinecraftOne) match.groupValues[1] else match.groupValues[4])
-            .takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
-        val patch = (if (isMinecraftOne) match.groupValues[2] else match.groupValues[5])
-            .takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
-        val prerelease = match.groupValues[6].ifBlank { null }
+        val major = match.groupValues[1].toIntOrNull() ?: return null
+        val minor = match.groupValues[2].toIntOrNull() ?: return null
+        val patch = match.groupValues[3].ifBlank { "0" }.toIntOrNull() ?: return null
+        val prerelease = match.groupValues[4].ifBlank { null }
         return Version(major, minor, patch, prerelease)
     }
 }
