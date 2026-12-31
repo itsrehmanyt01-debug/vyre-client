@@ -174,7 +174,7 @@ export async function setManagedModEnabled({instanceDirectory,filename,enabled}=
   if(dirInfo.isSymbolicLink()||!dirInfo.isDirectory()) throw new Error('Mods directory is unsafe');
   const isDisabled=filename.toLowerCase().endsWith('.jar.disabled');
   if(enabled===!isDisabled) return {changed:false,filename,enabled};
-  const sourceName=enabled?filename.replace(/\\.disabled$/i,''):filename;
+  const sourceName=enabled?filename.replace(/\.disabled$/i,''):filename;
   const targetName=enabled?sourceName:sourceName+'.disabled';
   const source=path.join(directory,sourceName),target=path.join(directory,targetName);
   const info=await lstat(source);
