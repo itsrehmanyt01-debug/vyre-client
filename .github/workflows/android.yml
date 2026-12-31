@@ -41,7 +41,12 @@ jobs:
           set -euo pipefail
           echo "NDK root: $ANDROID_NDK_HOME"
           ls -la "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" || true
-          find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 4 -name clang -type f -o -name clang -type l 2>/dev/null | head -40
+          CLANG="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang"
+          ls -l "$CLANG" "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang++" || true
+          file "$CLANG" || true
+          test -x "$CLANG" && echo "clang executable: yes" || echo "clang executable: NO"
+          "$CLANG" --version || true
+          find -L "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64" -maxdepth 3 -name clang -print 2>/dev/null | head -20
           echo "Host: $(uname -s)-$(uname -m)"
           find "$ANDROID_NDK_HOME" -maxdepth 4 -type d -name 'darwin-*' -print | head -20
       - name: Patch pinned native builders for both Android ARM ABIs
