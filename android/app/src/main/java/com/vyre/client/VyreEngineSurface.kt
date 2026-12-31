@@ -31,6 +31,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     @Volatile private var maxTextureUnits = 0
     private val renderedFrames = AtomicLong(0)
     private val nativeRuntime = VyreAndroidNativeRuntime(context)
+    private val nativeWindowBridge = VyreAndroidWindowBridge()
     private val rendererHost = VyreRendererHost()
 
     /** Selects a version for adapter routing; calls are marshalled onto the GL thread. */
@@ -57,6 +58,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         .put("minecraftRendererIntegrated", rendererHost.diagnostics().optBoolean("minecraftRenderingIntegrated"))
         .put("rendererHost", rendererHost.diagnostics())
         .put("nativeRuntime", nativeRuntime.diagnostics())
+        .put("nativeWindow", nativeWindowBridge.diagnostics())
         .put("rendererSelfTestPassed", surfaceReady && programReady())
         .put("vsync", "platform EGL swap pacing")
     private fun programReady(): Boolean = surfaceReady && glRenderer.isNotBlank() && glVersion.isNotBlank()
@@ -64,6 +66,24 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     init {
         setEGLContextClientVersion(2)
         preserveEGLContextOnPause = false
+        holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                nativeWindowBridge.onSurfaceCreated(holder.surface)
+            }
+
+            override fun surfaceChanged(
+                holder: android.view.SurfaceHolder,
+                format: Int,
+                width: Int,
+                height: Int
+            ) {
+                nativeWindowBridge.onSurfaceChanged(width, height)
+            }
+
+            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                nativeWindowBridge.onSurfaceDestroyed()
+            }
+        })
         setRenderer(VyrePreviewRenderer())
         renderMode = RENDERMODE_CONTINUOUSLY
         isFocusable = true
