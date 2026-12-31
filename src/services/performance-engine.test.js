@@ -19,3 +19,14 @@ test('rejects nested or hidden mod filenames before download',async()=>{
  const unsafe=version('unsafe-v','unsafe',{files:[file('../escape.jar')]});
  await assert.rejects(()=>resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',selectedProjects:[{slug:'unsafe',name:'Unsafe'}],getProjectVersions:async()=>[unsafe],getVersion:async()=>null}),/unsafe or unverifiable/);
 });
+
+test('rejects Android mod installation until the Android game runtime is connected',async()=>{
+ await assert.rejects(()=>resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',targetPlatform:'android',architecture:'arm64',selectedProjects:[{slug:'sodium',name:'Sodium'}],getProjectVersions:async()=>[version('sodium-v','sodium')],getVersion:async()=>null}),/Android Minecraft runtime and renderer are not connected/);
+});
+test('rejects unsupported platform and architecture combinations',async()=>{
+ await assert.rejects(()=>resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',targetPlatform:'windows',architecture:'arm64',selectedProjects:[{slug:'sodium',name:'Sodium'}],getProjectVersions:async()=>[version('sodium-v','sodium')],getVersion:async()=>null}),/Unsupported performance target/);
+});
+test('includes target platform and architecture in verified desktop plans',async()=>{
+ const plan=await resolvePerformanceInstallPlan({gameVersion:'1.20.1',loader:'fabric',targetPlatform:'linux',architecture:'x64',selectedProjects:[{slug:'sodium',name:'Sodium'}],getProjectVersions:async()=>[version('sodium-v','sodium')],getVersion:async()=>null});
+ assert.equal(plan.targetPlatform,'linux');assert.equal(plan.architecture,'x64');
+});
