@@ -57,6 +57,7 @@ jobs:
               if old not in source:
                   raise SystemExit(f"SDL builder patch anchor missing: {old}")
               source = source.replace(old, new, 1)
+          source = source.replace("Runtime/SDL3/android/arm64-v8a", "Runtime/SDL3/android/$abi")
           sdl.write_text(source)
 
           lwjgl = Path("Scripts/build-lwjgl-natives-android.sh")
@@ -79,6 +80,7 @@ jobs:
               if old not in source:
                   raise SystemExit(f"LWJGL builder patch anchor missing: {old}")
               source = source.replace(old, new, 1)
+          source = source.replace("ACLOCAL_PATH=/opt/homebrew/share/aclocal", 'ACLOCAL_PATH="$(brew --prefix)/share/aclocal"')
           lwjgl.write_text(source)
           PY
       - name: Build Android SDL3 and LWJGL 3.4.3 natives
@@ -135,7 +137,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: vyre-android-arm32-arm64-game-natives
-          path: android/app/src/main/jniLibs/arm64-v8a
+          path: android/app/src/main/jniLibs
       - uses: actions/setup-node@v4
         with:
           node-version: 20
