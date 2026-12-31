@@ -47,7 +47,8 @@ $('#play-btn').onclick=async()=>{try{if(!['Vanilla','Fabric','Quilt','NeoForge']
 function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span class="eyebrow">${k}</span><h3>${h}</h3></div></div><article class="panel notice-panel"><p>${d}</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function mods(){
- work.innerHTML=`<div class="section-head"><div><span class="eyebrow">MODRINTH CATALOG</span><h3>Mods, modpacks, shaders & resource packs</h3></div><span class="coming">LIVE SEARCH</span></div>
+ work.innerHTML=`<div class="section-head"><div><span class="eyebrow">VYRE CONTENT CENTER</span><h3>Discover Minecraft content</h3></div><div class="content-tabs"><button class="content-tab active" id="content-download-tab">↓ DOWNLOAD</button><button class="content-tab" id="content-library-tab">▣ MY DOWNLOADS</button></div></div>
+ <div id="content-download-view">
  <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
  <p class="subnote">${window.vyreAndroid?'Android: .mrpack required mods and client configs can be imported into app storage. Minecraft Java runtime and Play support are still in development.':'Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup.'} Forge/NeoForge packs remain Coming Soon.</p>
  <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>
@@ -218,6 +219,32 @@ async function mods(){
   finally{btn.disabled=false;btn.textContent='SEARCH';}
  }
  btn.onclick=run;q.onkeydown=event=>{if(event.key==='Enter')run();};run();
+ $('#content-download-tab').onclick=()=>{ $('#content-download-tab').classList.add('active');$('#content-library-tab').classList.remove('active');$('#content-download-view').hidden=false;$('#content-library-view')?.remove(); };
+ $('#content-library-tab').onclick=()=>{ $('#content-download-tab').classList.remove('active');$('#content-library-tab').classList.add('active');$('#content-download-view').hidden=true;let view=$('#content-library-view');if(!view){view=document.createElement('div');view.id='content-library-view';$('#content-download-view').after(view);}modsLibrary(view);};
+}
+async function modsLibrary(container){
+ container.innerHTML=`<div class="library-toolbar"><input id="library-search" placeholder="Search downloaded files…"><select id="library-type"><option value="mods">Mods</option><option value="resourcepacks">Resource Packs</option><option value="shaderpacks">Shaders</option><option value="modpacks">Modpacks</option></select><button class="secondary" id="library-refresh">↻ REFRESH</button></div><div class="library-list" id="library-list"><article class="panel">Loading files…</article></div><p class="subnote" id="library-note">Installed files are read from this device's VYRE instance storage.</p>`;
+ const list=$('#library-list'),type=$('#library-type'),search=$('#library-search'),noteText=$('#library-note');
+ const callAndroid=(method,args)=>new Promise((resolve,reject)=>{const id='lib-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);window.__vyreAndroidPending=window.__vyreAndroidPending||{};window.__vyreAndroidPending[id]={resolve,reject};window.__vyreAndroidResolve=(key,payload)=>{const pending=window.__vyreAndroidPending?.[key];if(!pending)return;delete window.__vyreAndroidPending[key];if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}else pending.reject(new Error(payload?.value||'Native content operation failed'));};window.vyreAndroid[method](...args,id);});
+ async function load(){
+  list.innerHTML='<article class="panel">Reading installed files…</article>';
+  try{
+   let rows=[];
+   if(window.vyreAndroid&&typeof window.vyreAndroid.listInstalledContent==='function'){
+    const result=await callAndroid('listInstalledContent',[type.value]);rows=result.files||[];
+    const q=search.value.trim().toLowerCase(),filtered=rows.filter(x=>x.filename.toLowerCase().includes(q));
+    list.innerHTML=filtered.length?filtered.map(x=>`<article class="library-row"><div class="library-file-icon">${type.value==='mods'?'✣':type.value==='modpacks'?'▦':type.value==='shaderpacks'?'◉':'▧'}</div><div class="library-file-copy"><b>${esc(x.filename.replace(/\\.disabled$/i,''))}</b><small>${(x.size/1024/1024).toFixed(2)} MB · ${x.enabled?'Enabled':'Disabled'}</small></div>${type.value==='mods'?`<label class="library-toggle"><input type="checkbox" class="mod-enabled" data-file="${esc(x.filename)}" ${x.enabled?'checked':''}><span>${x.enabled?'ON':'OFF'}</span></label>`:''}<button class="library-info" data-file="${esc(x.filename)}" aria-label="File information">ⓘ</button></article>`).join(''):'<article class="panel">No downloaded files in this folder yet.</article>';
+    list.querySelectorAll('.mod-enabled').forEach(input=>input.onchange=async()=>{input.disabled=true;try{await callAndroid('setModEnabled',[input.dataset.file,input.checked]);note(input.checked?'Mod enabled':'Mod disabled');await load();}catch(error){input.checked=!input.checked;note(error.message);input.disabled=false;}});
+    list.querySelectorAll('.library-info').forEach(button=>button.onclick=()=>note(button.dataset.file));
+    noteText.textContent='Android private storage · '+rows.length+' file(s) in '+type.value+'. Mods can be enabled or disabled without deleting them.';
+   }else if(window.vyreNative&&typeof window.vyreNative.listInstalledContent==='function'){
+    const result=await window.vyreNative.listInstalledContent({instanceId:'default',targetDirectory:type.value});rows=result.files||[];
+    list.innerHTML=rows.length?rows.map(x=>`<article class="library-row"><div class="library-file-icon">✣</div><div class="library-file-copy"><b>${esc(x.filename)}</b><small>${x.enabled?'Enabled':'Disabled'}</small></div><label class="library-toggle"><input type="checkbox" class="mod-enabled" data-file="${esc(x.filename)}" ${x.enabled?'checked':''}><span>${x.enabled?'ON':'OFF'}</span></label></article>`).join(''):'<article class="panel">No downloaded files yet.</article>';
+    list.querySelectorAll('.mod-enabled').forEach(input=>input.onchange=async()=>{input.disabled=true;try{await window.vyreNative.setModEnabled({instanceId:'default',filename:input.dataset.file,enabled:input.checked});await load();}catch(error){note(error.message);input.disabled=false;}});
+   }else{list.innerHTML='<article class="panel">Installed-file management needs the updated native VYRE build. Your downloaded files have not been changed.</article>';}
+  }catch(error){list.innerHTML='<article class="panel error-panel">'+esc(error.message)+'</article>';}
+ }
+ type.onchange=load;search.oninput=load;$('#library-refresh').onclick=load;await load();
 }
 async function curseforge(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">CURSEFORGE CATALOG</span><h3>Explore Minecraft projects</h3></div><span class="coming">${CURSEFORGE_PROXY_CONFIGURED?'PROXY URL SET':'PROXY REQUIRED'}</span></div>
