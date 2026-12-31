@@ -73,7 +73,7 @@ internal object VyreControlLayoutValidator {
     }
 }
 
-internal class VyreInputBridge {
+internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit)? = null) {
     private val queue = ArrayBlockingQueue<VyreInputEvent>(2048)
     private val sequence = AtomicLong(0)
     private val dropped = AtomicLong(0)
@@ -172,6 +172,7 @@ internal class VyreInputBridge {
             queue.offer(event)
         }
         sequence.incrementAndGet()
+        nativeSink?.invoke(event)
     }
 }
 
