@@ -46,10 +46,6 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeResizeSurface(
     std::lock_guard<std::mutex> lock(window_mutex);
     if (active_window == nullptr) return JNI_FALSE;
 
-    const int result = ANativeWindow_setBuffersGeometry(
-        active_window, width, height, 0);
-    if (result != 0) return JNI_FALSE;
-
     surface_width = width;
     surface_height = height;
     return JNI_TRUE;
