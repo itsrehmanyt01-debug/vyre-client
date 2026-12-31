@@ -21,6 +21,7 @@ internal class VyreRendererHost {
     private var frameNumber = 0L
     private var lastFailure: String? = null
 
+    @Synchronized
     fun selectMinecraftVersion(versionId: String?) {
         targetVersionId = versionId?.takeIf { it.isNotBlank() }
         releaseAdapter()
@@ -28,8 +29,11 @@ internal class VyreRendererHost {
         attachValidatedAdapter()
     }
 
+    @Synchronized
     fun onContextCreated(glVersion: String, extensions: String) {
-        releaseAdapter()
+        // EGL has already replaced the old context; discard context-bound adapter state.
+        activeAdapter = null
+        context = null
         val parsedGl = Regex("OpenGL ES ([0-9]+)(?:\\.([0-9]+))?")
             .find(glVersion)
         val major = parsedGl?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -44,6 +48,7 @@ internal class VyreRendererHost {
         attachValidatedAdapter()
     }
 
+    @Synchronized
     fun onSurfaceChanged(width: Int, height: Int) {
         this.width = width.coerceAtLeast(0)
         this.height = height.coerceAtLeast(0)
@@ -54,6 +59,7 @@ internal class VyreRendererHost {
         }
     }
 
+    @Synchronized
     fun renderFrame(partialTick: Float = 0f) {
         val adapter = activeAdapter ?: return
         try {
@@ -70,6 +76,7 @@ internal class VyreRendererHost {
         }
     }
 
+    @Synchronized
     fun diagnostics(): JSONObject {
         val versionId = targetVersionId
         val profile = versionId?.let(VyreUniversalRenderer::resolve)
