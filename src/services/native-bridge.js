@@ -255,12 +255,29 @@ export async function uninstallPerformanceModsWithNativeHost({instanceId,targetD
 
 /** Apply a version-aware Vanilla options profile to a managed desktop instance. */
 export async function applyVanillaPerformanceWithNativeHost({ instanceId, settings } = {}) {
+  if (typeof instanceId !== 'string' || instanceId !== 'default' || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new Error('A valid default instance and Vanilla settings profile are required');
+  }
+  if (typeof window !== 'undefined' && window.vyreAndroid && typeof window.vyreAndroid.applyAndroidPerformanceSettings === 'function') {
+    const callbackId = 'ram-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+    return new Promise((resolve, reject) => {
+      window.__vyreAndroidPending = window.__vyreAndroidPending || {};
+      window.__vyreAndroidPending[callbackId] = { resolve, reject };
+      window.__vyreAndroidResolve = (id, payload) => {
+        const pending = window.__vyreAndroidPending?.[id];
+        if (!pending) return;
+        delete window.__vyreAndroidPending[id];
+        if (payload?.success) {
+          try { pending.resolve(JSON.parse(payload.value)); }
+          catch (error) { pending.reject(error); }
+        } else pending.reject(new Error(payload?.value || 'Android graphics settings could not be saved'));
+      };
+      window.vyreAndroid.applyAndroidPerformanceSettings(JSON.stringify(settings), callbackId);
+    });
+  }
   const bridge = getNativeBridge();
   if (!bridge || typeof bridge.applyVanillaPerformance !== 'function') {
-    throw new Error('Vanilla performance settings are available only in a supported VYRE desktop build.');
-  }
-  if (typeof instanceId !== 'string' || !instanceId || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
-    throw new Error('A valid instance and Vanilla settings profile are required');
+    throw new Error('Vanilla performance settings require a supported VYRE native app build.');
   }
   return bridge.applyVanillaPerformance({ instanceId, settings });
 }
