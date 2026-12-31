@@ -41,7 +41,26 @@ internal class VyreAndroidWindowBridge {
         }
     }
 
-    /** Polls one event as [kind, code, action, timestampNanos]. */
+    /** Mouse coordinates are packed as signed thousandths of a pixel in code/action. */
+    fun enqueuePointerMotion(x: Float, y: Float) {
+        if (!libraryLoaded || !x.isFinite() || !y.isFinite()) return
+        val px = (x.coerceIn(-10000f, 10000f) * 1000f).toInt()
+        val py = (y.coerceIn(-10000f, 10000f) * 1000f).toInt()
+        try { nativeQueueInput(3, px, py, System.nanoTime()) }
+        catch (_: UnsatisfiedLinkError) { failure = "Native pointer-motion entry point is unavailable" }
+    }
+
+    /** Scroll deltas are packed as signed thousandths in code/action. */
+    fun enqueueScroll(horizontal: Float, vertical: Float) {
+        if (!libraryLoaded || !horizontal.isFinite() || !vertical.isFinite()) return
+        val hx = (horizontal.coerceIn(-1000f, 1000f) * 1000f).toInt()
+        val vy = (vertical.coerceIn(-1000f, 1000f) * 1000f).toInt()
+        if (hx == 0 && vy == 0) return
+        try { nativeQueueInput(4, hx, vy, System.nanoTime()) }
+        catch (_: UnsatisfiedLinkError) { failure = "Native scroll entry point is unavailable" }
+    }
+
+    /** Polls one event as [kind, code, action, timestampNanos]. Kinds 3/4 carry packed X/Y or H/V. */
     fun pollInputEvent(): LongArray? {
         if (!libraryLoaded) return null
         return try { nativePollInput() } catch (_: UnsatisfiedLinkError) { null }
