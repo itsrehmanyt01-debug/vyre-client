@@ -37,7 +37,8 @@ class MainActivity : Activity() {
     private lateinit var displayController: VyreAndroidDisplayController
     private var previewActive = false
     @Volatile private var selectedMinecraftVersion: String? = null
-    internal val vyreInputBridge = VyreInputBridge()
+    private val nativeWindowBridge = VyreAndroidWindowBridge()
+    internal val vyreInputBridge = VyreInputBridge { event -> nativeWindowBridge.enqueueInput(event) }
     private val engineCore = VyreEngineCore(vyreInputBridge)
     private var inputOverlay: VyreInputOverlayView? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -198,7 +199,8 @@ class MainActivity : Activity() {
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
             .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
-            .put("nativeWindowBridge", true).put("glfwRuntime", false).put("lwjglRuntime", false)
+            .put("nativeWindowBridge", true).put("nativeInputQueue", true)
+            .put("glfwRuntime", false).put("lwjglRuntime", false)
             .put("minecraftInputConnected", false).put("hardwareKeyboardInput", true).put("androidGameRuntime", false).put("renderingBridge", false)
             .put("gameFiles", true).put("androidGameFileInstall", true).put("launchBootstrap", true)
             .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
@@ -279,7 +281,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun getAndroidInputDiagnostics(): String = JSONObject().put("input", vyreInputBridge.diagnostics()).put("engine", engineCore.diagnostics()).toString()
+        fun getAndroidInputDiagnostics(): String = JSONObject().put("input", vyreInputBridge.diagnostics())
+            .put("nativeWindow", nativeWindowBridge.diagnostics())
+            .put("nativeInputSample", nativeWindowBridge.pollInputEvent()?.let { org.json.JSONArray(it.toList()) } ?: JSONObject.NULL)
+            .put("engine", engineCore.diagnostics()).toString()
 
         @JavascriptInterface
         fun getAndroidRuntimeEnvironment(): String {
@@ -401,7 +406,7 @@ class MainActivity : Activity() {
         runOnUiThread {
             try {
                 val layout = VyreControlLayoutValidator.parse(layoutJson)
-                val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
+                val surface = engineSurface ?: VyreEngineSurface(this@MainActivity, nativeWindowBridge).also { engineSurface = it }
                 selectedMinecraftVersion?.let(surface::selectMinecraftVersion)
                 displayController.enterGameDisplay(landscape = true)
                 previewActive = true
