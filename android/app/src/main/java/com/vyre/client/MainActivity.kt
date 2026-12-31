@@ -396,6 +396,25 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun installMinecraftVersionWithLoader(versionId: String, loader: String, loaderVersion: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            if (loader !in setOf("Vanilla", "Fabric", "Quilt")) {
+                dispatch(callbackId, false, "Android file provisioning supports Vanilla, Fabric and Quilt only")
+                return
+            }
+            worker.execute {
+                try {
+                    val result = AndroidMinecraftInstaller(filesDir).install(
+                        versionId, loader, loaderVersion.takeIf { it.isNotBlank() }
+                    )
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Minecraft loader installation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun getAndroidJavaRuntimeStatus(callbackId: String) {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             worker.execute {
