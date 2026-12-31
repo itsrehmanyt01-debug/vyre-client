@@ -175,8 +175,10 @@ internal class VyreAndroidGameBootstrap(
         for (i in 0 until list.length()) {
             val lib = list.optJSONObject(i) ?: continue
             if (!rulesAllow(lib.optJSONArray("rules"))) continue
-            val path = lib.optJSONObject("downloads")?.optJSONObject("artifact")?.optString("path")
-                ?.takeIf { it.isNotBlank() } ?: mavenPath(lib.optString("name"))
+            val artifact = lib.optJSONObject("downloads")?.optJSONObject("artifact")
+            if (artifact == null && lib.has("natives")) continue
+            val path = artifact?.optString("path")?.takeIf { it.isNotBlank() }
+                ?: mavenPath(lib.optString("name"))
             require(path.isNotBlank()) { "Minecraft library has no resolvable artifact path" }
             val file = File(root, "libraries/" + path).canonicalFile
             val libRoot = File(root, "libraries").canonicalFile
