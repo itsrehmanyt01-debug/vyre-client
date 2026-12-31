@@ -31,6 +31,12 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     @Volatile private var maxTextureUnits = 0
     private val renderedFrames = AtomicLong(0)
     private val nativeRuntime = VyreAndroidNativeRuntime(context)
+    private val rendererHost = VyreRendererHost()
+
+    /** Selects a version for adapter routing; calls are marshalled onto the GL thread. */
+    fun selectMinecraftVersion(versionId: String?) {
+        queueEvent { rendererHost.selectMinecraftVersion(versionId) }
+    }
 
     fun diagnostics(): JSONObject = JSONObject()
         .put("surfaceReady", surfaceReady)
@@ -48,7 +54,8 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
         .put("gles3Available", glVersion.contains("OpenGL ES 3"))
         .put("renderMode", "continuous")
         .put("backend", "VYRE-ANDROID-GLES2")
-        .put("minecraftRendererIntegrated", false)
+        .put("minecraftRendererIntegrated", rendererHost.diagnostics().optBoolean("minecraftRenderingIntegrated"))
+        .put("rendererHost", rendererHost.diagnostics())
         .put("nativeRuntime", nativeRuntime.diagnostics())
         .put("rendererSelfTestPassed", surfaceReady && programReady())
         .put("vsync", "platform EGL swap pacing")
@@ -77,6 +84,7 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             glVersion = capabilities.version
             glVendor = capabilities.vendor
             glExtensions = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
+            rendererHost.onContextCreated(glVersion, glExtensions)
             maxTextureSize = queryGlLimit(GLES20.GL_MAX_TEXTURE_SIZE)
             maxVertexAttributes = queryGlLimit(GLES20.GL_MAX_VERTEX_ATTRIBS)
             maxTextureUnits = queryGlLimit(GLES20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS)
@@ -118,10 +126,12 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
             surfaceWidth = width.coerceAtLeast(0)
             surfaceHeight = height.coerceAtLeast(0)
             VyreLwjglCompat.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
+            rendererHost.onSurfaceChanged(surfaceWidth, surfaceHeight)
         }
 
         override fun onDrawFrame(gl: GL10?) {
             renderedFrames.incrementAndGet()
+            rendererHost.renderFrame()
             VyreLwjglCompat.glClear(VyreLwjglCompat.GL_COLOR_BUFFER_BIT or VyreLwjglCompat.GL_DEPTH_BUFFER_BIT)
             if (program == 0) return
             VyreLwjglCompat.glUseProgram(program)
