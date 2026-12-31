@@ -34,6 +34,16 @@ jobs:
         with:
           ndk-version: r27c
           local-cache: true
+      - name: Diagnose Android NDK host toolchain
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          echo "NDK root: $ANDROID_NDK_HOME"
+          ls -la "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" || true
+          find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 4 -name clang -type f -o -name clang -type l 2>/dev/null | head -40
+          echo "Host: $(uname -s)-$(uname -m)"
+          find "$ANDROID_NDK_HOME" -maxdepth 4 -type d -name 'darwin-*' -print | head -20
       - name: Patch pinned native builders for both Android ARM ABIs
         working-directory: third_party/FlameLauncher-SDL3
         run: |
