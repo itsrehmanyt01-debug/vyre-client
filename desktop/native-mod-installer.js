@@ -137,3 +137,47 @@ export async function uninstallManagedPerformanceMods({instanceDirectory,targetD
   await writeReceipt(mods,{schema:2,files:remaining});
   return {removed:removed.length,skipped:skipped.length,removedFiles:removed,skippedFiles:skipped};
 }
+
+/** List real files in a VYRE content folder without following symlinks. */
+export async function listInstalledContent({instanceDirectory,targetDirectory='mods'}={}) {
+  if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)) throw new Error('A managed instance directory is required');
+  if(!['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory)) throw new Error('Unsupported content directory');
+  const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
+  if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory()) throw new Error('Minecraft instance must be a real directory');
+  const directory=path.join(root,targetDirectory);
+  let info;try{info=await lstat(directory)}catch(error){if(error.code==='ENOENT')return {targetDirectory,files:[]};throw error}
+  if(info.isSymbolicLink()||!info.isDirectory()) throw new Error('Content directory is unsafe');
+  const {readdir}=await import('node:fs/promises');
+  const names=await readdir(directory),files=[];
+  for(const filename of names){
+    if(filename.startsWith('.')) continue;
+    const file=path.join(directory,filename);
+    let stat;try{stat=await lstat(file)}catch{continue}
+    if(stat.isSymbolicLink()||!stat.isFile()) continue;
+    const disabled=targetDirectory==='mods'&&filename.toLowerCase().endsWith('.jar.disabled');
+    const active=targetDirectory==='mods'&&filename.toLowerCase().endsWith('.jar');
+    if(targetDirectory==='mods'&&!disabled&&!active) continue;
+    files.push({filename,enabled:!disabled,size:stat.size,type:targetDirectory});
+  }
+  files.sort((a,b)=>a.filename.localeCompare(b.filename));
+  return {targetDirectory,files};
+}
+
+/** Toggle one .jar by an atomic same-directory rename; never overwrites another file. */
+export async function setManagedModEnabled({instanceDirectory,filename,enabled}={}) {
+  if(typeof instanceDirectory!=='string'||!path.isAbsolute(instanceDirectory)) throw new Error('A managed instance directory is required');
+  if(typeof filename!=='string'||!(/^[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}\.jar(?:\.disabled)?$/i).test(filename)||typeof enabled!=='boolean') throw new Error('Invalid mod toggle request');
+  const root=path.resolve(instanceDirectory),rootInfo=await lstat(root);
+  if(rootInfo.isSymbolicLink()||!rootInfo.isDirectory()) throw new Error('Minecraft instance must be a real directory');
+  const directory=path.join(root,'mods');
+  let dirInfo;try{dirInfo=await lstat(directory)}catch(error){if(error.code==='ENOENT')throw new Error('Mods directory does not exist');throw error}
+  if(dirInfo.isSymbolicLink()||!dirInfo.isDirectory()) throw new Error('Mods directory is unsafe');
+  const sourceName=enabled?filename.replace(/\.disabled$/i,''):filename.toLowerCase().endsWith('.disabled')?filename:filename+'.disabled';
+  const source=path.join(directory,sourceName),target=path.join(directory,enabled?sourceName:sourceName+'.disabled');
+  const info=await lstat(source);
+  if(info.isSymbolicLink()||!info.isFile()) throw new Error('Mod file is unsafe');
+  if(path.dirname(source)!==directory||path.dirname(target)!==directory) throw new Error('Invalid mod path');
+  try{await lstat(target);throw new Error('A file already exists at the target state')}catch(error){if(error.code!=='ENOENT')throw error}
+  await rename(source,target);
+  return {changed:true,filename:path.basename(target),enabled};
+}
