@@ -17,9 +17,9 @@ class VyreElfInspectorTest {
         bytes[1] = 'E'.code.toByte()
         bytes[2] = 'L'.code.toByte()
         bytes[3] = 'F'.code.toByte()
-        bytes[4] = if (bits == 64) 2 else 1
-        bytes[5] = if (endian == ByteOrder.LITTLE_ENDIAN) 1 else 2
-        bytes[6] = 1
+        bytes[4] = (if (bits == 64) 2 else 1).toByte()
+        bytes[5] = (if (endian == ByteOrder.LITTLE_ENDIAN) 1 else 2).toByte()
+        bytes[6] = 1.toByte()
         ByteBuffer.wrap(bytes).order(endian).apply {
             position(16)
             putShort(type.toShort())
