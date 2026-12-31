@@ -66,6 +66,17 @@ internal class VyreAndroidGameBootstrap(
             ?.takeIf { it > 0 } ?: fallbackJavaMajor(versionId)
         val runtime = VyreAndroidJavaRuntimeBridge(filesDir).open(javaMajor)
         val nativeProfile = VyreAndroidNativeStack.resolve(versionId)
+        nativeProfile.expectedLwjglVersion?.let { expected ->
+            val libraryArray = metadata.optJSONArray("libraries") ?: JSONArray()
+            val lwjglCoordinates = (0 until libraryArray.length()).mapNotNull { index ->
+                libraryArray.optJSONObject(index)?.optString("name")?.takeIf { it.startsWith("org.lwjgl:") }
+            }
+            require("org.lwjgl:lwjgl:$expected" in lwjglCoordinates &&
+                "org.lwjgl:lwjgl-sdl:$expected" in lwjglCoordinates &&
+                lwjglCoordinates.all { it.substringAfterLast(':') == expected }) {
+                "Minecraft metadata LWJGL version does not match VYRE's Android native build ($expected)"
+            }
+        }
         // The current CI payload is limited to the modern SDL3 stack.
         // GLFW and LWJGL2 versions remain blocked, never simulated.
         val nativeStackLoaded = if (nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.SDL3) {
@@ -166,11 +177,12 @@ internal class VyreAndroidGameBootstrap(
             if (!rulesAllow(lib.optJSONArray("rules"))) continue
             val path = lib.optJSONObject("downloads")?.optJSONObject("artifact")?.optString("path")
                 ?.takeIf { it.isNotBlank() } ?: mavenPath(lib.optString("name"))
-            if (path.isBlank()) continue
+            require(path.isNotBlank()) { "Minecraft library has no resolvable artifact path" }
             val file = File(root, "libraries/" + path).canonicalFile
             val libRoot = File(root, "libraries").canonicalFile
             require(file.path.startsWith(libRoot.path + File.separator)) { "Unsafe library path" }
-            if (file.isFile) output.add(file)
+            require(file.isFile) { "Required Minecraft library is missing: " + lib.optString("name") }
+            output.add(file)
         }
         return output
     }
