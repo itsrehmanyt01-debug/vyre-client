@@ -29,6 +29,24 @@ internal class VyreAndroidWindowBridge {
         }
     }
 
+    /** Pushes normalized GLFW key/mouse events into the native event queue. */
+    fun enqueueInput(event: VyreInputEvent) {
+        if (!libraryLoaded) return
+        val kind = if (event.kind == "mouse") 2 else 1
+        val action = if (event.action == "down") 1 else 0
+        try {
+            nativeQueueInput(kind, event.nativeCode, action, event.eventTimeNanos)
+        } catch (_: UnsatisfiedLinkError) {
+            failure = "Native input queue entry point is unavailable"
+        }
+    }
+
+    /** Polls one event as [kind, code, action, timestampNanos]. */
+    fun pollInputEvent(): LongArray? {
+        if (!libraryLoaded) return null
+        return try { nativePollInput() } catch (_: UnsatisfiedLinkError) { null }
+    }
+
     @Synchronized
     fun onSurfaceCreated(surface: Surface) {
         if (!libraryLoaded) return
@@ -88,4 +106,6 @@ internal class VyreAndroidWindowBridge {
     private external fun nativeAttachSurface(surface: Surface): Boolean
     private external fun nativeResizeSurface(width: Int, height: Int): Boolean
     private external fun nativeDetachSurface()
+    private external fun nativeQueueInput(kind: Int, code: Int, action: Int, timestampNanos: Long)
+    private external fun nativePollInput(): LongArray?
 }
