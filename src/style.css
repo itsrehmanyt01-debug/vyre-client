@@ -225,3 +225,22 @@ footer{padding-bottom:6px}
  .home-player-card,.home-version-card{padding:11px}
  .home-skin-avatar{width:44px;height:44px;flex-basis:44px}
 }
+
+
+/* Content Center: catalog and installed library */
+.content-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.content-tab{border:1px solid rgba(174,145,255,.2);background:rgba(18,13,31,.75);color:#a99db8;border-radius:9px;padding:10px 14px;font:700 10px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer}
+.content-tab.active{color:#170e27;background:linear-gradient(110deg,#c1a6ff,#83e8f8);border-color:transparent;box-shadow:0 6px 22px rgba(141,124,255,.18)}
+#content-download-view[hidden]{display:none}
+.library-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:10px;margin:18px 0}
+.library-toolbar input,.library-toolbar select{min-width:0;background:#171222;border:1px solid rgba(174,145,255,.2);color:#eee7fa;padding:12px;border-radius:8px}
+.library-list{display:grid;gap:10px}
+.library-row{display:flex;align-items:center;gap:14px;padding:15px 17px;border:1px solid rgba(174,145,255,.16);border-radius:14px;background:linear-gradient(110deg,rgba(23,17,37,.96),rgba(13,11,23,.96))}
+.library-file-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:11px;background:rgba(167,139,250,.13);color:#d8c4ff;font-size:21px}
+.library-file-copy{flex:1;min-width:0;display:grid;gap:5px}
+.library-file-copy b{font-size:13px;overflow-wrap:anywhere}
+.library-file-copy small{font:10px 'DM Mono',monospace;color:#91869f}
+.library-toggle{display:flex;align-items:center;gap:7px;color:#bfb1d4;font:10px 'DM Mono',monospace}
+.library-toggle input{width:17px;height:17px;accent-color:#a78bfa}
+.library-info{border:1px solid rgba(174,145,255,.2);background:transparent;color:#cfc0e7;border-radius:9px;padding:8px 11px;cursor:pointer}
+@media(max-width:650px){.content-tabs{width:100%}.content-tab{flex:1;padding:9px 8px;font-size:9px}.library-toolbar{grid-template-columns:1fr 1fr}.library-toolbar input{grid-column:1/-1}.library-row{padding:12px;gap:9px}.library-file-icon{width:36px;height:36px;flex-basis:36px}.library-file-copy b{font-size:11px}}
