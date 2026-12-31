@@ -283,7 +283,6 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getAndroidInputDiagnostics(): String = JSONObject().put("input", vyreInputBridge.diagnostics())
             .put("nativeWindow", nativeWindowBridge.diagnostics())
-            .put("nativeInputSample", nativeWindowBridge.pollInputEvent()?.let { org.json.JSONArray(it.toList()) } ?: JSONObject.NULL)
             .put("engine", engineCore.diagnostics()).toString()
 
         @JavascriptInterface
