@@ -68,7 +68,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
                 !stackAbiCompatible -> "The LWJGL/GLFW runtime stack does not match this device ABI"
                 else -> "Native libraries passed ABI checks; VYRE's Android Java bridge and Minecraft renderer still require integration and device tests"
             })
-            .put("supportedAbiTargets", JSONArray(ABI_MACHINES.keys))
+            .put("supportedAbiTargets", JSONArray(VyreElfInspector.supportedAbis))
     }
 
     /**
@@ -78,7 +78,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
      */
     fun loadPackagedLibrary(libraryName: String) {
         require(libraryName.matches(Regex("[A-Za-z0-9_]{1,80}"))) { "Invalid native library name" }
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in ABI_MACHINES }
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in VyreElfInspector.supportedAbis }
             ?: throw IllegalStateException("Unsupported Android CPU architecture")
         val file = File(libraryDirectory, "lib$libraryName.so").canonicalFile
         require(file.parentFile == libraryDirectory && file.isFile) {
@@ -95,7 +95,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
      * startup after all three ABI-matched Android libraries are packaged.
      */
     fun loadLwjglStack() {
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in ABI_MACHINES }
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in VyreElfInspector.supportedAbis }
             ?: throw IllegalStateException("Unsupported Android CPU architecture")
         listOf("glfw", "lwjgl", "lwjgl_opengl").forEach { name ->
             val file = File(libraryDirectory, "lib$name.so").canonicalFile
