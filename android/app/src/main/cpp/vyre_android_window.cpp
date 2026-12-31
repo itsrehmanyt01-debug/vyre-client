@@ -104,3 +104,10 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativePollInput(
     env->SetLongArrayRegion(result, 0, 4, values);
     return result;
 }
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeInputQueueSize(
+    JNIEnv* /* env */, jobject /* instance */) {
+    std::lock_guard<std::mutex> lock(input_mutex);
+    return static_cast<jint>(input_events.size());
+}
