@@ -838,7 +838,7 @@ private class AndroidLocalContentImporter(private val activity: Activity) {
         require(canonical.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
             "Content directory is unsafe"
         }
-        val files = directory.listFiles()?.filter { it.isFile && !it.isSymbolicLink() }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+        val files = directory.listFiles()?.filter { file -> file.isFile && !file.isSymbolicLink() && !file.name.startsWith(".") && (target != "mods" || file.name.endsWith(".jar", true) || file.name.endsWith(".jar.disabled", true)) }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
         val rows = org.json.JSONArray()
         files.forEach { file ->
             val disabled = target == "mods" && file.name.endsWith(".jar.disabled", true)
@@ -857,7 +857,7 @@ private class AndroidLocalContentImporter(private val activity: Activity) {
         require(directory.canonicalFile.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
             "Mods directory is unsafe"
         }
-        val sourceName = if (enabled) filename.removeSuffix(".disabled") else if (filename.endsWith(".disabled", true)) filename else "$filename.disabled"
+        val sourceName = if (enabled) filename.replace(Regex("(?i)\\.disabled$"), "") else if (filename.endsWith(".disabled", true)) filename else "$filename.disabled"
         val source = File(directory, sourceName)
         require(source.canonicalFile.parentFile == directory.canonicalFile && source.isFile && !source.isSymbolicLink()) {
             "Mod file was not found or is unsafe"
