@@ -6,6 +6,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-android-game-natives:
     runs-on: macos-15
@@ -63,7 +66,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  android-debug-apk:
+  android-apk:
     needs: build-android-game-natives
     runs-on: ubuntu-latest
     env:
@@ -81,7 +84,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
       - name: Install Android SDK packages
         run: |
           SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
@@ -91,18 +94,64 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Build VYRE web interface
+      - name: Build VYRE web interface and run JS tests
         run: |
-          npm install
+          npm install --no-audit --no-fund
           npm test
           npm run build -- --base ./
           mkdir -p android/app/src/main/assets/www
           cp -R dist/. android/app/src/main/assets/www/
-      - name: Build Android debug APK
+      - name: Run Android unit tests
+        run: gradle --no-daemon -p android testDebugUnitTest
+      - name: Build ARM64 debug APK
         run: gradle --no-daemon -p android assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Detect release signing secrets
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are not configured; debug APK will still be built."
+          fi
+      - name: Prepare Android release signing key
+        if: steps.signing.outputs.available == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/vyre-signing"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vyre-signing/release.jks"
+          test -s "$RUNNER_TEMP/vyre-signing/release.jks"
+          echo "VYRE_KEYSTORE_PATH=$RUNNER_TEMP/vyre-signing/release.jks" >> "$GITHUB_ENV"
+      - name: Build signed ARM64 release APK
+        if: steps.signing.outputs.available == 'true'
+        env:
+          VYRE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VYRE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          VYRE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon -p android assembleRelease
+      - name: Verify APK outputs
+        run: |
+          set -euo pipefail
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$DEBUG_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$DEBUG_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$DEBUG_APK" | grep -q "package: name='com.vyre.client'"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release.apk | grep -q "package: name='com.vyre.client'"
+          fi
+      - name: Upload Android APKs
+        uses: actions/upload-artifact@v4
         with:
-          name: VYRE-CLIENT-Android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: VYRE-CLIENT-Android-APK
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
