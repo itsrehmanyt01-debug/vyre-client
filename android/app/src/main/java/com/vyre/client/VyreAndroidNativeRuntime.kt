@@ -20,7 +20,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
 
     fun diagnostics(): JSONObject {
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
-        val selectedAbi = supportedAbis.firstOrNull { abi -> abi in ABI_MACHINES.keys }
+        val selectedAbi = supportedAbis.firstOrNull { abi -> abi in VyreElfInspector.supportedAbis }
         val libraries = JSONArray()
         val files = libraryDirectory.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".so") }
@@ -46,7 +46,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
         val missingStack = requiredStack.filterNot { it in packagedNames }
         val stackAbiCompatible = requiredStack.all { name ->
             val file = File(libraryDirectory, name)
-            file.isFile && inspectElf(file, selectedAbi)?.compatible == true
+            file.isFile && VyreElfInspector.inspect(file, selectedAbi)?.compatible == true
         }
         val nativeLibrariesReady = selectedAbi != null && missingStack.isEmpty() && stackAbiCompatible
         return JSONObject()
@@ -102,7 +102,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
             require(file.parentFile == libraryDirectory && file.isFile) {
                 "Required Android native library is not packaged: lib$name.so"
             }
-            val elf = inspectElf(file, abi)
+            val elf = VyreElfInspector.inspect(file, abi)
                 ?: throw IllegalStateException("Invalid or incompatible Android native library: lib$name.so")
             require(elf.compatible) { "Native library ABI mismatch: lib$name.so" }
             System.load(file.absolutePath)
@@ -114,6 +114,8 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
 /** Strict, side-effect-free ELF shared-object header validation for Android JNI payloads. */
 internal object VyreElfInspector {
     data class ElfInfo(val bits: Int, val machine: Int, val compatible: Boolean)
+
+    val supportedAbis: Set<String> get() = abiMachines.keys
 
     private val abiMachines = mapOf(
         "arm64-v8a" to 183,
