@@ -17,7 +17,7 @@ import javax.microedition.khronos.opengles.GL10
  * This proves the native EGL/GLES surface and render loop independently of
  * Minecraft. It is not an LWJGL implementation and does not render Minecraft.
  */
-internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
+internal class VyreEngineSurface(context: Context, private val nativeWindowBridge: VyreAndroidWindowBridge) : GLSurfaceView(context) {
     @Volatile private var surfaceWidth = 0
     @Volatile private var surfaceHeight = 0
     @Volatile private var surfaceReady = false
@@ -31,7 +31,6 @@ internal class VyreEngineSurface(context: Context) : GLSurfaceView(context) {
     @Volatile private var maxTextureUnits = 0
     private val renderedFrames = AtomicLong(0)
     private val nativeRuntime = VyreAndroidNativeRuntime(context)
-    private val nativeWindowBridge = VyreAndroidWindowBridge()
     private val rendererHost = VyreRendererHost()
 
     /** Selects a version for adapter routing; calls are marshalled onto the GL thread. */
