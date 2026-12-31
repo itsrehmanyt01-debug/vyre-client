@@ -27,13 +27,15 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             "piston-meta.mojang.com", "piston-data.mojang.com", "launchermeta.mojang.com", "launcher.mojang.com",
             "resources.download.minecraft.net", "libraries.minecraft.net",
             "repo.maven.apache.org", "repo1.maven.org", "maven.fabricmc.net",
-            "maven.quiltmc.org", "maven.minecraftforge.net", "maven.neoforged.net"
+            "maven.quiltmc.org", "meta.fabricmc.net", "meta.quiltmc.org", "maven.minecraftforge.net", "maven.neoforged.net"
         )
     }
 
     private var downloadedTotal = 0L
 
-    fun install(versionId: String): JSONObject {
+    fun install(versionId: String): JSONObject = install(versionId, "Vanilla", null)
+
+    fun install(versionId: String, loader: String, loaderVersion: String?): JSONObject {
         downloadedTotal = 0L
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid Minecraft version ID" }
         val root = File(appFiles, "instances/default")
@@ -52,6 +54,8 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
         val metadataBytes = fetch(metadataUrl, MAX_METADATA)
         val metadata = JSONObject(String(metadataBytes, Charsets.UTF_8))
         require(metadata.optString("id") == versionId) { "Minecraft metadata version ID mismatch" }
+        val loaderProfile = resolveLoaderProfile(versionId, loader, loaderVersion)
+        if (loaderProfile != null) mergeLoaderProfile(metadata, loaderProfile, loader, loaderVersion!!)
         val downloads = metadata.optJSONObject("downloads") ?: error("Minecraft metadata has no download section")
         val client = downloads.optJSONObject("client") ?: error("This version has no official client JAR")
         val clientUrl = client.optString("url")
@@ -124,9 +128,9 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             assetCount++
         }
 
-        // Preserve the exact selected official metadata for later launch-argument work.
+        // Save official metadata merged with the selected integrity-verified loader profile.
         val metadataFile = File(versionsDir, "$versionId.json")
-        writeAtomically(metadataFile, metadataBytes)
+        writeAtomically(metadataFile, metadata.toString().toByteArray(Charsets.UTF_8))
         return JSONObject()
             .put("version", versionId)
             .put("clientJar", clientFile.absolutePath)
@@ -134,9 +138,107 @@ internal class AndroidMinecraftInstaller(private val appFiles: File) {
             .put("assetsInstalled", assetCount)
             .put("assetIndex", assetId)
             .put("metadataSaved", true)
+            .put("loader", loader)
+            .put("loaderVersion", loaderVersion ?: JSONObject.NULL)
             .put("verified", true)
             .put("playable", false)
-            .put("message", "Minecraft $versionId files downloaded and SHA-1 verified. Android rendering and launch are still under development.")
+            .put("message", "Minecraft $versionId $loader files downloaded and SHA-1 verified. Android Minecraft rendering and gameplay launch are not yet integrated.")
+    }
+
+
+    private fun resolveLoaderProfile(gameVersion: String, loader: String, loaderVersion: String?): JSONObject? {
+        if (loader == "Vanilla") {
+            require(loaderVersion.isNullOrBlank()) { "Vanilla does not use a loader version" }
+            return null
+        }
+        require(loader == "Fabric" || loader == "Quilt") { "Android currently supports Vanilla, Fabric and Quilt file provisioning only" }
+        require(!loaderVersion.isNullOrBlank() && loaderVersion.matches(Regex("[A-Za-z0-9._+-]{1,100}"))) {
+            "A valid $loader loader version is required"
+        }
+        val endpoint = if (loader == "Fabric") {
+            "https://meta.fabricmc.net/v2/versions/loader/$gameVersion/$loaderVersion/profile/json"
+        } else {
+            "https://meta.quiltmc.org/v3/versions/loader/$gameVersion/$loaderVersion/profile/json"
+        }
+        val profile = JSONObject(String(fetch(endpoint, MAX_METADATA), Charsets.UTF_8))
+        require(profile.optString("inheritsFrom") == gameVersion) { "$loader profile does not match the selected Minecraft version" }
+        val expectedPrefix = if (loader == "Fabric") "fabric-loader-$loaderVersion-$gameVersion" else "quilt-loader-$loaderVersion-$gameVersion"
+        require(profile.optString("id").startsWith(expectedPrefix)) { "$loader profile ID does not match the selected loader version" }
+        val expectedMain = if (loader == "Fabric") {
+            setOf("net.fabricmc.loader.impl.launch.knot.KnotClient", "net.fabricmc.loader.launch.knot.KnotClient")
+        } else {
+            setOf("org.quiltmc.loader.impl.launch.knot.KnotClient")
+        }
+        require(profile.optString("mainClass") in expectedMain) { "$loader profile contains an unsupported client main class" }
+        val libraries = profile.optJSONArray("libraries") ?: error("$loader profile has no libraries")
+        require(libraries.length() in 1..MAX_FILES) { "Invalid $loader library count" }
+        val verifiedLibraries = JSONArray()
+        val seen = HashSet<String>()
+        for (index in 0 until libraries.length()) {
+            val item = libraries.optJSONObject(index) ?: error("Invalid $loader library entry")
+            val coordinate = item.optString("name")
+            val parsed = parseMavenCoordinate(coordinate)
+            val relative = parsed.first
+            require(seen.add(relative)) { "Duplicate $loader library path: $relative" }
+            val base = item.optString("url").ifBlank {
+                if (loader == "Fabric") "https://maven.fabricmc.net/" else "https://maven.quiltmc.org/repository/release/"
+            }
+            require(base.startsWith("https://", true)) { "$loader Maven repository must use HTTPS" }
+            val normalizedBase = if (base.endsWith("/")) base else "$base/"
+            val artifactUrl = normalizedBase + relative
+            val checksumText = String(fetch(artifactUrl + ".sha1", 256), Charsets.UTF_8).trim()
+            val shaMatch = Regex("^([a-fA-F0-9]{40})(?:\\s+.*)?$").matchEntire(checksumText)
+                ?: error("$loader library checksum is invalid: $coordinate")
+            val artifact = JSONObject()
+                .put("path", relative)
+                .put("url", artifactUrl)
+                .put("sha1", shaMatch.groupValues[1].lowercase(Locale.ROOT))
+                .put("size", -1)
+            verifiedLibraries.put(JSONObject()
+                .put("name", coordinate)
+                .put("url", normalizedBase)
+                .put("downloads", JSONObject().put("artifact", artifact)))
+        }
+        profile.put("vyreVerifiedLibraries", verifiedLibraries)
+        return profile
+    }
+
+    private fun mergeLoaderProfile(metadata: JSONObject, profile: JSONObject, loader: String, loaderVersion: String) {
+        val baseLibraries = metadata.optJSONArray("libraries") ?: JSONArray()
+        val mergedLibraries = JSONArray()
+        val existing = HashSet<String>()
+        for (index in 0 until baseLibraries.length()) {
+            val library = baseLibraries.optJSONObject(index) ?: continue
+            val path = library.optJSONObject("downloads")?.optJSONObject("artifact")?.optString("path").orEmpty()
+            if (path.isNotBlank()) existing.add(path)
+            mergedLibraries.put(library)
+        }
+        val extraLibraries = profile.optJSONArray("vyreVerifiedLibraries") ?: JSONArray()
+        for (index in 0 until extraLibraries.length()) {
+            val library = extraLibraries.getJSONObject(index)
+            val path = library.getJSONObject("downloads").getJSONObject("artifact").getString("path")
+            require(existing.add(path)) { "$loader library conflicts with an existing Minecraft library: $path" }
+            mergedLibraries.put(library)
+        }
+        metadata.put("libraries", mergedLibraries)
+        metadata.put("mainClass", profile.getString("mainClass"))
+        val baseArguments = metadata.optJSONObject("arguments") ?: JSONObject()
+        val loaderArguments = profile.optJSONObject("arguments") ?: JSONObject()
+        val mergedArguments = JSONObject()
+        for (key in setOf("jvm", "game")) {
+            val combined = JSONArray()
+            val base = baseArguments.optJSONArray(key)
+            val extra = loaderArguments.optJSONArray(key)
+            if (base != null) for (index in 0 until base.length()) combined.put(base.get(index))
+            if (extra != null) for (index in 0 until extra.length()) combined.put(extra.get(index))
+            if (base != null || extra != null) mergedArguments.put(key, combined)
+        }
+        if (mergedArguments.length() > 0) metadata.put("arguments", mergedArguments)
+        metadata.put("vyreLoader", JSONObject()
+            .put("id", profile.optString("id"))
+            .put("type", loader)
+            .put("version", loaderVersion)
+            .put("mainClass", profile.optString("mainClass")))
     }
 
     fun installedVersions(): JSONArray {
