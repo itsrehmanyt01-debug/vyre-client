@@ -374,7 +374,21 @@ class MainActivity : Activity() {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             worker.execute {
                 try {
-                    val result = VyreAndroidGameBootstrap(filesDir, VyreAndroidNativeRuntime(this@MainActivity)).prepare(versionId, playerName)
+                    val result = VyreAndroidGameBootstrap(this@MainActivity, filesDir, VyreAndroidNativeRuntime(this@MainActivity)).prepare(versionId, playerName)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Minecraft launch preparation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun prepareAndroidMinecraftLaunchWithMemory(versionId: String, playerName: String, requestedMemoryMb: Int, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = VyreAndroidGameBootstrap(this@MainActivity, filesDir, VyreAndroidNativeRuntime(this@MainActivity))
+                        .prepare(versionId, playerName, requestedMemoryMb)
                     dispatch(callbackId, true, result.toString())
                 } catch (error: Exception) {
                     dispatch(callbackId, false, error.message ?: "Minecraft launch preparation failed")
