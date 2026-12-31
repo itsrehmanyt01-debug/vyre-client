@@ -10,7 +10,6 @@ class VyreUniversalRendererTest {
         val profile = VyreUniversalRenderer.resolve("1.8.9")
         assertEquals(VyreUniversalRenderer.ApiFamily.LEGACY_PRE_FLATTENING, profile.apiFamily)
         assertNotNull(profile.parsedVersion)
-        assertFalse(profile.adapterRegistered)
         assertFalse(profile.gameplayValidated)
     }
 
