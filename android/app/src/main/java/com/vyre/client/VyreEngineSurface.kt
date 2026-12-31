@@ -96,6 +96,8 @@ internal class VyreEngineSurface(context: Context, private val nativeWindowBridg
         private lateinit var vertices: FloatBuffer
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            // Capture the EGL context on the GL thread; the native backend may borrow but not destroy it.
+            nativeWindowBridge.captureCurrentEglState()
             contextGeneration++
             renderedFrames.set(0)
             val capabilities = VyreLwjglCompat.capabilities()
