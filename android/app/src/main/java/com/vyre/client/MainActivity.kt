@@ -302,7 +302,7 @@ class MainActivity : Activity() {
                     if (!root.exists()) require(root.mkdirs()) { "Could not create Minecraft instance directory" }
                     require(root.isDirectory && root.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) { "Unsafe Minecraft instance directory" }
                     val target = File(root, "options.txt")
-                    require(!target.exists() || (target.isFile && !target.isSymbolicLinkCompat())) { "Minecraft options file is unsafe" }
+                    require(!target.exists() || (target.isFile && target.canonicalFile == target.absoluteFile)) { "Minecraft options file is unsafe" }
                     val existing = if (target.exists()) target.readLines() else emptyList()
                     val seen = mutableSetOf<String>()
                     val output = mutableListOf<String>()
