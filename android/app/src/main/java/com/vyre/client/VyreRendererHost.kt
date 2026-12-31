@@ -12,6 +12,10 @@ internal class VyreRendererHost {
     private var targetVersionId: String? = null
     private var activeAdapter: VyreUniversalRenderer.Adapter? = null
     private var context: VyreUniversalRenderer.RenderContext? = null
+    private var glMajor = 0
+    private var glMinor = 0
+    private var glExtensions = emptySet<String>()
+    private var glContextAvailable = false
     private var width = 0
     private var height = 0
     private var frameNumber = 0L
@@ -20,6 +24,7 @@ internal class VyreRendererHost {
     fun selectMinecraftVersion(versionId: String?) {
         targetVersionId = versionId?.takeIf { it.isNotBlank() }
         releaseAdapter()
+        refreshRenderContext()
         attachValidatedAdapter()
     }
 
@@ -29,14 +34,11 @@ internal class VyreRendererHost {
             .find(glVersion)
         val major = parsedGl?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         val minor = parsedGl?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
-        context = targetVersionId?.let { versionId ->
-            VyreUniversalRenderer.RenderContext(
-                versionId = versionId,
-                glMajor = major,
-                glMinor = minor,
-                glExtensions = extensions.split(' ').filter { it.isNotBlank() }.toSet()
-            )
-        }
+        glMajor = major
+        glMinor = minor
+        glExtensions = extensions.split(' ').filter { it.isNotBlank() }.toSet()
+        glContextAvailable = true
+        refreshRenderContext()
         frameNumber = 0
         lastFailure = null
         attachValidatedAdapter()
@@ -74,11 +76,17 @@ internal class VyreRendererHost {
         return JSONObject()
             .put("targetVersion", versionId ?: JSONObject.NULL)
             .put("profile", profile?.toJson() ?: JSONObject.NULL)
-            .put("glContextAvailable", context != null)
+            .put("glContextAvailable", glContextAvailable)
             .put("activeAdapter", activeAdapter?.id ?: JSONObject.NULL)
             .put("framesDispatched", frameNumber)
             .put("lastFailure", lastFailure ?: JSONObject.NULL)
             .put("minecraftRenderingIntegrated", activeAdapter != null)
+    }
+
+    private fun refreshRenderContext() {
+        context = targetVersionId?.takeIf { glContextAvailable }?.let { versionId ->
+            VyreUniversalRenderer.RenderContext(versionId, glMajor, glMinor, glExtensions)
+        }
     }
 
     private fun attachValidatedAdapter() {
