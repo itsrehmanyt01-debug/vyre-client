@@ -46,12 +46,23 @@ internal class VyreAndroidJavaRuntimeBridge(private val filesDir: File) {
  * It does not execute Minecraft until the Android LWJGL/native renderer exists.
  */
 internal class VyreAndroidGameBootstrap(
+    private val context: android.content.Context,
     private val filesDir: File,
     private val nativeRuntime: VyreAndroidNativeRuntime
 ) {
     private val root = File(filesDir, "instances/default").canonicalFile
 
-    fun prepare(versionId: String, playerName: String): JSONObject {
+    fun prepare(versionId: String, playerName: String, requestedMemoryMb: Int = 2048): JSONObject {
+        require(requestedMemoryMb in 512..8192) { "Requested Minecraft memory must be between 512 and 8192 MB" }
+        val memoryInfo = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+            .getMemoryInfo(memoryInfo)
+        val totalMemoryMb = (memoryInfo.totalMem / (1024L * 1024L)).toInt()
+        val availableMemoryMb = (memoryInfo.availMem / (1024L * 1024L)).toInt()
+        val physicalMemoryLimitMb = (totalMemoryMb * 0.40).toInt().coerceIn(512, 4096)
+        val availableMemoryLimitMb = (availableMemoryMb - 512).coerceAtLeast(512)
+        val allocatedMemoryMb = minOf(requestedMemoryMb, physicalMemoryLimitMb, availableMemoryLimitMb)
+            .coerceIn(512, 4096)
         require(versionId.matches(Regex("[A-Za-z0-9._-]{1,80}"))) { "Invalid Minecraft version" }
         require(playerName.matches(Regex("[A-Za-z0-9_]{3,16}"))) { "Offline player name must be 3–16 valid characters" }
         val versionDir = File(root, "versions/" + versionId).canonicalFile
@@ -127,6 +138,14 @@ internal class VyreAndroidGameBootstrap(
             jvm.put("-Djava.library.path=" + replacements["\${natives_directory}"])
             tokenize(metadata.optString("minecraftArguments")).forEach { game.put(expand(it, replacements)) }
         }
+        // Replace any metadata-provided heap flags with a device-safe allocation.
+        for (index in jvm.length() - 1 downTo 0) {
+            val argument = jvm.optString(index)
+            if (argument.startsWith("-Xms") || argument.startsWith("-Xmx")) jvm.remove(index)
+        }
+        val initialHeapMb = minOf(512, (allocatedMemoryMb / 2).coerceAtLeast(256))
+        jvm.put("-Xms" + initialHeapMb + "m")
+        jvm.put("-Xmx" + allocatedMemoryMb + "m")
         jvm.put("-Dfile.encoding=UTF-8")
         jvm.put("-Djava.awt.headless=true")
         if (!hasOption(game, "--username")) game.put("--username").put(playerName)
@@ -152,6 +171,11 @@ internal class VyreAndroidGameBootstrap(
             .put("classpathEntries", classpathFiles.size)
             .put("jvmArgumentCount", jvm.length())
             .put("gameArgumentCount", game.length())
+            .put("requestedMemoryMb", requestedMemoryMb)
+            .put("allocatedMemoryMb", allocatedMemoryMb)
+            .put("deviceTotalMemoryMb", totalMemoryMb)
+            .put("deviceAvailableMemoryMb", availableMemoryMb)
+            .put("memoryAllocationAppliedToCommand", true)
             .put("command", command)
             .put("accountMode", "offline")
             .put("windowBackend", nativeProfile.windowBackend.name)
