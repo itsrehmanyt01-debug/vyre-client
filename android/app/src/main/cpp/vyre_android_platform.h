@@ -1,7 +1,7 @@
 #pragma once
 
 #include <android/native_window.h>
-#include <cstdint>
+#include <stdint.h>
 
 /**
  * VYRE Android platform ABI.
