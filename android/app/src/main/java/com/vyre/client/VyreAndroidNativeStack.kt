@@ -54,8 +54,8 @@ internal object VyreAndroidNativeStack {
 
     private fun sdlProfile(version: String) = Profile(
         version, WindowBackend.SDL3, 3,
-        loadOrder = listOf("SDL3", "lwjgl", "lwjgl_sdl", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma"),
-        requiredLibraries = setOf("SDL3", "lwjgl", "lwjgl_sdl", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma")
+        loadOrder = listOf("lwjgl", "SDL3", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma"),
+        requiredLibraries = setOf("SDL3", "lwjgl", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma")
     )
 
     private fun unsupported(version: String) = Profile(
