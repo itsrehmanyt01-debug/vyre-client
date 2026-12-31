@@ -348,6 +348,7 @@ class MainActivity : Activity() {
                 .put("minecraftFilesInstalled", AndroidMinecraftInstaller(filesDir).installedVersions().length() > 0)
                 .put("installedMinecraftVersions", AndroidMinecraftInstaller(filesDir).installedVersions())
                 .put("rendererReady", false)
+                .put("nativeStack", VyreAndroidNativeRuntime(this@MainActivity).diagnostics(selectedMinecraftVersion))
                 .put("inputBridgeReady", true)
                 .put("minecraftInputConnected", false)
                 .put("hardwareKeyboardInput", true)
@@ -373,7 +374,7 @@ class MainActivity : Activity() {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             worker.execute {
                 try {
-                    val result = VyreAndroidGameBootstrap(filesDir).prepare(versionId, playerName)
+                    val result = VyreAndroidGameBootstrap(filesDir, VyreAndroidNativeRuntime(this@MainActivity)).prepare(versionId, playerName)
                     dispatch(callbackId, true, result.toString())
                 } catch (error: Exception) {
                     dispatch(callbackId, false, error.message ?: "Minecraft launch preparation failed")
