@@ -437,6 +437,32 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun listInstalledContent(targetDirectory: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidLocalContentImporter(this@MainActivity).list(targetDirectory)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not list installed content")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setModEnabled(filename: String, enabled: Boolean, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidLocalContentImporter(this@MainActivity).setModEnabled(filename, enabled)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not change mod state")
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun importModrinthModpack(url: String, filename: String, sha512: String, callbackId: String) {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             worker.execute {
@@ -802,6 +828,49 @@ private class AndroidLocalContentImporter(private val activity: Activity) {
             .put("files", org.json.JSONArray(imported))
             .put("message", "Files copied to VYRE's private Android instance storage. Minecraft launch support is still in development.")
     }
+
+    fun list(target: String): JSONObject {
+        require(target in setOf("mods", "resourcepacks", "shaderpacks", "modpacks")) { "Unsupported content folder" }
+        val root = File(activity.filesDir, "instances/default").canonicalFile
+        val directory = File(root, target)
+        if (!directory.exists()) return JSONObject().put("targetDirectory", target).put("files", org.json.JSONArray())
+        val canonical = directory.canonicalFile
+        require(canonical.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
+            "Content directory is unsafe"
+        }
+        val files = directory.listFiles()?.filter { it.isFile && !it.isSymbolicLink() }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+        val rows = org.json.JSONArray()
+        files.forEach { file ->
+            val disabled = target == "mods" && file.name.endsWith(".jar.disabled", true)
+            rows.put(JSONObject().put("filename", file.name).put("enabled", !disabled).put("size", file.length()).put("type", target))
+        }
+        return JSONObject().put("targetDirectory", target).put("files", rows)
+    }
+
+    fun setModEnabled(filename: String, enabled: Boolean): JSONObject {
+        require(filename.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}\\.jar(\\.disabled)?", RegexOption.IGNORE_CASE))) {
+            "Invalid mod filename"
+        }
+        val root = File(activity.filesDir, "instances/default").canonicalFile
+        val directory = File(root, "mods")
+        if (!directory.exists()) return JSONObject().put("changed", false).put("message", "No mods installed")
+        require(directory.canonicalFile.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
+            "Mods directory is unsafe"
+        }
+        val sourceName = if (enabled) filename.removeSuffix(".disabled") else if (filename.endsWith(".disabled", true)) filename else "$filename.disabled"
+        val source = File(directory, sourceName)
+        require(source.canonicalFile.parentFile == directory.canonicalFile && source.isFile && !source.isSymbolicLink()) {
+            "Mod file was not found or is unsafe"
+        }
+        val target = File(directory, if (enabled) sourceName else sourceName + ".disabled")
+        require(!target.exists() && source.renameTo(target)) { "Could not safely change mod state" }
+        return JSONObject().put("changed", true).put("filename", target.name).put("enabled", enabled)
+    }
+
+    private fun File.isSymbolicLink(): Boolean = try {
+        val canonical = canonicalFile
+        canonical.path != absoluteFile.normalize().path
+    } catch (_: Exception) { true }
 
     private fun displayName(uri: Uri): String {
         var name: String? = null
