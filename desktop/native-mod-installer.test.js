@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
+import { installPerformanceMods, uninstallManagedPerformanceMods, listInstalledContent, setManagedModEnabled } from './native-mod-installer.js';
 
 const bytes = Buffer.from('verified mod bytes');
 const sha512 = createHash('sha512').update(bytes).digest('hex');
@@ -133,6 +133,41 @@ test('installs and safely uninstalls a SHA-1 verified CurseForge mod', async () 
     assert.equal(receipt.files[0].hashAlgorithm, 'sha1');
     const removed = await uninstallManagedPerformanceMods({ instanceDirectory: root });
     assert.equal(removed.removed, 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test('lists installed mods and toggles one safely without deleting it', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-content-test-'));
+  try {
+    await installPerformanceMods({
+      instanceDirectory: root,
+      files: [{ filename: 'sodium.jar', url: 'https://cdn.modrinth.com/sodium.jar', sha512, size: bytes.length }],
+      fetchImpl: async () => response()
+    });
+    let listed = await listInstalledContent({ instanceDirectory: root, targetDirectory: 'mods' });
+    assert.deepEqual(listed.files.map(x => [x.filename, x.enabled]), [['sodium.jar', true]]);
+    const disabled = await setManagedModEnabled({ instanceDirectory: root, filename: 'sodium.jar', enabled: false });
+    assert.equal(disabled.changed, true);
+    assert.deepEqual(await readFile(path.join(root, 'mods', 'sodium.jar.disabled')), bytes);
+    listed = await listInstalledContent({ instanceDirectory: root, targetDirectory: 'mods' });
+    assert.deepEqual(listed.files.map(x => [x.filename, x.enabled]), [['sodium.jar.disabled', false]]);
+    const enabled = await setManagedModEnabled({ instanceDirectory: root, filename: 'sodium.jar.disabled', enabled: true });
+    assert.equal(enabled.filename, 'sodium.jar');
+    assert.deepEqual(await readFile(path.join(root, 'mods', 'sodium.jar')), bytes);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('lists an empty content directory and rejects unsafe toggle paths', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vyre-content-test-'));
+  try {
+    assert.deepEqual(await listInstalledContent({ instanceDirectory: root, targetDirectory: 'mods' }), { targetDirectory: 'mods', files: [] });
+    await assert.rejects(() => setManagedModEnabled({ instanceDirectory: root, filename: '../escape.jar', enabled: false }), /Invalid mod toggle/);
+    await assert.rejects(() => listInstalledContent({ instanceDirectory: root, targetDirectory: '../outside' }), /Unsupported content directory/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
