@@ -15,7 +15,6 @@ import java.io.RandomAccessFile
  * binaries, so readiness remains false until matching libraries are packaged.
  */
 internal class VyreAndroidNativeRuntime(private val context: Context) {
-    data class ElfInfo(val bits: Int, val machine: Int, val compatible: Boolean)
 
     private val libraryDirectory = File(context.applicationInfo.nativeLibraryDir).canonicalFile
 
@@ -29,7 +28,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
             .orEmpty()
 
         files.forEach { file ->
-            val elf = inspectElf(file, selectedAbi)
+            val elf = VyreElfInspector.inspect(file, selectedAbi)
             libraries.put(JSONObject()
                 .put("name", file.name)
                 .put("sizeBytes", file.length())
@@ -39,7 +38,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
                 .put("abiCompatible", elf?.compatible == true))
         }
 
-        val validCount = files.count { inspectElf(it, selectedAbi)?.compatible == true }
+        val validCount = files.count { VyreElfInspector.inspect(it, selectedAbi)?.compatible == true }
         // The upstream LWJGL Android build's GLFW stub is link-time-only.
         // A real GLFW implementation must also be packaged for runtime.
         val requiredStack = listOf("libglfw.so", "liblwjgl.so", "liblwjgl_opengl.so")
@@ -85,7 +84,7 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
         require(file.parentFile == libraryDirectory && file.isFile) {
             "Required Android native library is not packaged"
         }
-        val elf = inspectElf(file, abi)
+        val elf = VyreElfInspector.inspect(file, abi)
             ?: throw IllegalStateException("Native library has an invalid ELF header or incompatible ABI")
         require(elf.compatible) { "Native library ABI does not match this Android process" }
         System.load(file.absolutePath)
@@ -110,8 +109,21 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
         }
     }
 
-    private fun inspectElf(file: File, abi: String?): ElfInfo? {
-        if (abi == null || !file.isFile || file.length() < 20L) return null
+}
+
+/** Strict, side-effect-free ELF shared-object header validation for Android JNI payloads. */
+internal object VyreElfInspector {
+    data class ElfInfo(val bits: Int, val machine: Int, val compatible: Boolean)
+
+    private val abiMachines = mapOf(
+        "arm64-v8a" to 183,
+        "armeabi-v7a" to 40,
+        "x86_64" to 62,
+        "x86" to 3
+    )
+
+    fun inspect(file: File, abi: String?): ElfInfo? {
+        if (abi == null || !file.isFile || file.length() < 52L) return null
         return try {
             RandomAccessFile(file, "r").use { input ->
                 val ident = ByteArray(16)
@@ -120,24 +132,35 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
                     ident[2] != 'L'.code.toByte() || ident[3] != 'F'.code.toByte()) return null
                 val bits = when (ident[4].toInt() and 0xff) { 1 -> 32; 2 -> 64; else -> return null }
                 val littleEndian = when (ident[5].toInt() and 0xff) { 1 -> true; 2 -> false; else -> return null }
-                val low = input.readUnsignedByte()
-                val high = input.readUnsignedByte()
-                val machine = if (littleEndian) low or (high shl 8) else (low shl 8) or high
-                val expected = ABI_MACHINES[abi] ?: return null
+                if ((ident[6].toInt() and 0xff) != 1) return null
+                val headerSize = if (bits == 64) 64 else 52
+                if (file.length() < headerSize.toLong()) return null
+                fun readU16(): Int {
+                    val a = input.readUnsignedByte()
+                    val b = input.readUnsignedByte()
+                    return if (littleEndian) a or (b shl 8) else (a shl 8) or b
+                }
+                fun readU32(): Long {
+                    val bytes = ByteArray(4)
+                    input.readFully(bytes)
+                    var value = 0L
+                    if (littleEndian) {
+                        for (i in 3 downTo 0) value = (value shl 8) or (bytes[i].toLong() and 0xff)
+                    } else {
+                        for (b in bytes) value = (value shl 8) or (b.toLong() and 0xff)
+                    }
+                    return value
+                }
+                val type = readU16()
+                val machine = readU16()
+                val version = readU32()
+                if (type != 3 || version != 1L) return null // ET_DYN and current ELF version only
+                val expected = abiMachines[abi] ?: return null
                 val expectedBits = if (abi == "arm64-v8a" || abi == "x86_64") 64 else 32
                 ElfInfo(bits, machine, bits == expectedBits && machine == expected)
             }
         } catch (_: Exception) {
             null
         }
-    }
-
-    companion object {
-        private val ABI_MACHINES = linkedMapOf(
-            "arm64-v8a" to 183,   // EM_AARCH64
-            "armeabi-v7a" to 40,  // EM_ARM
-            "x86_64" to 62,       // EM_X86_64
-            "x86" to 3            // EM_386
-        )
     }
 }
