@@ -196,6 +196,15 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Prevent stuck keys/buttons when Android sends the preview to the background. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && previewActive) {
+            vyreInputBridge.releaseAll()
+            inputOverlay?.releasePressedControls()
+        }
+    }
+
     override fun onPause() {
         engineCore.pause()
         vyreInputBridge.releaseAll()
