@@ -198,6 +198,7 @@ class MainActivity : Activity() {
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
             .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
+            .put("nativeWindowBridge", true).put("glfwRuntime", false).put("lwjglRuntime", false)
             .put("minecraftInputConnected", false).put("hardwareKeyboardInput", true).put("androidGameRuntime", false).put("renderingBridge", false)
             .put("gameFiles", true).put("androidGameFileInstall", true).put("launchBootstrap", true)
             .put("javaRuntime", true).put("androidJavaRuntimeInstall", true).put("launch", false)
