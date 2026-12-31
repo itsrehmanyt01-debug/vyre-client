@@ -256,7 +256,7 @@ export function registerVyreIpc({
     if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
         typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
         instanceId === '.' || instanceId === '..' ||
-        typeof filename !== 'string' || typeof enabled !== 'boolean') {
+        typeof filename !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}\.jar(?:\.disabled)?$/i.test(filename) || typeof enabled !== 'boolean') {
       throw new Error('Invalid mod toggle request');
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
