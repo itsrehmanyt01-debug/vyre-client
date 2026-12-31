@@ -17,6 +17,7 @@ internal class VyreAndroidWindowBridge {
     @Volatile private var height = 0
     @Volatile private var generation = 0
     @Volatile private var failure: String? = null
+    @Volatile private var eglContextCaptured = false
 
     init {
         try {
@@ -58,6 +59,33 @@ internal class VyreAndroidWindowBridge {
         if (hx == 0 && vy == 0) return
         try { nativeQueueInput(4, hx, vy, System.nanoTime()) }
         catch (_: UnsatisfiedLinkError) { failure = "Native scroll entry point is unavailable" }
+    }
+
+    /**
+     * Captures current EGL handles. Call only from the GLSurfaceView GL thread;
+     * handles are valid only while that EGL context remains current.
+     */
+    fun captureCurrentEglState(): LongArray? {
+        if (!libraryLoaded) return null
+        return try {
+            nativeCaptureEglState().also { eglContextCaptured = it != null }
+        } catch (_: UnsatisfiedLinkError) {
+            eglContextCaptured = false
+            failure = "Native EGL context capture entry point is unavailable"
+            null
+        }
+    }
+
+    /** Acquire/release a separately-owned ANativeWindow reference for native backends. */
+    fun acquireNativeWindowHandle(): Long {
+        if (!libraryLoaded) return 0L
+        return try { nativeAcquireSurfaceHandle() } catch (_: UnsatisfiedLinkError) { 0L }
+    }
+
+    fun releaseNativeWindowHandle(handle: Long) {
+        if (!libraryLoaded || handle == 0L) return
+        try { nativeReleaseSurfaceHandle(handle) }
+        catch (_: UnsatisfiedLinkError) { failure = "Native surface release entry point is unavailable" }
     }
 
     /** Polls one event as [kind, code, action, timestampNanos]. Kinds 3/4 carry packed X/Y or H/V. */
@@ -118,6 +146,7 @@ internal class VyreAndroidWindowBridge {
         .put("height", height)
         .put("generation", generation)
         .put("nativeWindowReady", libraryLoaded && attached && width > 0 && height > 0)
+        .put("eglContextCaptured", eglContextCaptured)
         .put("glfwReady", false)
         .put("lwjglReady", false)
         .put("failure", failure)
@@ -129,4 +158,7 @@ internal class VyreAndroidWindowBridge {
     private external fun nativeQueueInput(kind: Int, code: Int, action: Int, timestampNanos: Long)
     private external fun nativePollInput(): LongArray?
     private external fun nativeInputQueueSize(): Int
+    private external fun nativeCaptureEglState(): LongArray?
+    private external fun nativeAcquireSurfaceHandle(): Long
+    private external fun nativeReleaseSurfaceHandle(handle: Long)
 }
