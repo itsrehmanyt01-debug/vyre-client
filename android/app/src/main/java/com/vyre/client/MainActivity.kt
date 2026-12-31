@@ -6,6 +6,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
@@ -103,6 +104,32 @@ class MainActivity : Activity() {
             }
         }
         return super.onKeyUp(keyCode, event)
+    }
+
+    /** Route physical mouse buttons into the same native queue as touch controls. */
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (previewActive && event.source and android.view.InputDevice.SOURCE_MOUSE == android.view.InputDevice.SOURCE_MOUSE) {
+            val button = when (event.actionMasked) {
+                MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> when (event.actionButton) {
+                    MotionEvent.BUTTON_PRIMARY -> 0
+                    MotionEvent.BUTTON_SECONDARY -> 1
+                    MotionEvent.BUTTON_TERTIARY -> 2
+                    MotionEvent.BUTTON_BACK -> 3
+                    MotionEvent.BUTTON_FORWARD -> 4
+                    else -> -1
+                }
+                else -> -1
+            }
+            if (button >= 0) {
+                if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) {
+                    vyreInputBridge.hardwareMouseDown(button)
+                } else {
+                    vyreInputBridge.hardwareMouseUp(button)
+                }
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(event)
     }
 
     private fun androidKeyToGlfw(keyCode: Int): Int? = when (keyCode) {
