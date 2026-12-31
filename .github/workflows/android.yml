@@ -80,6 +80,10 @@ jobs:
               if old not in source:
                   raise SystemExit(f"LWJGL builder patch anchor missing: {old}")
               source = source.replace(old, new, 1)
+          old_host = "../configure --host=aarch64-linux-android"
+          if old_host not in source:
+              raise SystemExit(f"LWJGL libffi host patch anchor missing: {old_host}")
+          source = source.replace(old_host, '../configure --host="$HOST_TRIPLE"', 1)
           source = source.replace("ACLOCAL_PATH=/opt/homebrew/share/aclocal", 'ACLOCAL_PATH="$(brew --prefix)/share/aclocal"')
           lwjgl.write_text(source)
           PY
