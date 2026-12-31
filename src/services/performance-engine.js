@@ -5,7 +5,7 @@ function safeFile(file, projectName) {
 }
 export async function resolvePerformanceInstallPlan({gameVersion,loader,selectedProjects,getProjectVersions,getVersion,targetPlatform='desktop',architecture='x64'}={}) {
   const platform=String(targetPlatform||'').toLowerCase(),arch=String(architecture||'').toLowerCase();
-  const supportedArchitectures={android:['arm32','arm64','armeabi-v7a','arm64-v8a'],windows:['x86','x64','ia32','x64'],linux:['x64','x86_64']};
+  const supportedArchitectures={desktop:['x86','x64','ia32','x86_64'],android:['arm32','arm64','armeabi-v7a','arm64-v8a'],windows:['x86','x64','ia32'],linux:['x64','x86_64']};
   if(!supportedArchitectures[platform] || !supportedArchitectures[platform].includes(arch)) throw new Error('Unsupported performance target platform/architecture: '+platform+' / '+arch);
   if(platform==='android') throw new Error('Android Minecraft runtime and renderer are not connected yet. Automatic Sodium/mod installation is disabled on Android until Fabric/Quilt gameplay is supported.');
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(String(gameVersion || ''))) throw new Error('A stable Minecraft game version is required');
