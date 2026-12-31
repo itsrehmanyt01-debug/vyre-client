@@ -121,7 +121,7 @@ internal object VyreUniversalRenderer {
         // Minecraft IDs use major.minor[.patch], optionally followed by
         // prerelease and build metadata. Keep the numeric core unambiguous.
         val match = Regex(
-            """^(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$"""
+            """^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$"""
         ).matchEntire(value) ?: return null
 
         val major = match.groupValues[1].toIntOrNull() ?: return null
