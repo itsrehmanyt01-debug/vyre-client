@@ -1,6 +1,8 @@
 #include <jni.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
+#include <EGL/egl.h>
+#include <cstdint>
 
 #include <mutex>
 #include <deque>
@@ -21,6 +23,13 @@ struct NativeInputEvent {
 std::mutex input_mutex;
 std::deque<NativeInputEvent> input_events;
 constexpr size_t kMaxInputEvents = 2048;
+
+bool poll_input_locked(NativeInputEvent* event) {
+    if (event == nullptr || input_events.empty()) return false;
+    *event = input_events.front();
+    input_events.pop_front();
+    return true;
+}
 
 void release_window_locked() {
     if (active_window != nullptr) {
@@ -91,9 +100,7 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativePollInput(
     NativeInputEvent event{};
     {
         std::lock_guard<std::mutex> lock(input_mutex);
-        if (input_events.empty()) return nullptr;
-        event = input_events.front();
-        input_events.pop_front();
+        if (!poll_input_locked(&event)) return nullptr;
     }
 
     const jlong values[4] = {
@@ -113,4 +120,78 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeInputQueueSize(
     JNIEnv* /* env */, jobject /* instance */) {
     std::lock_guard<std::mutex> lock(input_mutex);
     return static_cast<jint>(input_events.size());
+}
+
+
+/** Stable C ABI for VYRE's separately-built Android window/render backends. */
+extern "C" ANativeWindow* vyre_android_acquire_native_window() {
+    std::lock_guard<std::mutex> lock(window_mutex);
+    if (active_window == nullptr) return nullptr;
+    ANativeWindow_acquire(active_window);
+    return active_window;
+}
+
+extern "C" void vyre_android_release_native_window(ANativeWindow* window) {
+    if (window != nullptr) ANativeWindow_release(window);
+}
+
+extern "C" bool vyre_android_poll_input_event(
+    int* kind, int* code, int* action, int64_t* timestamp_nanos) {
+    if (kind == nullptr || code == nullptr || action == nullptr || timestamp_nanos == nullptr) return false;
+    NativeInputEvent event{};
+    {
+        std::lock_guard<std::mutex> lock(input_mutex);
+        if (!poll_input_locked(&event)) return false;
+    }
+    *kind = event.kind;
+    *code = event.code;
+    *action = event.action;
+    *timestamp_nanos = static_cast<int64_t>(event.timestamp_nanos);
+    return true;
+}
+
+extern "C" bool vyre_android_get_surface_size(int* width, int* height, uint64_t* generation) {
+    if (width == nullptr || height == nullptr || generation == nullptr) return false;
+    std::lock_guard<std::mutex> lock(window_mutex);
+    if (active_window == nullptr) return false;
+    *width = surface_width;
+    *height = surface_height;
+    *generation = surface_generation;
+    return true;
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeCaptureEglState(
+    JNIEnv* env, jobject /* instance */) {
+    const EGLDisplay display = eglGetCurrentDisplay();
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface draw = eglGetCurrentSurface(EGL_DRAW);
+    const EGLSurface read = eglGetCurrentSurface(EGL_READ);
+    if (display == EGL_NO_DISPLAY || context == EGL_NO_CONTEXT ||
+        draw == EGL_NO_SURFACE || read == EGL_NO_SURFACE) return nullptr;
+
+    const jlong handles[4] = {
+        static_cast<jlong>(reinterpret_cast<uintptr_t>(display)),
+        static_cast<jlong>(reinterpret_cast<uintptr_t>(context)),
+        static_cast<jlong>(reinterpret_cast<uintptr_t>(draw)),
+        static_cast<jlong>(reinterpret_cast<uintptr_t>(read))
+    };
+    jlongArray result = env->NewLongArray(4);
+    if (result == nullptr) return nullptr;
+    env->SetLongArrayRegion(result, 0, 4, handles);
+    return result;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeAcquireSurfaceHandle(
+    JNIEnv* /* env */, jobject /* instance */) {
+    ANativeWindow* window = vyre_android_acquire_native_window();
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(window));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeReleaseSurfaceHandle(
+    JNIEnv* /* env */, jobject /* instance */, jlong handle) {
+    auto* window = reinterpret_cast<ANativeWindow*>(static_cast<uintptr_t>(handle));
+    vyre_android_release_native_window(window);
 }
