@@ -13,8 +13,6 @@ files:
 win:
   target:
     - target: nsis
-      arch:
-        - x64
   artifactName: VYRE-CLIENT-${version}-Windows-${arch}.${ext}
 nsis:
   oneClick: false

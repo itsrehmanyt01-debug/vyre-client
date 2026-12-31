@@ -20,9 +20,15 @@ jobs:
         include:
           - platform: Windows x64
             os: windows-latest
+            artifact: windows-x64
             command: npm run desktop:package:win
+          - platform: Windows x86
+            os: windows-latest
+            artifact: windows-x86
+            command: npm run desktop:package:win32
           - platform: Linux x64
             os: ubuntu-latest
+            artifact: linux-x64
             command: npm run desktop:package:linux
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +44,7 @@ jobs:
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vyre-desktop-${{ matrix.os }}
+          name: vyre-desktop-${{ matrix.artifact }}
           path: release/*
           if-no-files-found: error
           retention-days: 14
