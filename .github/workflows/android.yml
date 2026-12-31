@@ -34,35 +34,93 @@ jobs:
         with:
           ndk-version: r27c
           local-cache: true
+      - name: Patch pinned native builders for both Android ARM ABIs
+        working-directory: third_party/FlameLauncher-SDL3
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          sdl = Path("Scripts/build-sdl3.sh")
+          source = sdl.read_text()
+          replacements = {
+              'echo "▸ Android arm64-v8a"': 'local abi="${ANDROID_ABI:-arm64-v8a}"\n  echo "▸ Android ${abi}"',
+              'local log="$WORK/android-cmake.log"': 'local log="$WORK/android-${abi}-cmake.log"',
+              '-B "$WORK/android"': '-B "$WORK/android-${abi}"',
+              '-DANDROID_ABI=arm64-v8a': '-DANDROID_ABI="$abi"',
+              'cmake --build "$WORK/android"': 'cmake --build "$WORK/android-${abi}"',
+              'case "$(file "$so")" in *aarch64*) ;; *) echo "  ✗ aarch64 가 아닙니다"; return 1 ;; esac':
+                  'case "$abi:$(file "$so")" in arm64-v8a:*aarch64*|armeabi-v7a:*ARM*) ;; *) echo "  ✗ Android ABI mismatch: $abi"; return 1 ;; esac',
+              '"$ROOT/Runtime/SDL3/android/arm64-v8a"': '"$ROOT/Runtime/SDL3/android/$abi"',
+              'Runtime/SDL3/android/arm64-v8a/libSDL3.so': 'Runtime/SDL3/android/$abi/libSDL3.so',
+          }
+          for old, new in replacements.items():
+              if old not in source:
+                  raise SystemExit(f"SDL builder patch anchor missing: {old}")
+              source = source.replace(old, new, 1)
+          sdl.write_text(source)
+
+          lwjgl = Path("Scripts/build-lwjgl-natives-android.sh")
+          source = lwjgl.read_text()
+          replacements = {
+              'OUT="$ROOT/Runtime/lwjgl341/android/arm64-v8a"':
+                  'ABI="${ANDROID_ABI:-arm64-v8a}"\nOUT="$ROOT/Runtime/lwjgl341/android/$ABI"',
+              'CC="$BIN/aarch64-linux-android$API-clang"\nCXX="$BIN/aarch64-linux-android$API-clang++"':
+                  'case "$ABI" in\n  arm64-v8a) TARGET_TRIPLE=aarch64-linux-android; HOST_TRIPLE=aarch64-linux-android; ARCH=arm64; FFI_ARCH=aarch64; ARCH_FLAGS="" ;;\n  armeabi-v7a) TARGET_TRIPLE=armv7a-linux-androideabi; HOST_TRIPLE=arm-linux-androideabi; ARCH=arm32; FFI_ARCH=arm; ARCH_FLAGS="-march=armv7-a -mthumb -mfpu=vfpv3-d16" ;;\n  *) echo "Unsupported Android ABI: $ABI"; exit 2 ;;\nesac\nCC="$BIN/${TARGET_TRIPLE}$API-clang"\nCXX="$BIN/${TARGET_TRIPLE}$API-clang++"',
+              'CC="$CC" CCAS="$CC" CFLAGS="-O2 -fPIC"':
+                  'CC="$CC" CCAS="$CC" CFLAGS="-O2 -fPIC $ARCH_FLAGS"',
+              '-DLWJGL_arm64 -Wno-everything':
+                  '-DLWJGL_$ARCH -Wno-everything $ARCH_FLAGS',
+              '-I$M/core/src/main/c/libffi/aarch64':
+                  '-I$M/core/src/main/c/libffi/$FFI_ARCH',
+              'android arm64':
+                  'android $ABI',
+          }
+          for old, new in replacements.items():
+              if old not in source:
+                  raise SystemExit(f"LWJGL builder patch anchor missing: {old}")
+              source = source.replace(old, new, 1)
+          lwjgl.write_text(source)
+          PY
       - name: Build Android SDL3 and LWJGL 3.4.3 natives
         working-directory: third_party/FlameLauncher-SDL3
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
-          ./Scripts/build-sdl3.sh android
-          ./Scripts/build-lwjgl-natives-android.sh 3.4.3
-      - name: Verify and stage arm64 native libraries
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a; do
+            ANDROID_ABI="$abi" ./Scripts/build-sdl3.sh android
+            ANDROID_ABI="$abi" ./Scripts/build-lwjgl-natives-android.sh 3.4.3
+          done
+      - name: Verify and stage Android ARM32 and ARM64 native libraries
         working-directory: third_party/FlameLauncher-SDL3
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           set -euo pipefail
-          OUT="$GITHUB_WORKSPACE/dist/arm64-v8a"
-          mkdir -p "$OUT"
-          cp Runtime/SDL3/android/arm64-v8a/libSDL3.so "$OUT/"
-          cp Runtime/lwjgl341/android/arm64-v8a/liblwjgl.so "$OUT/"
-          cp Runtime/lwjgl341/android/arm64-v8a/liblwjgl_opengl.so "$OUT/"
-          cp Runtime/lwjgl341/android/arm64-v8a/liblwjgl_stb.so "$OUT/"
-          cp Runtime/lwjgl341/android/arm64-v8a/liblwjgl_vma.so "$OUT/"
-          for library in "$OUT"/*.so; do
-            test -s "$library"
-            file "$library"
-            "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -h "$library" | grep -q 'AArch64'
+          for abi in arm64-v8a armeabi-v7a; do
+            OUT="$GITHUB_WORKSPACE/dist/$abi"
+            mkdir -p "$OUT"
+            cp "Runtime/SDL3/android/$abi/libSDL3.so" "$OUT/"
+            cp "Runtime/lwjgl341/android/$abi/liblwjgl.so" "$OUT/"
+            cp "Runtime/lwjgl341/android/$abi/liblwjgl_opengl.so" "$OUT/"
+            cp "Runtime/lwjgl341/android/$abi/liblwjgl_stb.so" "$OUT/"
+            cp "Runtime/lwjgl341/android/$abi/liblwjgl_vma.so" "$OUT/"
+            for library in "$OUT"/*.so; do
+              test -s "$library"
+              file "$library"
+              if [ "$abi" = "arm64-v8a" ]; then
+                "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -h "$library" | grep -q 'AArch64'
+              else
+                "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -h "$library" | grep -q 'ARM'
+              fi
+            done
+            test "$(find "$OUT" -maxdepth 1 -name '*.so' | wc -l | tr -d ' ')" = "5"
+            ls -lh "$OUT"
           done
-          test "$(find "$OUT" -maxdepth 1 -name '*.so' | wc -l | tr -d ' ')" = "5"
-          ls -lh "$OUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: vyre-android-arm64-game-natives
-          path: dist/arm64-v8a/*.so
+          name: vyre-android-arm32-arm64-game-natives
+          path: dist/*/*.so
           if-no-files-found: error
           retention-days: 14
 
@@ -76,7 +134,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: vyre-android-arm64-game-natives
+          name: vyre-android-arm32-arm64-game-natives
           path: android/app/src/main/jniLibs/arm64-v8a
       - uses: actions/setup-node@v4
         with:
@@ -103,7 +161,7 @@ jobs:
           cp -R dist/. android/app/src/main/assets/www/
       - name: Run Android unit tests
         run: gradle --no-daemon -p android testDebugUnitTest
-      - name: Build ARM64 debug APK
+      - name: Build ARM32 and ARM64 debug APK
         run: gradle --no-daemon -p android assembleDebug
       - name: Detect release signing secrets
         id: signing
@@ -128,7 +186,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vyre-signing/release.jks"
           test -s "$RUNNER_TEMP/vyre-signing/release.jks"
           echo "VYRE_KEYSTORE_PATH=$RUNNER_TEMP/vyre-signing/release.jks" >> "$GITHUB_ENV"
-      - name: Build signed ARM64 release APK
+      - name: Build signed ARM32 and ARM64 release APK
         if: steps.signing.outputs.available == 'true'
         env:
           VYRE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
