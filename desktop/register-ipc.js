@@ -69,7 +69,7 @@ function validateRuntimeRequest(payload) {
 /** Register the narrow Electron IPC surface. The renderer never receives Node APIs. */
 export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
-  platform = process.platform, userDataPath, inspectForgeArchive = inspectForgeInstallerArchive, installRuntimeFiles = installVerifiedNativeFiles,
+  platform = process.platform, architecture = process.arch, userDataPath, inspectForgeArchive = inspectForgeInstallerArchive, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive, verifyForgeInputs = verifyForgeProcessorInputs,
   verifyForgeOutputs = verifyForgeProcessorOutputs,
   saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods, applyVanillaOptions = applyVanillaPerformanceProfile, applyOptiFineOptions = applyOptiFinePerformanceProfile
@@ -89,7 +89,7 @@ export function registerVyreIpc({
   };
 
   handle(VYRE_IPC_CHANNELS.capabilities, () => ({
-    available: true, platform, install: false, launch: true, update: false,
+    available: true, platform, architecture, install: false, launch: true, update: false,
     javaRuntime: true, gameFiles: true, processManagement: true
   }));
   handle(VYRE_IPC_CHANNELS.getLaunchContext, async payload => {
