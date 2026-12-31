@@ -19,7 +19,9 @@ internal object VyreAndroidNativeStack {
         val lwjglMajor: Int,
         /** Load order, without the platform-specific lib prefix or .so suffix. */
         val loadOrder: List<String>,
-        val requiredLibraries: Set<String>
+        val requiredLibraries: Set<String>,
+        /** Exact LWJGL Maven version bundled by the Android SDL3 native build, when pinned. */
+        val expectedLwjglVersion: String? = null
     )
 
     fun resolve(versionId: String): Profile {
@@ -55,7 +57,8 @@ internal object VyreAndroidNativeStack {
     private fun sdlProfile(version: String) = Profile(
         version, WindowBackend.SDL3, 3,
         loadOrder = listOf("lwjgl", "SDL3", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma"),
-        requiredLibraries = setOf("SDL3", "lwjgl", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma")
+        requiredLibraries = setOf("SDL3", "lwjgl", "lwjgl_opengl", "lwjgl_stb", "lwjgl_vma"),
+        expectedLwjglVersion = "3.4.3"
     )
 
     private fun unsupported(version: String) = Profile(
