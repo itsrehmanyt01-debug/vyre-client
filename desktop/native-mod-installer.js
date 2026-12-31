@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile, link, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -172,12 +172,17 @@ export async function setManagedModEnabled({instanceDirectory,filename,enabled}=
   const directory=path.join(root,'mods');
   let dirInfo;try{dirInfo=await lstat(directory)}catch(error){if(error.code==='ENOENT')throw new Error('Mods directory does not exist');throw error}
   if(dirInfo.isSymbolicLink()||!dirInfo.isDirectory()) throw new Error('Mods directory is unsafe');
-  const sourceName=enabled?filename.replace(/\.disabled$/i,''):filename.toLowerCase().endsWith('.disabled')?filename:filename+'.disabled';
-  const source=path.join(directory,sourceName),target=path.join(directory,enabled?sourceName:sourceName+'.disabled');
+  const isDisabled=filename.toLowerCase().endsWith('.jar.disabled');
+  if(enabled===!isDisabled) return {changed:false,filename,enabled};
+  const sourceName=enabled?filename.replace(/\\.disabled$/i,''):filename;
+  const targetName=enabled?sourceName:sourceName+'.disabled';
+  const source=path.join(directory,sourceName),target=path.join(directory,targetName);
   const info=await lstat(source);
   if(info.isSymbolicLink()||!info.isFile()) throw new Error('Mod file is unsafe');
   if(path.dirname(source)!==directory||path.dirname(target)!==directory) throw new Error('Invalid mod path');
   try{await lstat(target);throw new Error('A file already exists at the target state')}catch(error){if(error.code!=='ENOENT')throw error}
-  await rename(source,target);
+  // Exclusive hard-link creation prevents a race from overwriting an existing target.
+  await link(source,target);
+  await unlink(source);
   return {changed:true,filename:path.basename(target),enabled};
 }
