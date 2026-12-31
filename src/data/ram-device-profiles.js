@@ -8,7 +8,7 @@ export const RAM_DEVICE_PROFILES = [
 ];
 export function getRamDeviceProfile(deviceRamMb){
  const ram=Number(deviceRamMb);
- if(!Number.isFinite(ram)||ram<1024)throw new Error('Device RAM must be at least 1 GB');
+ if(!Number.isFinite(ram)||ram<2048)throw new Error('Device RAM must be at least 2 GB');
  return [...RAM_DEVICE_PROFILES].reverse().find(profile=>ram>=profile.deviceRamMb)||RAM_DEVICE_PROFILES[0];
 }
 export function getRamProfileById(id){const profile=RAM_DEVICE_PROFILES.find(item=>item.id===id);if(!profile)throw new Error('Unknown RAM profile');return {...profile};}
