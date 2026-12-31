@@ -128,6 +128,19 @@ class MainActivity : Activity() {
                 }
                 return true
             }
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> {
+                    nativeWindowBridge.enqueuePointerMotion(event.x, event.y)
+                    return true
+                }
+                MotionEvent.ACTION_SCROLL -> {
+                    nativeWindowBridge.enqueueScroll(
+                        event.getAxisValue(MotionEvent.AXIS_HSCROLL),
+                        event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                    )
+                    return true
+                }
+            }
         }
         return super.dispatchGenericMotionEvent(event)
     }
