@@ -28,6 +28,7 @@ test('registers only explicit process, runtime, game files and capability IPC ha
   const event = { senderFrame: { url: 'file:///app/index.html' } };
   const caps = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.capabilities)(event);
   assert.equal(caps.platform, 'linux');
+  assert.equal(caps.architecture, process.arch);
   assert.equal(caps.processManagement, true);
   assert.equal(caps.javaRuntime, true);
   assert.equal(caps.gameFiles, true);
