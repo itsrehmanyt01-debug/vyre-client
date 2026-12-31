@@ -45,7 +45,10 @@ internal class VyreAndroidJavaRuntimeBridge(private val filesDir: File) {
  * Resolves official Mojang version metadata into a deterministic launch command.
  * It does not execute Minecraft until the Android LWJGL/native renderer exists.
  */
-internal class VyreAndroidGameBootstrap(private val filesDir: File) {
+internal class VyreAndroidGameBootstrap(
+    private val filesDir: File,
+    private val nativeRuntime: VyreAndroidNativeRuntime
+) {
     private val root = File(filesDir, "instances/default").canonicalFile
 
     fun prepare(versionId: String, playerName: String): JSONObject {
@@ -62,6 +65,15 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
         val javaMajor = metadata.optJSONObject("javaVersion")?.optInt("majorVersion", 0)
             ?.takeIf { it > 0 } ?: fallbackJavaMajor(versionId)
         val runtime = VyreAndroidJavaRuntimeBridge(filesDir).open(javaMajor)
+        val nativeProfile = VyreAndroidNativeStack.resolve(versionId)
+        // The current CI payload is limited to the modern SDL3 stack.
+        // GLFW and LWJGL2 versions remain blocked, never simulated.
+        val nativeStackLoaded = if (nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.SDL3) {
+            nativeRuntime.loadLwjglStack(versionId)
+            true
+        } else {
+            false
+        }
         val libraries = collectLibraries(metadata)
         val classpathFiles = (libraries + clientJar).distinctBy { it.canonicalPath }
         require(classpathFiles.all { it.isFile }) { "A required Minecraft library is missing" }
@@ -131,8 +143,19 @@ internal class VyreAndroidGameBootstrap(private val filesDir: File) {
             .put("gameArgumentCount", game.length())
             .put("command", command)
             .put("accountMode", "offline")
+            .put("windowBackend", nativeProfile.windowBackend.name)
+            .put("nativeStackLoaded", nativeStackLoaded)
             .put("launchReady", false)
-            .put("blockedReason", "Android-compatible LWJGL/native window and Minecraft rendering backend is not integrated")
+            .put("blockedReason", when {
+                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.UNSUPPORTED ->
+                    "No Android native window backend is defined for this Minecraft version"
+                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.GLFW ->
+                    "A real Android GLFW implementation and matching LWJGL natives are not integrated for this version"
+                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.LWJGL2 ->
+                    "The Android LWJGL 2 native backend is not integrated for this version"
+                else ->
+                    "SDL3/LWJGL native libraries loaded; SDL Android window/event loop, Minecraft client bootstrap, and renderer adapter are not yet connected"
+            })
     }
 
     private fun collectLibraries(metadata: JSONObject): List<File> {
