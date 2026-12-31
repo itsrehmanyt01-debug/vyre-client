@@ -280,6 +280,52 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun applyAndroidPerformanceSettings(settingsJson: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val allowed = setOf("renderDistance", "simulationDistance", "fancyGraphics", "graphicsMode",
+                        "ao", "renderClouds", "particles", "biomeBlendRadius", "mipmapLevels",
+                        "entityShadows", "entityDistanceScaling", "maxFps", "enableVsync")
+                    val settings = JSONObject(settingsJson)
+                    require(settings.length() in 1..32) { "A bounded Android graphics profile is required" }
+                    val updates = linkedMapOf<String, String>()
+                    val keys = settings.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        require(key in allowed) { "Unsupported Minecraft option: " + key }
+                        val value = settings.get(key)
+                        require(value is String && value.matches(Regex("[A-Za-z0-9._-]{1,32}"))) { "Invalid value for Minecraft option: " + key }
+                        updates[key] = value
+                    }
+                    val root = File(filesDir, "instances/default")
+                    if (!root.exists()) require(root.mkdirs()) { "Could not create Minecraft instance directory" }
+                    require(root.isDirectory && root.canonicalPath.startsWith(filesDir.canonicalPath + File.separator)) { "Unsafe Minecraft instance directory" }
+                    val target = File(root, "options.txt")
+                    require(!target.exists() || (target.isFile && target.canonicalFile == target.absoluteFile)) { "Minecraft options file is unsafe" }
+                    val existing = if (target.exists()) target.readLines() else emptyList()
+                    val seen = mutableSetOf<String>()
+                    val output = mutableListOf<String>()
+                    for (line in existing) {
+                        val split = line.indexOf(':')
+                        val key = if (split > 0) line.substring(0, split) else ""
+                        if (key in updates) {
+                            if (seen.add(key)) output.add(key + ":" + updates.getValue(key))
+                        } else output.add(line)
+                    }
+                    for ((key, value) in updates) if (seen.add(key)) output.add(key + ":" + value)
+                    val temp = File(root, ".options.txt.vyre-${System.currentTimeMillis()}.tmp")
+                    temp.writeText(output.joinToString("\n") + "\n")
+                    if (target.exists() && !target.delete()) { temp.delete(); throw IllegalStateException("Could not replace Minecraft options file") }
+                    if (!temp.renameTo(target)) { temp.delete(); throw IllegalStateException("Could not save Minecraft options file") }
+                    dispatch(callbackId, true, JSONObject().put("saved", true).put("updated", updates.size).put("path", "instances/default/options.txt").toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Android graphics settings could not be saved")
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun getAndroidDisplayDiagnostics(): String = JSONObject()
             .put("display", displayController.diagnostics())
             .put("surface", engineSurface?.diagnostics()?.toString() ?: "{}")
