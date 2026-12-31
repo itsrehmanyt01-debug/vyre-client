@@ -2,6 +2,7 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <EGL/egl.h>
+#include "vyre_android_platform.h"
 #include <cstdint>
 
 #include <mutex>
