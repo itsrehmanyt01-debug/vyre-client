@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var engineSurface: VyreEngineSurface? = null
     private lateinit var displayController: VyreAndroidDisplayController
     private var previewActive = false
+    @Volatile private var selectedMinecraftVersion: String? = null
     internal val vyreInputBridge = VyreInputBridge()
     private val engineCore = VyreEngineCore(vyreInputBridge)
     private var inputOverlay: VyreInputOverlayView? = null
@@ -232,6 +233,50 @@ class MainActivity : Activity() {
             .put("surface", engineSurface?.diagnostics()?.toString() ?: "{}")
             .toString()
 
+        /** Resolve compatibility without claiming that version is playable. */
+        @JavascriptInterface
+        fun getAndroidRendererCompatibility(versionId: String): String {
+            if (!versionId.matches(Regex("1\\.[0-9]+(?:\\.[0-9]+)?(?:[-+][A-Za-z0-9._-]+)?|[2-9][0-9]*(?:\\.[0-9]+){0,2}(?:[-+][A-Za-z0-9._-]+)?"))) {
+                return JSONObject().put("rendererReady", false)
+                    .put("reason", "Invalid Minecraft version identifier").toString()
+            }
+            return VyreUniversalRenderer.resolve(versionId).toJson().toString()
+        }
+
+        /** Select a target version for the active GL host; this does not launch Minecraft. */
+        @JavascriptInterface
+        fun selectAndroidRendererVersion(versionId: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            if (!versionId.matches(Regex("1\\.[0-9]+(?:\\.[0-9]+)?(?:[-+][A-Za-z0-9._-]+)?|[2-9][0-9]*(?:\\.[0-9]+){0,2}(?:[-+][A-Za-z0-9._-]+)?"))) {
+                dispatch(callbackId, false, "Invalid Minecraft version identifier")
+                return
+            }
+            selectedMinecraftVersion = versionId
+            runOnUiThread {
+                val surface = engineSurface
+                if (surface == null || !previewActive) {
+                    dispatch(callbackId, true, JSONObject()
+                        .put("selectedVersion", versionId)
+                        .put("profile", VyreUniversalRenderer.resolve(versionId).toJson())
+                        .put("attached", false)
+                        .put("message", "Version selection saved; open the renderer preview to route it").toString())
+                } else {
+                    surface.selectMinecraftVersion(versionId)
+                    surface.queueEvent {
+                        val diagnostics = surface.diagnostics()
+                        runOnUiThread {
+                            dispatch(callbackId, true, JSONObject()
+                                .put("selectedVersion", versionId)
+                                .put("profile", VyreUniversalRenderer.resolve(versionId).toJson())
+                                .put("surface", diagnostics)
+                                .put("attached", diagnostics.optJSONObject("rendererHost")?.optBoolean("minecraftRenderingIntegrated") == true)
+                                .toString())
+                        }
+                    }
+                }
+            }
+        }
+
         @JavascriptInterface
         fun getAndroidInputDiagnostics(): String = JSONObject().put("input", vyreInputBridge.diagnostics()).put("engine", engineCore.diagnostics()).toString()
 
@@ -356,6 +401,7 @@ class MainActivity : Activity() {
             try {
                 val layout = VyreControlLayoutValidator.parse(layoutJson)
                 val surface = engineSurface ?: VyreEngineSurface(this@MainActivity).also { engineSurface = it }
+                selectedMinecraftVersion?.let(surface::selectMinecraftVersion)
                 displayController.enterGameDisplay(landscape = true)
                 previewActive = true
                 val container = FrameLayout(this@MainActivity)
