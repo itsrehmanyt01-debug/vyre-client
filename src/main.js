@@ -507,6 +507,7 @@ function settings(){
  <div class="release-list" id="update-status" aria-live="polite">Current launcher version: ${CURRENT_VERSION}</div></article>
  ${window.vyreAndroid?'<article class="panel notice-panel"><div class="section-head"><div><span class="eyebrow">ANDROID OPENJDK</span><h3>Java runtime manager</h3></div><span class="coming">DEVICE ABI · VERIFIED DOWNLOADS</span></div><p>Install Android-native OpenJDK runtimes. VYRE verifies the pinned SHA-256, checks the CPU architecture, extracts safely and runs a Java version smoke test before activation.</p><div class="searchbar"><select id="android-java-major"><option value="21" selected>Java 21 · Minecraft 1.20.5–1.21.x</option><option value="17">Java 17 · Minecraft 1.18–1.20.4</option><option value="8">Java 8 · Legacy versions</option><option value="25">Java 25 · Newer Minecraft releases</option></select><button class="primary" id="android-java-install">INSTALL RUNTIME</button></div><div class="release-list" id="android-java-status" aria-live="polite">Checking installed runtimes…</div></article>':''}
  ${window.vyreAndroid?'<article class="panel notice-panel"><div class="section-head"><div><span class="eyebrow">VYRE NATIVE ENGINE</span><h3>Android renderer preview</h3></div><span class="coming">GLES2 · EXPERIMENTAL</span></div><p>Start VYRE’s own native OpenGL ES surface and verify its render loop on this device. This is an engine bootstrap test, not Minecraft rendering or gameplay.</p><button class="primary" id="vyre-engine-preview">START NATIVE RENDERER TEST</button><div class="release-list" id="vyre-engine-status" aria-live="polite">Native renderer preview includes a configurable touch keyboard/mouse overlay. Minecraft gameplay is not connected yet.</div></article>':''}
+ ${window.vyreAndroid?'<article class="panel notice-panel"><div class="section-head"><div><span class="eyebrow">ANDROID GAME PREPARATION</span><h3>Memory-aware launch preflight</h3></div><span class="coming">NO GAMEPLAY CLAIM</span></div><p>Builds a verified launch command and applies a device-safe JVM heap limit from your selected memory preference. This checks preparation only; Minecraft gameplay is still blocked until the Android game backend is integrated.</p><button class="primary" id="android-launch-preflight">PREPARE LAUNCH PLAN</button><div class="release-list" id="android-launch-status" aria-live="polite">Install the selected Minecraft version and its required Java runtime first.</div></article>':''}
  <article class="panel notice-panel"><span class="eyebrow">OTHER SETTINGS</span><h3>More controls are coming</h3><p>Download location, language, theme and game directory controls will be connected to the native app.</p><span class="coming">NATIVE FEATURE · IN DEVELOPMENT</span></article>`;
  let pending=null;const check=$('#check-update'),install=$('#install-update'),status=$('#update-status');
  check.onclick=async()=>{check.disabled=true;check.textContent='CHECKING…';install.hidden=true;status.textContent='Checking the official VYRE stable release feed…';try{
@@ -548,6 +549,32 @@ function settings(){
     runtimeStatus.textContent+=' '+(current.installedRuntimes||[]).map(item=>'Java '+item.majorVersion+' ready').join(' · ');
    }catch(error){runtimeStatus.textContent='Java '+major+' installation failed: '+error.message;}
    finally{runtimeButton.disabled=false;runtimeButton.textContent='INSTALL RUNTIME';}
+  };
+ }
+ if(window.vyreAndroid&&typeof window.vyreAndroid.prepareAndroidMinecraftLaunchWithMemory==='function'){
+  const preflightButton=$('#android-launch-preflight'),preflightStatus=$('#android-launch-status');
+  if(preflightButton)preflightButton.onclick=async()=>{
+   preflightButton.disabled=true;preflightButton.textContent='PREPARING…';
+   preflightStatus.textContent='Checking installed Minecraft files, Java runtime, native libraries and safe memory allocation…';
+   try{
+    const profile=getActiveProfile(readProfiles(),get('vyre-active-profile',''));
+    if(!profile||profile.type!=='offline')throw new Error('Select an offline profile in Accounts first. Online account launch is not integrated on Android yet.');
+    const callbackId='preflight-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    const result=await new Promise((resolve,reject)=>{
+     window.__vyreAndroidPending=window.__vyreAndroidPending||{};
+     window.__vyreAndroidPending[callbackId]={resolve,reject};
+     window.__vyreAndroidResolve=(id,payload)=>{
+      const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
+      delete window.__vyreAndroidPending[id];
+      if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
+      else pending.reject(new Error(payload?.value||'Android launch preparation failed'));
+     };
+     window.vyreAndroid.prepareAndroidMinecraftLaunchWithMemory(version.value,profile.name,Number(ram.value),callbackId);
+    });
+    const heap='Requested '+result.requestedMemoryMb+' MB · safe JVM heap '+result.allocatedMemoryMb+' MB';
+    preflightStatus.textContent=heap+'. Device RAM: '+result.deviceTotalMemoryMb+' MB total, '+result.deviceAvailableMemoryMb+' MB available. '+(result.launchReady?'Launch backend reports ready.':'Not launchable yet: '+result.blockedReason);
+   }catch(error){preflightStatus.textContent='Preflight failed: '+error.message;}
+   finally{preflightButton.disabled=false;preflightButton.textContent='PREPARE LAUNCH PLAN';}
   };
  }
  if(window.vyreAndroid&&typeof window.vyreAndroid.openVyreEnginePreview==='function'){
