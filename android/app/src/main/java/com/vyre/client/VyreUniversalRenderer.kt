@@ -121,7 +121,7 @@ internal object VyreUniversalRenderer {
         // Parse numeric core, prerelease, and build metadata independently.
         // Minecraft 1.x versions and future major versions share this parser.
         val match = Regex(
-            """^(?:1\\.(\\d+)(?:\\.(\\d+))?|(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$"""
+            """^(?:1\.(\d+)(?:\.(\d+))?|(\d+)(?:\.(\d+))?(?:\.(\d+))?)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$"""
         ).matchEntire(value) ?: return null
 
         val isMinecraftOne = value.startsWith("1.")
