@@ -1,9 +1,6 @@
 name: Android APK
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # Manual runs only: prevent pushes and PRs from filling the Actions queue.
   workflow_dispatch:
 
 permissions:
