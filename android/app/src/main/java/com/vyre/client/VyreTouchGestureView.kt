@@ -108,6 +108,13 @@ internal class VyreTouchGestureView(context: Context, private val input: VyreInp
         return stickPointer != -1 || lookPointer != -1
     }
 
+    fun cancelGestures() {
+        stickPointer = -1
+        lookPointer = -1
+        updateKeys(emptySet())
+        invalidate()
+    }
+
     private fun updateStick(x: Float, y: Float) {
         val dx = x - stickOriginX
         val dy = y - stickOriginY
