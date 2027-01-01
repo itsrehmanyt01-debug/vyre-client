@@ -196,12 +196,13 @@ internal class VyreInputOverlayView(
 ) : FrameLayout(context) {
     private val buttons = ArrayList<Pair<TextView, JSONObject>>()
     private val opacity = layout.optDouble("opacity", 0.78).toFloat().coerceIn(0.2f, 1f)
+    private val gestureView = VyreTouchGestureView(context, input)
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
         setMotionEventSplittingEnabled(true)
         isClickable = false
-        addView(VyreTouchGestureView(context, input), LayoutParams(
+        addView(gestureView, LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
         ))
         val controls = layout.getJSONArray("controls")
@@ -270,7 +271,10 @@ internal class VyreInputOverlayView(
         }
     }
 
-    fun releasePressedControls() = input.releaseAll()
+    fun releasePressedControls() {
+        input.releaseAll()
+        gestureView.cancelGestures()
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
