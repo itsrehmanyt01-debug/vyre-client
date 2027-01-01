@@ -73,6 +73,10 @@ The desktop Modrinth view supports SHA-512 and byte-size verified installs of co
 The Cosmetics page supports local pixel painting and PNG export for valid skin/cape texture dimensions. It is not an online account skin/cape uploader.
 
 
+## Minecraft version target
+
+The Android compatibility target is Minecraft Java Edition 1.8 through the latest stable release available at build time. Compatibility is version-family-specific (legacy LWJGL2, LWJGL3/GLFW, and any future metadata-verified backend). No version is marked playable until its Java runtime, matching native bindings, window, renderer and input path pass real-device gameplay validation. See [the Phase 3 compatibility plan](docs/PHASE3_VERSION_COMPATIBILITY.md).
+
 ## VYRE Android engine track (in development)
 
 VYRE is implementing its own Android launcher/runtime integration rather than embedding another launcher's application or engine. Minecraft's game code remains the official Mojang-distributed game; VYRE owns the surrounding Java runtime provisioning, version/library installation, loader metadata integration, process lifecycle, Android rendering/input bridge and control editor.
