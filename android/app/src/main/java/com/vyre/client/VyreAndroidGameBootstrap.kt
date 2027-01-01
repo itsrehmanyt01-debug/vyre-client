@@ -76,22 +76,18 @@ internal class VyreAndroidGameBootstrap(
         val javaMajor = metadata.optJSONObject("javaVersion")?.optInt("majorVersion", 0)
             ?.takeIf { it > 0 } ?: fallbackJavaMajor(versionId)
         val runtime = VyreAndroidJavaRuntimeBridge(filesDir).open(javaMajor)
-        val nativeProfile = VyreAndroidNativeStack.resolve(versionId)
-        nativeProfile.expectedLwjglVersion?.let { expected ->
-            val libraryArray = metadata.optJSONArray("libraries") ?: JSONArray()
-            val lwjglCoordinates = (0 until libraryArray.length()).mapNotNull { index ->
-                libraryArray.optJSONObject(index)?.optString("name")?.takeIf { it.startsWith("org.lwjgl:") }
-            }
-            require("org.lwjgl:lwjgl:$expected" in lwjglCoordinates &&
-                "org.lwjgl:lwjgl-sdl:$expected" in lwjglCoordinates &&
-                lwjglCoordinates.all { it.substringAfterLast(':') == expected }) {
-                "Minecraft metadata LWJGL version does not match VYRE's Android native build ($expected)"
-            }
+        val libraryArray = metadata.optJSONArray("libraries") ?: JSONArray()
+        val lwjglCoordinates = (0 until libraryArray.length()).mapNotNull { index ->
+            libraryArray.optJSONObject(index)?.optString("name")?.takeIf { it.startsWith("org.lwjgl") }
         }
-        // The current CI payload is limited to the modern SDL3 stack.
-        // GLFW and LWJGL2 versions remain blocked, never simulated.
+        val nativeProfile = VyreAndroidNativeStack.resolve(versionId, lwjglCoordinates)
+        require(nativeProfile.windowBackend != VyreAndroidNativeStack.WindowBackend.UNSUPPORTED) {
+            "Minecraft metadata does not declare a supported, internally consistent Android LWJGL window backend"
+        }
+        // Only a metadata-matched native stack can be loaded. GLFW and LWJGL2
+        // remain blocked until their Android-native implementations are packaged.
         val nativeStackLoaded = if (nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.SDL3) {
-            nativeRuntime.loadLwjglStack(versionId)
+            nativeRuntime.loadLwjglStack(versionId, lwjglCoordinates)
             true
         } else {
             false
