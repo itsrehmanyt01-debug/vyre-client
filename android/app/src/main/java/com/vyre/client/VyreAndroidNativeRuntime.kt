@@ -12,7 +12,7 @@ import java.io.RandomAccessFile
 internal class VyreAndroidNativeRuntime(private val context: Context) {
     private val libraryDirectory = File(context.applicationInfo.nativeLibraryDir).canonicalFile
 
-    fun diagnostics(versionId: String? = null): JSONObject {
+    fun diagnostics(versionId: String? = null, libraryCoordinates: Collection<String> = emptyList()): JSONObject {
         val supportedAbis = Build.SUPPORTED_ABIS.toList()
         val selectedAbi = supportedAbis.firstOrNull { it in VyreElfInspector.supportedAbis }
         val files = libraryDirectory.listFiles()?.filter { it.isFile && it.name.endsWith(".so") }
@@ -25,7 +25,10 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
                 .put("elfMachine", elf?.machine ?: 0).put("abiCompatible", elf?.compatible == true))
         }
 
-        val profile = versionId?.let(VyreAndroidNativeStack::resolve)
+        val profile = versionId?.let { id ->
+            if (libraryCoordinates.isEmpty()) VyreAndroidNativeStack.resolve(id)
+            else VyreAndroidNativeStack.resolve(id, libraryCoordinates)
+        }
         val requiredStack = profile?.requiredLibraries.orEmpty().sorted().map { "lib$it.so" }
         val packagedNames = files.map { it.name }.toSet()
         val missingStack = requiredStack.filterNot { it in packagedNames }
