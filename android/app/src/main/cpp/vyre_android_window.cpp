@@ -4,6 +4,7 @@
 #include <EGL/egl.h>
 #include "vyre_android_platform.h"
 #include <cstdint>
+#include <dlfcn.h>
 
 #include <mutex>
 #include <deque>
@@ -46,6 +47,73 @@ void release_window_locked() {
     surface_height = 0;
 }
 }  // namespace
+
+
+/**
+ * Inspect the already-loaded SDL3 shared object without initializing SDL.
+ * This is an ABI/export check only; it deliberately does not claim a window,
+ * event loop, renderer, or Minecraft runtime is operational.
+ */
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
+    JNIEnv* env, jobject /* instance */) {
+    jclass json_class = env->FindClass("org/json/JSONObject");
+    if (json_class == nullptr) return nullptr;
+    jmethodID ctor = env->GetMethodID(json_class, "<init>", "()V");
+    jmethodID put_boolean = env->GetMethodID(
+        json_class, "put", "(Ljava/lang/String;Z)Lorg/json/JSONObject;");
+    jmethodID put_string = env->GetMethodID(
+        json_class, "put", "(Ljava/lang/String;Ljava/lang/String;)Lorg/json/JSONObject;");
+    if (ctor == nullptr || put_boolean == nullptr || put_string == nullptr) return nullptr;
+    jobject result = env->NewObject(json_class, ctor);
+    if (result == nullptr) return nullptr;
+
+    void* handle = dlopen("libSDL3.so", RTLD_NOW | RTLD_NOLOAD);
+    auto put_bool = [&](const char* key, bool value) {
+        jstring name = env->NewStringUTF(key);
+        if (name == nullptr) return;
+        env->CallObjectMethod(result, put_boolean, name, value ? JNI_TRUE : JNI_FALSE);
+        env->DeleteLocalRef(name);
+    };
+    auto put_text = [&](const char* key, const char* value) {
+        jstring name = env->NewStringUTF(key);
+        jstring text = env->NewStringUTF(value);
+        if (name == nullptr || text == nullptr) return;
+        env->CallObjectMethod(result, put_string, name, text);
+        env->DeleteLocalRef(name);
+        env->DeleteLocalRef(text);
+    };
+
+    if (handle == nullptr) {
+        put_bool("loaded", false);
+        put_bool("exportsReady", false);
+        put_text("reason", "SDL3 shared object is not visible to the native linker");
+        return result;
+    }
+
+    const bool get_version = dlsym(handle, "SDL_GetVersion") != nullptr;
+    const bool init = dlsym(handle, "SDL_Init") != nullptr;
+    const bool create_window = dlsym(handle, "SDL_CreateWindow") != nullptr;
+    const bool poll_event = dlsym(handle, "SDL_PollEvent") != nullptr;
+    const bool destroy_window = dlsym(handle, "SDL_DestroyWindow") != nullptr;
+    const bool quit = dlsym(handle, "SDL_Quit") != nullptr;
+    const bool required = get_version && init && create_window && poll_event && destroy_window && quit;
+
+    put_bool("loaded", true);
+    put_bool("exportsReady", required);
+    put_bool("SDL_GetVersion", get_version);
+    put_bool("SDL_Init", init);
+    put_bool("SDL_CreateWindow", create_window);
+    put_bool("SDL_PollEvent", poll_event);
+    put_bool("SDL_DestroyWindow", destroy_window);
+    put_bool("SDL_Quit", quit);
+    put_bool("videoDriverStarted", false);
+    put_text("reason", required
+        ? "SDL3 core exports are present; Android activity/window integration is not yet validated"
+        : "One or more required SDL3 core exports are missing");
+    dlclose(handle);
+    return result;
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_vyre_client_VyreAndroidWindowBridge_nativeAttachSurface(
