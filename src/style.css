@@ -320,3 +320,58 @@ footer{padding-bottom:6px}
 .ram-recommendation{margin-bottom:15px}
 @media(max-width:1050px){.ram-tier-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.source-switch{flex-wrap:wrap}.ram-tier-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ram-tier-card:last-child{grid-column:span 2}}
+
+
+/* Premium information hierarchy: focused navigation and separated dashboard actions */
+.sidebar{display:flex;flex-direction:column;gap:3px;background:linear-gradient(180deg,rgba(15,11,25,.98),rgba(9,8,16,.98));border-right:1px solid rgba(174,145,255,.13)}
+.sidebar .nav-label{font-size:9px;letter-spacing:1.8px;color:#776b8b;margin:20px 0 7px 11px}
+.sidebar .nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 12px;color:#aaa0ba;font-size:12px;text-align:left}
+.sidebar .nav-icon{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center;border-radius:8px;background:rgba(173,143,255,.08);color:#c6b1f2;font-size:15px}
+.sidebar .nav.active{background:linear-gradient(100deg,rgba(137,91,222,.23),rgba(137,91,222,.06));border-color:rgba(178,145,255,.2);box-shadow:inset 3px 0 #ad8af4;color:#f4edff}
+.sidebar .nav.active .nav-icon{background:linear-gradient(145deg,#bca0ff,#8053c7);color:#160d25}
+.side-bottom{margin-top:auto;padding:18px 7px 4px;border-top:1px solid rgba(174,145,255,.12);font:10px 'DM Mono',monospace;color:#b7a9cc}
+.side-bottom small{display:block;margin:6px 0 12px 15px;color:#756b83}
+.side-bottom .side-settings{width:100%;margin:0}
+.topbar-tag{padding:9px 13px;border:1px solid rgba(174,145,255,.17);border-radius:9px;background:rgba(20,15,31,.7);color:#a99abb;font:9px 'DM Mono',monospace;letter-spacing:1.3px}
+.section-head{align-items:end}
+.config-grid{align-items:stretch}
+.config-grid .panel{min-height:142px}
+.feature-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feature-action{display:flex;flex-direction:column;align-items:flex-start;min-height:170px;width:100%;text-align:left;cursor:pointer;color:inherit}
+.feature-action h4{margin:14px 0 7px;font-size:16px}
+.feature-action p{max-width:250px;line-height:1.65}
+.feature-action span{margin-top:auto;padding-top:14px;color:#c7aaff;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.feature-action:hover span{color:#8ce9fa}
+.home-command{position:relative;overflow:hidden}
+.home-command:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,rgba(10,8,18,.08),transparent 52%,rgba(142,103,210,.08))}
+.home-player-stack,.hero-content{z-index:2}
+.ram-recommendation{background:linear-gradient(145deg,rgba(24,18,39,.96),rgba(13,10,22,.98));border-color:rgba(185,157,255,.22)}
+.ram-tier-grid{margin-top:18px}
+.ram-tier-card{min-height:128px;padding:17px 14px}
+.ram-tier-card.active{background:linear-gradient(145deg,rgba(83,55,125,.72),rgba(22,16,34,.98));border-color:#b99aff}
+.performance-profiles{padding:14px;border:1px solid rgba(174,145,255,.13);border-radius:13px;background:rgba(13,10,22,.58)}
+.performance-card{min-height:185px}
+@media(max-width:760px){
+ .sidebar{display:flex;flex-direction:row;gap:5px;padding:8px 10px;background:rgba(11,8,19,.97)}
+ .sidebar .brand{margin-right:9px}
+ .sidebar .nav-label,.sidebar .side-bottom{display:none}
+ .sidebar .nav{min-height:39px;padding:7px 9px;gap:7px}
+ .sidebar .nav-icon{width:22px;height:22px;flex-basis:22px}
+ .sidebar .nav span:last-child{display:inline}
+ .feature-grid{grid-template-columns:1fr}
+ .feature-action{min-height:130px}
+ .topbar-tag{display:none}
+}
+@media(max-width:520px){
+ .sidebar .nav{min-width:42px;justify-content:center}
+ .sidebar .nav span:last-child{display:none}
+ .sidebar .nav.active span:last-child{display:inline}
+ .feature-action{min-height:118px}
+}
+@media (orientation:landscape) and (max-height:520px) and (min-width:600px){
+ .sidebar{display:flex;flex-direction:column}
+ .sidebar .nav-label{display:block}
+ .sidebar .side-bottom{display:block}
+ .sidebar .nav{width:100%;justify-content:flex-start}
+ .sidebar .nav span:last-child{display:inline}
+}
