@@ -20,11 +20,14 @@ internal data class VyreInputEvent(
     val code: String,
     val action: String,
     val eventTimeNanos: Long,
-    val nativeCode: Int
+    val nativeCode: Int,
+    val pointerX: Float = 0f,
+    val pointerY: Float = 0f
 ) {
     fun toJson() = JSONObject()
         .put("kind", kind).put("code", code).put("action", action)
         .put("eventTimeNanos", eventTimeNanos).put("nativeCode", nativeCode)
+        .put("pointerX", pointerX.toDouble()).put("pointerY", pointerY.toDouble())
 }
 
 internal object VyreControlLayoutValidator {
@@ -92,6 +95,15 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
         pressed.keys.toList().forEach { release(it) }
     }
 
+    /** Queue relative touch-look motion for the GLFW cursor callback. */
+    fun pointerMotion(deltaX: Float, deltaY: Float) {
+        if (!deltaX.isFinite() || !deltaY.isFinite()) return
+        val event = VyreInputEvent("pointer", "CURSOR", "move", System.nanoTime(), 0, deltaX, deltaY)
+        if (!queue.offer(event)) { queue.poll(); dropped.incrementAndGet(); queue.offer(event) }
+        sequence.incrementAndGet()
+        nativeSink?.invoke(event)
+    }
+
     /** Forward a physical Android keyboard key using its GLFW key code. */
     fun hardwareKeyDown(glfwKey: Int, repeat: Boolean = false) {
         if (glfwKey in 32..348 && !repeat) press("hardware-key-$glfwKey", "GLFW_KEY_$glfwKey")
@@ -121,7 +133,7 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
         .put("pressedControls", pressed.size)
         .put("sequence", sequence.get())
         .put("droppedEvents", dropped.get())
-        .put("eventFormat", "normalized-key-mouse-glfw-v1")
+        .put("eventFormat", "normalized-key-mouse-touch-look-glfw-v1")
 
     private fun enqueue(binding: String, action: String) {
         val mouse = binding.startsWith("MOUSE_") || binding.startsWith("GLFW_MOUSE_")
@@ -176,7 +188,7 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
     }
 }
 
-/** Touch buttons only: no joystick and no virtual pointer-look control. */
+/** Editable touch buttons plus joystick and camera-look gesture input. */
 internal class VyreInputOverlayView(
     context: Context,
     private val layout: JSONObject,
@@ -184,11 +196,15 @@ internal class VyreInputOverlayView(
 ) : FrameLayout(context) {
     private val buttons = ArrayList<Pair<TextView, JSONObject>>()
     private val opacity = layout.optDouble("opacity", 0.78).toFloat().coerceIn(0.2f, 1f)
+    private val gestureView = VyreTouchGestureView(context, input)
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
         setMotionEventSplittingEnabled(true)
         isClickable = false
+        addView(gestureView, LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
+        ))
         val controls = layout.getJSONArray("controls")
         for (index in 0 until controls.length()) {
             val control = controls.getJSONObject(index)
@@ -255,7 +271,10 @@ internal class VyreInputOverlayView(
         }
     }
 
-    fun releasePressedControls() = input.releaseAll()
+    fun releasePressedControls() {
+        input.releaseAll()
+        gestureView.cancelGestures()
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

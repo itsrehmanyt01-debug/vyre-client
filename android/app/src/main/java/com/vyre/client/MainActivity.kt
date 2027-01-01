@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         }
         web.addJavascriptInterface(AndroidBridge(), "vyreAndroid")
         setContentView(web)
+        hideNavigationBar()
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
@@ -212,9 +213,30 @@ class MainActivity : Activity() {
     /** Prevent stuck keys/buttons when Android sends the preview to the background. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideNavigationBar()
         if (!hasFocus && previewActive) {
             vyreInputBridge.releaseAll()
             inputOverlay?.releasePressedControls()
+        }
+    }
+
+    /** Keep Android's three-button navigation bar hidden; users can reveal it with an edge swipe. */
+    @Suppress("DEPRECATION")
+    private fun hideNavigationBar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { controller ->
+                controller.hide(android.view.WindowInsets.Type.navigationBars())
+                controller.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            window.decorView.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
         }
     }
 
@@ -227,6 +249,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        hideNavigationBar()
         engineCore.resume()
         if (previewActive && engineSurface != null) engineSurface?.onResume()
     }
@@ -247,7 +270,7 @@ class MainActivity : Activity() {
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
-            .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
+            .put("nativeInputOverlay", true).put("touchJoystick", true).put("touchCameraLook", true).put("keyboardMouseEventBridge", true)
             .put("nativeWindowBridge", true).put("nativeInputQueue", true)
             .put("glfwRuntime", false).put("lwjglRuntime", false)
             .put("minecraftInputConnected", false).put("hardwareKeyboardInput", true).put("androidGameRuntime", false).put("renderingBridge", false)
@@ -547,7 +570,7 @@ class MainActivity : Activity() {
                     .put("controls", layout.getJSONArray("controls").length())
                     .put("minecraftRendering", false)
                     .put("minecraftInputConnected", false)
-                    .put("message", "Native renderer preview and touch keyboard/mouse overlay started. Input events are queued for VYRE's game input backend; Minecraft gameplay is not connected yet.").toString())
+                    .put("message", "Native renderer preview with editable touch buttons, movement joystick and camera-look gesture surface started. Events are queued for a future VYRE game backend; Minecraft gameplay is not connected yet.").toString())
             } catch (error: Exception) {
                 previewActive = false
                 vyreInputBridge.releaseAll()
