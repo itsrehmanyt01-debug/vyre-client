@@ -374,7 +374,21 @@ class MainActivity : Activity() {
             if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
             worker.execute {
                 try {
-                    val result = VyreAndroidGameBootstrap(filesDir, VyreAndroidNativeRuntime(this@MainActivity)).prepare(versionId, playerName)
+                    val result = VyreAndroidGameBootstrap(this@MainActivity, filesDir, VyreAndroidNativeRuntime(this@MainActivity)).prepare(versionId, playerName)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Minecraft launch preparation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun prepareAndroidMinecraftLaunchWithMemory(versionId: String, playerName: String, requestedMemoryMb: Int, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = VyreAndroidGameBootstrap(this@MainActivity, filesDir, VyreAndroidNativeRuntime(this@MainActivity))
+                        .prepare(versionId, playerName, requestedMemoryMb)
                     dispatch(callbackId, true, result.toString())
                 } catch (error: Exception) {
                     dispatch(callbackId, false, error.message ?: "Minecraft launch preparation failed")
@@ -391,6 +405,25 @@ class MainActivity : Activity() {
                     dispatch(callbackId, true, result.toString())
                 } catch (error: Exception) {
                     dispatch(callbackId, false, error.message ?: "Minecraft game file installation failed")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun installMinecraftVersionWithLoader(versionId: String, loader: String, loaderVersion: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            if (loader !in setOf("Vanilla", "Fabric", "Quilt")) {
+                dispatch(callbackId, false, "Android file provisioning supports Vanilla, Fabric and Quilt only")
+                return
+            }
+            worker.execute {
+                try {
+                    val result = AndroidMinecraftInstaller(filesDir).install(
+                        versionId, loader, loaderVersion.takeIf { it.isNotBlank() }
+                    )
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Minecraft loader installation failed")
                 }
             }
         }
@@ -432,6 +465,32 @@ class MainActivity : Activity() {
                     pendingContentCallback = null
                     pendingContentTarget = null
                     dispatch(callbackId, false, "Android file picker is unavailable")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun listInstalledContent(targetDirectory: String, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidLocalContentImporter(this@MainActivity).list(targetDirectory)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not list installed content")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setModEnabled(filename: String, enabled: Boolean, callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            worker.execute {
+                try {
+                    val result = AndroidLocalContentImporter(this@MainActivity).setModEnabled(filename, enabled)
+                    dispatch(callbackId, true, result.toString())
+                } catch (error: Exception) {
+                    dispatch(callbackId, false, error.message ?: "Could not change mod state")
                 }
             }
         }
@@ -802,6 +861,49 @@ private class AndroidLocalContentImporter(private val activity: Activity) {
             .put("files", org.json.JSONArray(imported))
             .put("message", "Files copied to VYRE's private Android instance storage. Minecraft launch support is still in development.")
     }
+
+    fun list(target: String): JSONObject {
+        require(target in setOf("mods", "resourcepacks", "shaderpacks", "modpacks")) { "Unsupported content folder" }
+        val root = File(activity.filesDir, "instances/default").canonicalFile
+        val directory = File(root, target)
+        if (!directory.exists()) return JSONObject().put("targetDirectory", target).put("files", org.json.JSONArray())
+        val canonical = directory.canonicalFile
+        require(canonical.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
+            "Content directory is unsafe"
+        }
+        val files = directory.listFiles()?.filter { file -> file.isFile && !file.isSymbolicLink() && !file.name.startsWith(".") && (target != "mods" || file.name.endsWith(".jar", true) || file.name.endsWith(".jar.disabled", true)) }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+        val rows = org.json.JSONArray()
+        files.forEach { file ->
+            val disabled = target == "mods" && file.name.endsWith(".jar.disabled", true)
+            rows.put(JSONObject().put("filename", file.name).put("enabled", !disabled).put("size", file.length()).put("type", target))
+        }
+        return JSONObject().put("targetDirectory", target).put("files", rows)
+    }
+
+    fun setModEnabled(filename: String, enabled: Boolean): JSONObject {
+        require(filename.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}\\.jar(\\.disabled)?", RegexOption.IGNORE_CASE))) {
+            "Invalid mod filename"
+        }
+        val root = File(activity.filesDir, "instances/default").canonicalFile
+        val directory = File(root, "mods")
+        if (!directory.exists()) return JSONObject().put("changed", false).put("message", "No mods installed")
+        require(directory.canonicalFile.path.startsWith(root.path + File.separator) && directory.isDirectory && !directory.isSymbolicLink()) {
+            "Mods directory is unsafe"
+        }
+        val sourceName = if (enabled) filename.replace(Regex("(?i)\\.disabled$"), "") else if (filename.endsWith(".disabled", true)) filename else "$filename.disabled"
+        val source = File(directory, sourceName)
+        require(source.canonicalFile.parentFile == directory.canonicalFile && source.isFile && !source.isSymbolicLink()) {
+            "Mod file was not found or is unsafe"
+        }
+        val target = File(directory, if (enabled) sourceName else sourceName + ".disabled")
+        require(!target.exists() && source.renameTo(target)) { "Could not safely change mod state" }
+        return JSONObject().put("changed", true).put("filename", target.name).put("enabled", enabled)
+    }
+
+    private fun File.isSymbolicLink(): Boolean = try {
+        val canonical = canonicalFile
+        canonical.path != absoluteFile.normalize().path
+    } catch (_: Exception) { true }
 
     private fun displayName(uri: Uri): String {
         var name: String? = null

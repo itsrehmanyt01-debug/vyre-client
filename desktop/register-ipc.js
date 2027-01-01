@@ -9,7 +9,7 @@ import { inspectNeoForgeInstallerArchive } from './neoforge-installer-inspector.
 import { verifyForgeProcessorInputs } from './forge-processor-input-verifier.js';
 import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
-import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
+import { installPerformanceMods, uninstallManagedPerformanceMods, listInstalledContent, setManagedModEnabled } from './native-mod-installer.js';
 import { importLocalContent } from './native-content-importer.js';
 import { inspectModrinthModpack, installModrinthModpack } from './native-modpack-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
@@ -32,6 +32,8 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   installModrinthModpack: 'vyre:modpack:install',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
+  listInstalledContent: 'vyre:content:list',
+  setModEnabled: 'vyre:content:toggle-mod',
   importLocalContent: 'vyre:content:import-local',
   applyVanillaPerformance: 'vyre:performance:vanilla',
   applyOptiFinePerformance: 'vyre:performance:optifine'
@@ -71,6 +73,7 @@ export function registerVyreIpc({
   ipcMain, appUrl, processManager = createMinecraftProcessManager(),
   platform = process.platform, architecture = process.arch, userDataPath, inspectForgeArchive = inspectForgeInstallerArchive, installRuntimeFiles = installVerifiedNativeFiles,
   installGameFiles = installVerifiedNativeFiles, extractArchive = extractNativeArchive, verifyForgeInputs = verifyForgeProcessorInputs,
+  listContent = listInstalledContent, toggleMod = setManagedModEnabled,
   verifyForgeOutputs = verifyForgeProcessorOutputs,
   saveVersion = saveMinecraftVersionMetadata, installMods = installPerformanceMods, uninstallMods = uninstallManagedPerformanceMods, applyVanillaOptions = applyVanillaPerformanceProfile, applyOptiFineOptions = applyOptiFinePerformanceProfile
 }) {
@@ -234,6 +237,30 @@ export function registerVyreIpc({
     }
     const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
     return uninstallMods({ instanceDirectory, targetDirectory: payload.targetDirectory || 'mods' });
+  });
+
+  handle(VYRE_IPC_CHANNELS.listInstalledContent, async payload => {
+    const instanceId = payload?.instanceId, targetDirectory = payload?.targetDirectory || 'mods';
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        !['mods','resourcepacks','shaderpacks','modpacks'].includes(targetDirectory)) {
+      throw new Error('Invalid installed content listing request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return listContent({ instanceDirectory, targetDirectory });
+  });
+
+  handle(VYRE_IPC_CHANNELS.setModEnabled, async payload => {
+    const instanceId = payload?.instanceId, filename = payload?.filename, enabled = payload?.enabled;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' ||
+        typeof filename !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}\.jar(?:\.disabled)?$/i.test(filename) || typeof enabled !== 'boolean') {
+      throw new Error('Invalid mod toggle request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return toggleMod({ instanceDirectory, filename, enabled });
   });
 
   handle(VYRE_IPC_CHANNELS.importLocalContent, async payload => {

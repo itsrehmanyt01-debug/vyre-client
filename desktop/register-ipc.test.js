@@ -249,3 +249,30 @@ test('routes Forge processor input verification to the selected managed instance
     instanceId: 'default', manifest: { ...manifest, executable: true }
   }), /Invalid Forge processor input verification/);
 });
+
+
+test('routes installed content listing and mod toggles only to a managed instance', async () => {
+  const ipcMain = createIpcMock(), calls = [];
+  registerVyreIpc({
+    ipcMain, appUrl: 'file:///app/index.html', userDataPath: '/tmp/vyre-test',
+    listContent: async request => { calls.push(['list', request]); return { files: [] }; },
+    toggleMod: async request => { calls.push(['toggle', request]); return { changed: true, filename: request.filename, enabled: request.enabled }; }
+  });
+  const event = { senderFrame: { url: 'file:///app/index.html' } };
+  const listed = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.listInstalledContent)(event, {
+    instanceId: 'default', targetDirectory: 'mods'
+  });
+  assert.deepEqual(listed, { files: [] });
+  assert.equal(calls[0][1].instanceDirectory, path.join('/tmp/vyre-test', 'instances', 'default'));
+  const toggled = await ipcMain.handlers.get(VYRE_IPC_CHANNELS.setModEnabled)(event, {
+    instanceId: 'default', filename: 'sodium.jar', enabled: false
+  });
+  assert.equal(toggled.enabled, false);
+  assert.equal(calls[1][1].filename, 'sodium.jar');
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.listInstalledContent)(event, {
+    instanceId: '../escape', targetDirectory: 'mods'
+  }), /Invalid installed content listing/);
+  await assert.rejects(ipcMain.handlers.get(VYRE_IPC_CHANNELS.setModEnabled)(event, {
+    instanceId: 'default', filename: '../escape.jar', enabled: false
+  }), /Invalid mod toggle/);
+});
