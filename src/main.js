@@ -657,7 +657,7 @@ async function performance(){
   const profileBar=document.querySelector('#performance-profiles');
   profileBar.querySelectorAll('.profile-preset-btn').forEach(button=>button.remove());
   for(const profile of PERFORMANCE_PROFILE_LABELS){
-   const button=document.createElement('button');button.className='secondary profile-preset-btn';button.type='button';button.textContent=profile.label;
+   const button=document.createElement('button');button.className='secondary profile-preset-btn';button.type='button';button.dataset.profile=profile.id;button.textContent=profile.label;
    button.addEventListener('click',()=>{
     const wanted=new Set(getPerformanceProfileSlugs(selectedLoader,profile.id,selectedVersion));
     results.querySelectorAll('.performance-choice').forEach(input=>{const item=checks[Number(input.dataset.index)];input.checked=Boolean(item?.release&&wanted.has(item.slug));});
