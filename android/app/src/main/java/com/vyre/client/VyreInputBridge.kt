@@ -201,6 +201,9 @@ internal class VyreInputOverlayView(
         setBackgroundColor(Color.TRANSPARENT)
         setMotionEventSplittingEnabled(true)
         isClickable = false
+        addView(VyreTouchGestureView(context, input), LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
+        ))
         val controls = layout.getJSONArray("controls")
         for (index in 0 until controls.length()) {
             val control = controls.getJSONObject(index)
