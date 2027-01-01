@@ -47,12 +47,17 @@ Move VYRE from a launcher that installs Minecraft files and previews an independ
 
 ## Phase 1 acceptance gates
 
-- [ ] Choose and pin a maintained Android Java Edition runtime/window backend integration (including its license and upstream revision).
+- [x] Select a maintained upstream integration candidate and pin the audit baseline: [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Android), branch `v3_openjdk`, commit `b0c24f8b7646aeda6dba23bdbb1c71d778ef904f` (LGPL-3.0). Its source tree contains an Android GLFW stub, EGL bridge, native JVM launcher, and versioned LWJGL component jars. This is an integration candidate, not yet vendored or connected to VYRE.
+- [ ] Complete a license/dependency review and isolate the smallest required upstream modules before copying or linking source. Preserve LGPL notices and source availability.
 - [ ] Build native dependencies for `armeabi-v7a` and `arm64-v8a`; inspect ELF machine and bitness for every shipped library.
 - [ ] Add an Android Activity/native lifecycle bridge with explicit start, pause, resume, resize, and stop handling.
 - [ ] Prove a native window can be created and destroyed repeatedly without leaking or retaining a stale surface.
 - [ ] Add automated tests for backend selection, ABI rejection, and lifecycle state transitions.
 - [ ] Keep `launch`, `fabricLaunch`, `quiltLaunch`, `minecraftInputConnected`, and `renderingBridge` false until their corresponding end-to-end tests pass.
+
+## Selected upstream reference
+
+The existing VYRE GLES2 facade is not a substitute for the Android GLFW implementation. The chosen investigation baseline is Amethyst-Android at the exact commit above. Its README documents a real Android Java Edition stack with an Android GLFW stub, JNI/EGL bridge, custom LWJGL components, and a native JVM launcher. VYRE should adapt these pieces behind its own interfaces rather than claim the preview renderer is Minecraft. The upstream project is LGPL-3.0, so redistribution and source-offer obligations must be handled before shipping copied or linked components.
 
 ## Phase 2 and later
 
