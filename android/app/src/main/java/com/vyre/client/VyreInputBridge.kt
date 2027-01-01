@@ -20,11 +20,14 @@ internal data class VyreInputEvent(
     val code: String,
     val action: String,
     val eventTimeNanos: Long,
-    val nativeCode: Int
+    val nativeCode: Int,
+    val pointerX: Float = 0f,
+    val pointerY: Float = 0f
 ) {
     fun toJson() = JSONObject()
         .put("kind", kind).put("code", code).put("action", action)
         .put("eventTimeNanos", eventTimeNanos).put("nativeCode", nativeCode)
+        .put("pointerX", pointerX.toDouble()).put("pointerY", pointerY.toDouble())
 }
 
 internal object VyreControlLayoutValidator {
@@ -90,6 +93,15 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
 
     fun releaseAll() {
         pressed.keys.toList().forEach { release(it) }
+    }
+
+    /** Queue relative touch-look motion for the GLFW cursor callback. */
+    fun pointerMotion(deltaX: Float, deltaY: Float) {
+        if (!deltaX.isFinite() || !deltaY.isFinite()) return
+        val event = VyreInputEvent("pointer", "CURSOR", "move", System.nanoTime(), 0, deltaX, deltaY)
+        if (!queue.offer(event)) { queue.poll(); dropped.incrementAndGet(); queue.offer(event) }
+        sequence.incrementAndGet()
+        nativeSink?.invoke(event)
     }
 
     /** Forward a physical Android keyboard key using its GLFW key code. */
