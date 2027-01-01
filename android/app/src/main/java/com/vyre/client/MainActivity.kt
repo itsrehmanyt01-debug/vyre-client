@@ -270,7 +270,7 @@ class MainActivity : Activity() {
         fun getCapabilities(): String = JSONObject()
             .put("available", true).put("platform", "android")
             .put("modpackImport", true).put("localContentImport", true).put("controlLayoutEditor", true)
-            .put("nativeInputOverlay", true).put("keyboardMouseEventBridge", true)
+            .put("nativeInputOverlay", true).put("touchJoystick", true).put("touchCameraLook", true).put("keyboardMouseEventBridge", true)
             .put("nativeWindowBridge", true).put("nativeInputQueue", true)
             .put("glfwRuntime", false).put("lwjglRuntime", false)
             .put("minecraftInputConnected", false).put("hardwareKeyboardInput", true).put("androidGameRuntime", false).put("renderingBridge", false)
@@ -570,7 +570,7 @@ class MainActivity : Activity() {
                     .put("controls", layout.getJSONArray("controls").length())
                     .put("minecraftRendering", false)
                     .put("minecraftInputConnected", false)
-                    .put("message", "Native renderer preview and touch keyboard/mouse overlay started. Input events are queued for VYRE's game input backend; Minecraft gameplay is not connected yet.").toString())
+                    .put("message", "Native renderer preview with editable touch buttons, movement joystick and camera-look gesture surface started. Events are queued for a future VYRE game backend; Minecraft gameplay is not connected yet.").toString())
             } catch (error: Exception) {
                 previewActive = false
                 vyreInputBridge.releaseAll()
