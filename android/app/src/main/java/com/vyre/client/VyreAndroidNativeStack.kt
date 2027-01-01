@@ -58,8 +58,8 @@ internal object VyreAndroidNativeStack {
         if (sdl.isNotEmpty()) {
             if (sdl.size != 1 || sdl.single().substringAfterLast(':') != coreVersion) return unsupported(version)
             return Profile(version, WindowBackend.SDL3, 3,
-                listOf("lwjgl", "SDL3", "lwjgl_opengl", "lwjgl_stb"),
-                setOf("SDL3", "lwjgl", "lwjgl_opengl", "lwjgl_stb"),
+                listOf("lwjgl", "SDL3", "lwjgl_sdl", "lwjgl_opengl", "lwjgl_stb"),
+                setOf("SDL3", "lwjgl", "lwjgl_sdl", "lwjgl_opengl", "lwjgl_stb"),
                 expectedLwjglVersion = coreVersion)
         }
 
