@@ -372,6 +372,7 @@ class MainActivity : Activity() {
                 .put("installedMinecraftVersions", AndroidMinecraftInstaller(filesDir).installedVersions())
                 .put("rendererReady", false)
                 .put("nativeStack", VyreAndroidNativeRuntime(this@MainActivity).diagnostics(selectedMinecraftVersion))
+                .put("sdl3RuntimeProbe", nativeWindowBridge.probeSdl3Runtime())
                 .put("inputBridgeReady", true)
                 .put("minecraftInputConnected", false)
                 .put("hardwareKeyboardInput", true)
