@@ -7,6 +7,7 @@ package com.vyre.client
 internal interface VyreLwjglInputCallbacks {
     fun key(window: Long, key: Int, scancode: Int, action: Int, mods: Int)
     fun mouseButton(window: Long, button: Int, action: Int, mods: Int)
+    fun cursor(window: Long, x: Double, y: Double)
 }
 
 internal class VyreLwjglInputAdapter {
@@ -16,6 +17,7 @@ internal class VyreLwjglInputAdapter {
             when (event.kind) {
                 "key" -> callbacks.key(0L, event.nativeCode, 0, action, 0)
                 "mouse" -> callbacks.mouseButton(0L, event.nativeCode, action, 0)
+                "pointer" -> callbacks.cursor(0L, event.pointerX.toDouble(), event.pointerY.toDouble())
             }
         }
     }
