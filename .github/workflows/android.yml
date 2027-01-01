@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main, feature/android-minecraft-engine-phase2]
+    branches: [main, feature/android-minecraft-engine-phase2, feature/android-minecraft-gameplay-phase3]
   pull_request:
     branches: [main, feature/android-minecraft-engine-phase2]
   workflow_dispatch:
