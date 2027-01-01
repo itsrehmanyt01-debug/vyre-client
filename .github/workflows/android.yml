@@ -1,9 +1,9 @@
 name: Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-minecraft-engine-phase2]
   pull_request:
-    branches: [main]
+    branches: [main, feature/android-minecraft-engine-phase2]
   workflow_dispatch:
 
 permissions:
@@ -134,7 +134,7 @@ jobs:
               if [ "$abi" = "arm64-v8a" ]; then
                 echo "$description" | grep -qiE 'ELF 64-bit.*(ARM aarch64|AArch64)'
               else
-                echo "$description" | grep -qE 'ELF 32-bit.*ARM' 
+                echo "$description" | grep -qE 'ELF 32-bit.*ARM'
                 ! echo "$description" | grep -qi 'aarch64'
               fi
             done
