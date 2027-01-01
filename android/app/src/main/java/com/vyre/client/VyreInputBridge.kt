@@ -133,7 +133,7 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
         .put("pressedControls", pressed.size)
         .put("sequence", sequence.get())
         .put("droppedEvents", dropped.get())
-        .put("eventFormat", "normalized-key-mouse-glfw-v1")
+        .put("eventFormat", "normalized-key-mouse-touch-look-glfw-v1")
 
     private fun enqueue(binding: String, action: String) {
         val mouse = binding.startsWith("MOUSE_") || binding.startsWith("GLFW_MOUSE_")
@@ -188,7 +188,7 @@ internal class VyreInputBridge(private val nativeSink: ((VyreInputEvent) -> Unit
     }
 }
 
-/** Touch buttons only: no joystick and no virtual pointer-look control. */
+/** Editable touch buttons plus joystick and camera-look gesture input. */
 internal class VyreInputOverlayView(
     context: Context,
     private val layout: JSONObject,
