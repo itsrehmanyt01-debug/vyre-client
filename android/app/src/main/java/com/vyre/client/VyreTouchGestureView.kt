@@ -108,6 +108,12 @@ internal class VyreTouchGestureView(context: Context, private val input: VyreInp
         return stickPointer != -1 || lookPointer != -1
     }
 
+    override fun onDetachedFromWindow() {
+        // A removed overlay must never leave movement keys logically held.
+        cancelGestures()
+        super.onDetachedFromWindow()
+    }
+
     fun cancelGestures() {
         stickPointer = -1
         lookPointer = -1
