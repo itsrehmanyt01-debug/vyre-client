@@ -27,7 +27,8 @@ class VyreAndroidNativeStackTest {
             listOf("org.lwjgl:lwjgl:3.4.3", "org.lwjgl:lwjgl-sdl:3.4.3"))
         assertEquals(VyreAndroidNativeStack.WindowBackend.SDL3, profile.windowBackend)
         assertEquals("3.4.3", profile.expectedLwjglVersion)
-        assertTrue(profile.requiredLibraries.contains("SDL3"))
+        assertTrue(profile.requiredLibraries.containsAll(listOf("SDL3", "lwjgl_sdl")))
+        assertTrue(profile.loadOrder.contains("lwjgl_sdl"))
     }
 
     @Test fun mismatchedOrAmbiguousMetadataIsRejected() {
