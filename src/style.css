@@ -244,3 +244,97 @@ footer{padding-bottom:6px}
 .library-toggle input{width:17px;height:17px;accent-color:#a78bfa}
 .library-info{border:1px solid rgba(174,145,255,.2);background:transparent;color:#cfc0e7;border-radius:9px;padding:8px 11px;cursor:pointer}
 @media(max-width:650px){.content-tabs{width:100%}.content-tab{flex:1;padding:9px 8px;font-size:9px}.library-toolbar{grid-template-columns:1fr 1fr}.library-toolbar input{grid-column:1/-1}.library-row{padding:12px;gap:9px}.library-file-icon{width:36px;height:36px;flex-basis:36px}.library-file-copy b{font-size:11px}}
+
+
+/* VYRE original warm-stone design system — reference-inspired, not a UI clone */
+:root{
+ --vyre-bg:#f5ecdf;--vyre-paper:#fffaf3;--vyre-card:#f1e6d8;
+ --vyre-ink:#342a20;--vyre-muted:#817568;--vyre-line:#e5d8c8;
+ --vyre-accent:#93620f;--vyre-accent-soft:#f7dfb9;
+ --violet:#93620f;--cyan:#d6b47b;--pink:#c58a77;
+ --panel-edge:#e5d8c8;--surface:#fffaf3;
+ color-scheme:light;
+}
+html,body{background:var(--vyre-bg);color:var(--vyre-ink)}
+body:before,body:after{display:none}
+.shell{background:var(--vyre-bg);color:var(--vyre-ink)}
+.sidebar{background:#f8f0e6;border-right:1px solid var(--vyre-line);backdrop-filter:none}
+.brand{color:var(--vyre-ink)}
+.brand-mark{background:var(--vyre-accent);color:#fff8ed;box-shadow:none}
+.muted,.nav-label,.side-bottom small,.eyebrow{color:var(--vyre-muted)}
+.nav{color:#5b5044;border-radius:12px}
+.nav:hover{background:#eee2d2;transform:none}
+.nav.active{color:#704909;background:#f6dfbb;border-color:transparent;box-shadow:none}
+.side-bottom{color:var(--vyre-muted)}
+.status-dot{background:#7b9a63;box-shadow:none}
+.main{color:var(--vyre-ink)}
+.topbar h1{background:none;color:var(--vyre-ink);-webkit-text-fill-color:currentColor}
+.profile{color:var(--vyre-ink)}
+.avatar{background:#e8d8c5;color:#6f4a0b}
+.hero{background:linear-gradient(115deg,#fffaf3 0%,#f1e3d2 100%);border:1px solid #eadbca;box-shadow:0 12px 34px rgba(86,62,34,.07)}
+.hero:before{display:none}
+.hero h2{color:#33281d;text-shadow:none}
+.hero h2 em{background:none;color:#95620e;-webkit-text-fill-color:currentColor}
+.hero p{color:#76695b}
+.hero-art{filter:none}
+.orbit{border-color:rgba(147,98,15,.2)}
+.cube{background:linear-gradient(145deg,#d9c3a7,#a88a68);box-shadow:0 15px 35px rgba(104,75,43,.15)}
+.art-caption{color:#8e7a62}
+.pill{background:#f3e5d2;color:#76510f;box-shadow:none}
+.pill i{background:#799967;box-shadow:none}
+.primary,.home-play{background:#93620f;color:#fffaf3;box-shadow:none}
+.primary:hover{transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 6px 18px rgba(111,75,13,.16)}
+.secondary{background:#fffaf3;border:1px solid #d9c9b6;color:#594a38}
+.secondary:hover{background:#f7ead9;border-color:#c9a66d}
+.panel,.feature,.result-card,.version-row{background:var(--vyre-paper);border:1px solid var(--vyre-line);color:var(--vyre-ink);box-shadow:0 5px 18px rgba(86,62,34,.045)}
+.panel select,.searchbar input,.searchbar select,.library-toolbar input,.library-toolbar select{
+ background:#f5ecdf;border:1px solid #e4d6c5;color:var(--vyre-ink)
+}
+.panel select:focus,.searchbar input:focus,.searchbar select:focus{outline:1px solid #c9a66d;border-color:#c9a66d}
+.panel label,.feature b{color:#88745d}
+.panel p,.feature p,.subnote{color:#817568}
+.section-head h3,.feature h4,.result-card h4{color:var(--vyre-ink)}
+.save-state{color:#71865d}
+.content-tab{background:#f3e8dc;border-color:#e4d6c5;color:#75695b}
+.content-tab.active{background:#93620f;color:#fffaf3;border-color:#93620f;box-shadow:none}
+.library-row{background:#f7eee4;border-color:#e8dbcc;color:var(--vyre-ink)}
+.library-file-icon{background:#eadbc8;color:#81580e}
+.library-file-copy small{color:#827565}
+.library-toggle{color:#685b4d}
+.library-toggle input{accent-color:#93620f}
+.library-info{border-color:#d8c7b4;color:#6b4b12}
+.home-player-card,.home-version-card{background:#fffaf3;border:1px solid #eadbca;box-shadow:0 7px 20px rgba(86,62,34,.07);backdrop-filter:none}
+.home-skin-avatar{background:#e9dac9;color:#76510f}
+.home-player-copy b,.home-version-copy b{color:#342a20}
+.home-player-copy small,.home-version-copy small{color:#877764}
+.home-online-dot{background:#7b9a63;box-shadow:none}
+.home-version-icon{background:#ead9c4;color:#78500c}
+.home-version-copy span{color:#817568}
+.home-skin-link{color:#795510}
+.home-skin-link:hover{color:#9b6b18}
+.process-panel{background:#fffaf3;border-color:#e5d8c8}
+.process-head small{color:#817568}
+.process-log{background:#f3eadf;border-color:#e5d8c8;color:#536b4d}
+#stop-game{color:#9a5144;border-color:#d9b9ad}
+.toast{background:#fffaf3;color:#342a20;border:1px solid #e5d8c8;box-shadow:0 8px 24px rgba(86,62,34,.12)}
+footer{color:#877969;border-color:#e5d8c8}
+.notice-panel .coming,.coming{background:#f3e5d2;color:#805a18}
+.control-toolbar select,.control-map-row select{background:#fffaf3;border-color:#e1d4c4;color:#342a20}
+.control-stage{background:linear-gradient(135deg,#e9dfd1,#d9cbb9 55%,#eee3d5);border-color:#d7c7b4}
+.control-stage:before{color:#756552}
+.virtual-control{background:#a78e72;border-color:#fff7ed;color:#fffaf3}
+.control-opacity-label{color:#817568}
+.control-opacity-label strong{color:#342a20}
+.cosmetic-file{background:#fffaf3;border-color:#e1d4c4;color:#4b4034}
+.cosmetic-preview{background:#f3eadf;border-color:#cdbba5;color:#817568}
+.performance-card small,.performance-select{color:#817568}
+.performance-select input{accent-color:#93620f}
+.performance-profiles .profile-preset-btn:hover{border-color:#c9a66d}
+@media(max-width:850px){
+ .sidebar{background:#f8f0e6;border-bottom:1px solid var(--vyre-line)}
+ .sidebar .nav:hover{background:#eee2d2}
+}
+@media(max-width:520px){
+ .hero-art{opacity:.2}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
