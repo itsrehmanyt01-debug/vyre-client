@@ -33,6 +33,10 @@ internal class VyreAndroidWindowBridge {
     /** Pushes normalized GLFW key/mouse events into the native event queue. */
     fun enqueueInput(event: VyreInputEvent) {
         if (!libraryLoaded) return
+        if (event.kind == "pointer") {
+            enqueuePointerMotion(event.pointerX, event.pointerY)
+            return
+        }
         val kind = if (event.kind == "mouse") 2 else 1
         val action = if (event.action == "down") 1 else 0
         try {
