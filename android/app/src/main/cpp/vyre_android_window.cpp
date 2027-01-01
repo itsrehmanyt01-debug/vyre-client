@@ -32,6 +32,11 @@ bool poll_input_locked(NativeInputEvent* event) {
     return true;
 }
 
+void clear_input_queue() {
+    std::lock_guard<std::mutex> lock(input_mutex);
+    input_events.clear();
+}
+
 void release_window_locked() {
     if (active_window != nullptr) {
         ANativeWindow_release(active_window);
@@ -50,6 +55,8 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeAttachSurface(
     ANativeWindow* next = ANativeWindow_fromSurface(env, surface);
     if (next == nullptr) return JNI_FALSE;
 
+    // Events from an earlier Surface must never leak into a recreated game window.
+    clear_input_queue();
     std::lock_guard<std::mutex> lock(window_mutex);
     release_window_locked();
     active_window = next;  // ANativeWindow_fromSurface returns an owned reference.
@@ -75,8 +82,12 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeResizeSurface(
 extern "C" JNIEXPORT void JNICALL
 Java_com_vyre_client_VyreAndroidWindowBridge_nativeDetachSurface(
     JNIEnv* /* env */, jobject /* instance */) {
-    std::lock_guard<std::mutex> lock(window_mutex);
-    release_window_locked();
+    {
+        std::lock_guard<std::mutex> lock(window_mutex);
+        release_window_locked();
+    }
+    // Drop stale key/button transitions when Android destroys the game Surface.
+    clear_input_queue();
 }
 
 extern "C" JNIEXPORT void JNICALL
