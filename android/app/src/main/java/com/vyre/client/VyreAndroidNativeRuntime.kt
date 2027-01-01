@@ -80,8 +80,8 @@ internal class VyreAndroidNativeRuntime(private val context: Context) {
      * Android libglfw.so as well as LWJGL's liblwjgl_glfw.so. Minecraft 26.3+
      * uses SDL3 rather than GLFW.
      */
-    fun loadLwjglStack(versionId: String) {
-        val profile = VyreAndroidNativeStack.resolve(versionId)
+    fun loadLwjglStack(versionId: String, libraryCoordinates: Collection<String>) {
+        val profile = VyreAndroidNativeStack.resolve(versionId, libraryCoordinates)
         require(profile.windowBackend != VyreAndroidNativeStack.WindowBackend.UNSUPPORTED) {
             "No Android native window backend is configured for Minecraft $versionId"
         }
