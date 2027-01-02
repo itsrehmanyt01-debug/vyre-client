@@ -17,7 +17,7 @@ internal class AndroidCurseForgeInstaller(private val appFiles: File) {
 
     fun install(url: String, filename: String, expectedSha1: String, expectedSize: Long, targetDirectory: String): JSONObject {
         require(targetDirectory in setOf("mods", "resourcepacks", "shaderpacks")) { "Unsupported CurseForge destination" }
-        require(filename.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+() -]{0,180}"))) { "Invalid CurseForge filename" }
+        require(filename.matches(Regex("[A-Za-z0-9][A-Za-z0-9._+()_ -]{0,180}"))) { "Invalid CurseForge filename" }
         val extension = if (targetDirectory == "mods") ".jar" else ".zip"
         require(filename.lowercase(Locale.ROOT).endsWith(extension)) { "Only $extension files can be installed into $targetDirectory" }
         require(expectedSha1.matches(Regex("[a-fA-F0-9]{40}"))) { "CurseForge file has no valid SHA-1 checksum" }
