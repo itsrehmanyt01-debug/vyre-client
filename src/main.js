@@ -117,7 +117,7 @@ async function mods(){
     });
     return;
    }
-   const data=await searchProjects({query:q.value,facets:[[\`project_type:\${type}\`]],limit:18});
+   const data=await searchProjects({query:q.value,facets:[[`project_type:${type}`]],limit:18});
    if(!data.hits.length){results.innerHTML='<article class="panel">No results found.</article>';return;}
    results.innerHTML=data.hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${p.icon_url?`<img src="${esc(p.icon_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:esc(p.title.slice(0,1).toUpperCase())}</span><span class="project-type">${esc(p.project_type)}</span></div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p><div class="result-meta">↓ ${Number(p.downloads).toLocaleString()} downloads · ★ ${p.follows}</div><button class="secondary release-btn" data-id="${esc(p.project_id)}" data-slug="${esc(p.slug||p.project_id)}">CHECK RELEASES</button><div class="release-list" id="r-${esc(p.project_id)}"></div></article>`).join('');
    results.querySelectorAll('.release-btn').forEach(button=>button.onclick=async()=>{
