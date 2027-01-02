@@ -1,6 +1,7 @@
 import './style.css';
 import { createDefaultControlLayout, parseControlLayouts, saveControlLayout, updateControl, CONTROL_BINDINGS } from './services/control-layouts.js';
 import { searchProjects, getProjectVersions, getVersion as getModrinthVersion } from './services/modrinth.js';
+import { searchCombinedContent } from './services/content-catalog.js';
 import { getSuggestedMods } from './data/performance-presets.js';
 import { getPerformanceProfileSlugs, PERFORMANCE_PROFILE_LABELS } from './data/performance-profiles.js';
 import { RAM_DEVICE_PROFILES, getRamProfileById } from './data/ram-device-profiles.js';
@@ -48,12 +49,16 @@ function notice(k,h,d){work.innerHTML=`<div class="section-head"><div><span clas
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function mods(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">VYRE CONTENT CENTER</span><h3>Discover Minecraft content</h3></div><div class="content-tabs"><button class="content-tab active" id="content-download-tab">↓ DOWNLOAD</button><button class="content-tab" id="content-library-tab">▣ MY DOWNLOADS</button></div></div>
- <div id="content-download-view">
- <div class="searchbar"><input id="q" placeholder="Search Sodium, shaders, resource packs…"><select id="kind"><option value="mod">Mods</option><option value="modpack">Modpacks</option><option value="shader">Shaders</option><option value="resourcepack">Resource Packs</option></select><button class="primary" id="search">SEARCH</button></div>
- <p class="subnote">${window.vyreAndroid?'Android: .mrpack required mods and client configs can be imported into app storage. Minecraft Java runtime and Play support are still in development.':'Mods install into Fabric/Quilt. Resource packs and shader packs install into their standard instance folders. Modrinth .mrpack packs can be imported with their required files, config overrides, Minecraft version and Vanilla/Fabric/Quilt loader setup.'} Forge/NeoForge packs remain Coming Soon.</p>
- <div id="results" class="result-grid"><article class="panel">Loading projects…</article></div>
- <article class="panel notice-panel" id="local-content-import"><span class="eyebrow">YOUR OWN FILES</span><h3>Import local mods & packs</h3><p>Select your own files from this device. Mods use .jar; resource packs and shader packs use .zip. VYRE will not overwrite existing files.</p><div class="searchbar"><select id="local-content-target"><option value="mods">Mods (.jar)</option><option value="resourcepacks">Resource packs (.zip)</option><option value="shaderpacks">Shaders (.zip)</option></select><input id="local-content-files" type="file" multiple><button class="primary" id="local-content-import-btn">IMPORT SELECTED</button></div><div class="release-list" id="local-content-status">Desktop or Android native app required for local file import.</div></article>`;
- const q=$('#q'),kind=$('#kind'),btn=$('#search'),results=$('#results');
+ <div id="content-download-view"><div class="content-browser">
+ <nav class="content-category-nav" aria-label="Content categories">
+ <button class="content-category active" data-category="mods">✣ <span>Mods</span></button><button class="content-category" data-category="modpacks">▦ <span>Modpacks</span></button><button class="content-category" data-category="resourcepacks">▧ <span>Resource Packs</span></button><button class="content-category" data-category="shaders">◉ <span>Shaders</span></button><button class="content-category" data-category="worlds">◇ <span>Worlds</span></button><button class="content-category" data-category="versions">▤ <span>Game Versions</span></button>
+ </nav><section class="content-browser-main"><div class="searchbar"><input id="q" placeholder="Search Minecraft content…"><button class="primary" id="search">SEARCH</button></div><p class="subnote" id="content-provider-status">Searching Modrinth and CurseForge together where the CurseForge proxy is configured.</p><div id="results" class="result-grid"><article class="panel">Loading projects…</article></div></section></div>
+ <p class="subnote">Mods install into Fabric/Quilt. Resource packs and shader packs use their standard instance folders. Modrinth .mrpack imports include required files and config overrides. Forge/NeoForge packs remain Coming Soon.</p>
+ <article class="panel notice-panel" id="local-content-import"><span class="eyebrow">YOUR OWN FILES</span><h3>Import local mods & packs</h3><p>Select your own files from this device. Mods use .jar; resource packs and shader packs use .zip. VYRE will not overwrite existing files.</p><div class="searchbar"><select id="local-content-target"><option value="mods">Mods (.jar)</option><option value="resourcepacks">Resource packs (.zip)</option><option value="shaderpacks">Shaders (.zip)</option></select><input id="local-content-files" type="file" multiple><button class="primary" id="local-content-import-btn">IMPORT SELECTED</button></div><div class="release-list" id="local-content-status">Desktop or Android native app required for local file import.</div></article></div>
+ <style>.content-browser{display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;align-items:start;margin:14px 0}.content-category-nav{display:grid;gap:6px;padding:9px;background:var(--panel,#171222);border:1px solid var(--line);border-radius:10px}.content-category{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted,#b8adc9);cursor:pointer;font-size:12px;font-weight:600}.content-category.active{background:#291e3c;border-color:#795da8;color:#fff}.content-browser-main{min-width:0}.content-browser-main .searchbar{margin-top:0}.content-source-badges{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.content-source-badges span{font:9px "DM Mono",monospace;letter-spacing:.4px;padding:4px 6px;border-radius:5px;background:#302442;color:#d9c7f5}.content-source-badges span.cf{background:#44351d;color:#f3d18b}.content-open-link{display:inline-block;margin-top:9px;color:#c5a9ff;font-size:10px;text-decoration:none}@media(max-width:700px){.content-browser{grid-template-columns:1fr}.content-category-nav{display:flex;overflow-x:auto;gap:5px}.content-category{flex:0 0 auto;white-space:nowrap;padding:10px}}</style>`;
+ const q=$('#q'),btn=$('#search'),results=$('#results'),providerStatus=$('#content-provider-status');
+ let category='mods';
+ const categoryTypes={mods:'mod',modpacks:'modpack',resourcepacks:'resourcepack',shaders:'shader',worlds:'world'};
  const localImportButton=$('#local-content-import-btn'),localFiles=$('#local-content-files'),localTarget=$('#local-content-target'),localStatus=$('#local-content-status');
  if(window.vyreAndroid&&typeof window.vyreAndroid.pickAndImportLocalContent==='function'){
   localFiles.hidden=true;
@@ -98,11 +103,17 @@ async function mods(){
  }else{localImportButton.disabled=true;localStatus.textContent='Custom local-file import requires the updated native VYRE build.';}
 
  async function run(){
-  btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching Modrinth…</article>';
+  btn.disabled=true;btn.textContent='SEARCHING';results.innerHTML='<article class="panel">Searching content providers…</article>';
   try{
-   const type=kind.value,data=await searchProjects({query:q.value,facets:[[`project_type:${type}`]],limit:18});
-   if(!data.hits.length){results.innerHTML='<article class="panel">No results found.</article>';return;}
-   results.innerHTML=data.hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${esc(p.title.slice(0,1).toUpperCase())}</span><span class="project-type">${esc(p.project_type)}</span></div><h4>${esc(p.title)}</h4><p>${esc(p.description)}</p><div class="result-meta">↓ ${Number(p.downloads).toLocaleString()} downloads · ★ ${p.follows}</div><button class="secondary release-btn" data-id="${esc(p.project_id)}" data-slug="${esc(p.slug||p.project_id)}">CHECK RELEASES</button><div class="release-list" id="r-${esc(p.project_id)}"></div></article>`).join('');
+   const type=categoryTypes[category],data=await searchCombinedContent({category,query:q.value.trim(),gameVersion:version.value,loader:loader.value,limit:18});
+   providerStatus.textContent='Providers: '+(data.providers.modrinth?'Modrinth connected':'Modrinth unavailable')+' · '+(data.providers.curseforge?'CurseForge connected':'CurseForge proxy not configured or unavailable')+(data.errors.length?' · '+data.errors.join(' · '):'');
+   const hits=data.items||[];
+   if(!hits.length){results.innerHTML='<article class="panel">No results found. '+(category==='worlds'?'World discovery requires a configured CurseForge proxy.':'Try another search.')+'</article>';return;}
+   results.innerHTML=hits.map(p=>{
+    const badges=(p.sources||[p.source]).map(source=>'<span class="'+(source==='CurseForge'?'cf':'')+'">'+esc(source)+'</span>').join('');
+    const match=(p.sourceIds||[]).find(id=>id.startsWith('modrinth:')),projectId=match?match.slice(9):'';
+    return '<article class="result-card"><div class="result-top"><span class="project-icon">'+esc((p.title||'V').slice(0,1).toUpperCase())+'</span><span class="project-type">'+esc(type||category)+'</span></div><h4>'+esc(p.title)+'</h4><p>'+esc(p.description||'No description provided.')+'</p><div class="content-source-badges">'+badges+'</div><div class="result-meta">↓ '+Number(p.downloads||0).toLocaleString()+' downloads'+(p.author?' · '+esc(p.author):'')+'</div>'+(projectId?'<button class="secondary release-btn" data-id="'+esc(projectId)+'" data-slug="'+esc(p.slug||p.projectId||'')+'">CHECK RELEASES</button><div class="release-list" id="r-'+esc(projectId)+'"></div>':'<a class="content-open-link" href="'+esc(p.url||'#')+'" target="_blank" rel="noopener noreferrer">VIEW PROJECT DETAILS ↗</a>')+'</article>';
+   }).join('');
    results.querySelectorAll('.release-btn').forEach(button=>button.onclick=async()=>{
     const out=$('#r-'+CSS.escape(button.dataset.id));button.disabled=true;out.textContent='Checking compatible releases…';
     try{
@@ -110,115 +121,54 @@ async function mods(){
      const releases=await getProjectVersions(button.dataset.id,type==='modpack'?{}:{gameVersion:version.value,loaders:needsLoader&&loader.value!=='Vanilla'?[selectedLoader]:[]});
      const compatible=releases.filter(item=>type==='modpack'||(item.game_versions?.includes(version.value)&&(!needsLoader||loader.value==='Vanilla'||item.loaders?.includes(selectedLoader))));
      if(!compatible.length){out.textContent='No compatible release for '+version.value+(needsLoader?' / '+loader.value:'')+'.';return;}
-     out.innerHTML=compatible.slice(0,5).map((item,index)=>`<div class="release-item"><b>${esc(item.name||item.version_number)}</b><small>${esc(item.version_number)} · ${esc((item.game_versions||[]).join(', '))} · ${esc((item.loaders||[]).join(', '))}</small><button class="primary install-content-btn" data-index="${index}">${type==='modpack'?'DOWNLOAD & IMPORT':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL'}</button></div>`).join('');
+     out.innerHTML=compatible.slice(0,5).map((item,index)=>'<div class="release-item"><b>'+esc(item.name||item.version_number)+'</b><small>'+esc(item.version_number)+' · '+esc((item.game_versions||[]).join(', '))+' · '+esc((item.loaders||[]).join(', '))+'</small><button class="primary install-content-btn" data-index="'+index+'">'+(type==='modpack'?'DOWNLOAD & IMPORT':type==='mod'?'VERIFY & INSTALL MOD':'VERIFY & INSTALL')+'</button></div>').join('');
      out.querySelectorAll('.install-content-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
       if(needsLoader&&!['Fabric','Quilt'].includes(loader.value)){note('Select a Fabric or Quilt instance before installing mods.');return;}
       const selected=compatible[index],file=selected.files?.find(x=>x.primary)||selected.files?.[0];
-      if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0){note('This release has no usable SHA-512 and size metadata.');return;}
-      if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack')){note('This Modrinth release is not a .mrpack archive.');return;}
-      if(!globalThis.confirm(type==='modpack'?'Download, verify and import this Modrinth modpack into the default desktop instance? Required mod files and overrides will be installed.':'Verify and install this file into the default Minecraft instance?'))return;
+      if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0)throw new Error('This release has no usable SHA-512 and size metadata.');
+      if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack'))throw new Error('This Modrinth release is not a .mrpack archive.');
+      if(!globalThis.confirm(type==='modpack'?'Download, verify and import this Modrinth modpack into the default desktop instance?':'Verify and install this file into the default Minecraft instance?'))return;
       installButton.disabled=true;installButton.textContent='VERIFYING…';
       try{
        if(type==='modpack'&&window.vyreAndroid&&typeof window.vyreAndroid.importModrinthModpack==='function'){
-        installButton.textContent='IMPORTING ON ANDROID…';
-        const callbackId='mrpack-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
-        const imported=await new Promise((resolve,reject)=>{
-         window.__vyreAndroidPending=window.__vyreAndroidPending||{};
-         window.__vyreAndroidPending[callbackId]={resolve,reject};
-         window.__vyreAndroidResolve=(id,payload)=>{
-          const pending=window.__vyreAndroidPending?.[id];if(!pending)return;
-          delete window.__vyreAndroidPending[id];
-          if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}
-          else pending.reject(new Error(payload?.value||'Android modpack import failed'));
-         };
-         window.vyreAndroid.importModrinthModpack(file.url,file.filename,file.hashes.sha512,callbackId);
-        });
-        installButton.textContent='FILES IMPORTED';
-        note('Imported '+imported.name+' for Minecraft '+imported.gameVersion+': '+imported.installedFiles+' files installed, '+imported.skippedFiles+' existing/optional files skipped. '+imported.message);
-        return;
+        installButton.textContent='IMPORTING ON ANDROID…';const callbackId='mrpack-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+        const imported=await new Promise((resolve,reject)=>{window.__vyreAndroidPending=window.__vyreAndroidPending||{};window.__vyreAndroidPending[callbackId]={resolve,reject};window.__vyreAndroidResolve=(id,payload)=>{const pending=window.__vyreAndroidPending?.[id];if(!pending)return;delete window.__vyreAndroidPending[id];if(payload?.success){try{pending.resolve(JSON.parse(payload.value));}catch(error){pending.reject(error);}}else pending.reject(new Error(payload?.value||'Android modpack import failed'));};window.vyreAndroid.importModrinthModpack(file.url,file.filename,file.hashes.sha512,callbackId);});
+        installButton.textContent='FILES IMPORTED';note('Imported '+imported.name+' for Minecraft '+imported.gameVersion+': '+imported.installedFiles+' files installed, '+imported.skippedFiles+' existing/optional files skipped. '+imported.message);return;
        }
        if(type==='modpack'){
-        installButton.textContent='SAVING ARCHIVE…';
-        await installPerformanceModsWithNativeHost({instanceId:'default',files:[{
-         filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,
-         projectId:selected.project_id,versionId:selected.id,gameVersion:version.value
-        }],targetDirectory:'modpacks'});
-        installButton.textContent='READING MANIFEST…';
-        const pack=await inspectModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename,expectedSha512:file.hashes.sha512});
-        const gameVersion=pack.gameVersion,dependencies=pack.dependencies||{};
-        let packLoader='Vanilla',fabricProfile=null,quiltProfile=null;
-        if(dependencies.forge||dependencies.neoforge){
-         throw new Error('This pack requires Forge/NeoForge. Modpack import for these loaders stays Coming Soon until secure processor execution and gameplay testing are complete. The verified .mrpack archive has been saved.');
-        }
+        installButton.textContent='SAVING ARCHIVE…';await installPerformanceModsWithNativeHost({instanceId:'default',files:[{filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,projectId:selected.project_id,versionId:selected.id,gameVersion:version.value}],targetDirectory:'modpacks'});
+        installButton.textContent='READING MANIFEST…';const pack=await inspectModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename,expectedSha512:file.hashes.sha512});
+        const gameVersion=pack.gameVersion,dependencies=pack.dependencies||{};let packLoader='Vanilla',fabricProfile=null,quiltProfile=null;
+        if(dependencies.forge||dependencies.neoforge)throw new Error('Forge/NeoForge modpack execution remains Coming Soon.');
         if(dependencies['fabric-loader']&&dependencies['quilt-loader'])throw new Error('This pack declares multiple mod loaders and cannot be imported safely.');
-        if(dependencies['fabric-loader']){
-         packLoader='Fabric';
-         const available=await getFabricLoaderVersions(gameVersion);
-         const match=available.find(item=>item.loader?.version===dependencies['fabric-loader']);
-         if(!match)throw new Error('The exact Fabric loader version required by this modpack is not available.');
-         fabricProfile=await getFabricInstallMetadata(gameVersion,dependencies['fabric-loader']);
-         fabricProfile=await resolveFabricLibraryIntegrity(fabricProfile);
-        }else if(dependencies['quilt-loader']){
-         packLoader='Quilt';
-         const available=await getQuiltLoaderVersions(gameVersion);
-         const match=available.find(item=>item.loader?.version===dependencies['quilt-loader']);
-         if(!match)throw new Error('The exact Quilt loader version required by this modpack is not available.');
-         quiltProfile=await getQuiltInstallMetadata(gameVersion,dependencies['quilt-loader']);
-         quiltProfile=await resolveQuiltLibraryIntegrity(quiltProfile);
-        }
-        const caps=await getNativeCapabilities();
-        const platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;
-        if(!caps.gameFiles||!platform)throw new Error('Full modpack import is available only in the Windows/Linux native desktop build.');
-        if(![...version.options].some(option=>option.value===gameVersion)){const option=document.createElement('option');option.value=gameVersion;option.textContent=gameVersion;version.add(option);}
-        version.value=gameVersion;loader.value=packLoader;saveProfile();
-        installButton.textContent='INSTALLING GAME & LOADER…';
-        const prepared=await prepareMinecraftInstallPlan({
-         version:gameVersion,instanceId:'default',platform:{os:platform,arch:'x64'},fabricProfile,quiltProfile
-        });
-        const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);
-        installButton.textContent='EXTRACTING NATIVE LIBRARIES…';
-        const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
-        await extractNativeLibrariesWithNativeHost({
-         instanceId:'default',versionId:gameVersion,archives:nativePlan.archives
-        });
-        await saveVersionMetadataWithNativeHost({instanceId:'default',versionId:gameVersion,metadata:prepared.metadata});
-        const javaRequirement=prepared.metadata.javaVersion?.component?prepared.metadata.javaVersion:{majorVersion:8,legacy:true};
-        installButton.textContent='INSTALLING JAVA '+javaRequirement.majorVersion+'…';
-        const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'});
-        const runtimePlan=javaRequirement.legacy
-         ?createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'})
-         :createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
-        const runtimeResult=await provisionJavaRuntime(runtimePlan);
-        set('vyre-java-'+gameVersion,runtimeResult.javaExecutable);
-        installButton.textContent='INSTALLING MODPACK CONTENT…';
-        const imported=await installModrinthModpackWithNativeHost({
-         instanceId:'default',archiveFilename:file.filename,expectedGameVersion:gameVersion,expectedSha512:file.hashes.sha512
-        });
-        installButton.textContent='IMPORTED';
-        note('Imported '+pack.name+': '+imported.downloaded+' mods/files and '+imported.installedOverrides+' config files. '+imported.optionalSkipped+' optional files skipped. '+gameResult.installed+' game files and Java '+runtimePlan.majorVersion+' ready. Choose your offline profile and Play.');
-        return;
-       }
-       let files;
-       if(type==='mod'){
-        const plan=await resolvePerformanceInstallPlan({gameVersion:version.value,loader:loader.value,selectedProjects:[{slug:button.dataset.slug,name:button.closest('.result-card').querySelector('h4').textContent}],getProjectVersions,getVersion:getModrinthVersion});
-        files=plan.files;
+        if(dependencies['fabric-loader']){packLoader='Fabric';const available=await getFabricLoaderVersions(gameVersion);if(!available.find(item=>item.loader?.version===dependencies['fabric-loader']))throw new Error('Required Fabric loader version unavailable.');fabricProfile=await getFabricInstallMetadata(gameVersion,dependencies['fabric-loader']);fabricProfile=await resolveFabricLibraryIntegrity(fabricProfile);}
+        else if(dependencies['quilt-loader']){packLoader='Quilt';const available=await getQuiltLoaderVersions(gameVersion);if(!available.find(item=>item.loader?.version===dependencies['quilt-loader']))throw new Error('Required Quilt loader version unavailable.');quiltProfile=await getQuiltInstallMetadata(gameVersion,dependencies['quilt-loader']);quiltProfile=await resolveQuiltLibraryIntegrity(quiltProfile);}
+        const caps=await getNativeCapabilities(),platform=caps.platform==='win32'?'windows':caps.platform==='darwin'?'macOS':caps.platform==='linux'?'linux':null;if(!caps.gameFiles||!platform)throw new Error('Full modpack import is available only in the Windows/Linux native desktop build.');
+        if(![...version.options].some(option=>option.value===gameVersion)){const option=document.createElement('option');option.value=gameVersion;option.textContent=gameVersion;version.add(option);}version.value=gameVersion;loader.value=packLoader;saveProfile();
+        installButton.textContent='INSTALLING GAME & LOADER…';const prepared=await prepareMinecraftInstallPlan({version:gameVersion,instanceId:'default',platform:{os:platform,arch:'x64'},fabricProfile,quiltProfile});
+        const gameResult=await installGameFilesWithNativeHost(prepared.installPlan);installButton.textContent='EXTRACTING NATIVE LIBRARIES…';const nativePlan=createNativeExtractionPlan(prepared.metadata,{os:platform,arch:'x64'});
+        await extractNativeLibrariesWithNativeHost({instanceId:'default',versionId:gameVersion,archives:nativePlan.archives});await saveVersionMetadataWithNativeHost({instanceId:'default',versionId:gameVersion,metadata:prepared.metadata});
+        const javaRequirement=prepared.metadata.javaVersion?.component?prepared.metadata.javaVersion:{majorVersion:8,legacy:true};installButton.textContent='INSTALLING JAVA '+javaRequirement.majorVersion+'…';
+        const runtimeManifest=await getJavaRuntimeManifest({os:platform,arch:'x64'}),runtimePlan=javaRequirement.legacy?createJavaRuntimeInstallPlanForMajor(runtimeManifest,javaRequirement.majorVersion,{os:platform,arch:'x64'}):createJavaRuntimeInstallPlan(runtimeManifest,javaRequirement,{os:platform,arch:'x64'});
+        const runtimeResult=await provisionJavaRuntime(runtimePlan);set('vyre-java-'+gameVersion,runtimeResult.javaExecutable);installButton.textContent='INSTALLING MODPACK CONTENT…';
+        const imported=await installModrinthModpackWithNativeHost({instanceId:'default',archiveFilename:file.filename,expectedGameVersion:gameVersion,expectedSha512:file.hashes.sha512});
+        installButton.textContent='IMPORTED';note('Imported '+pack.name+': '+imported.downloaded+' mods/files and '+imported.installedOverrides+' config files. '+imported.optionalSkipped+' optional files skipped. '+gameResult.installed+' game files and Java '+runtimePlan.majorVersion+' ready. Choose Play.');
        }else{
-        files=[{filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,projectId:selected.project_id,versionId:selected.id,gameVersion:version.value}];
+        let files;if(type==='mod'){const plan=await resolvePerformanceInstallPlan({gameVersion:version.value,loader:loader.value,selectedProjects:[{slug:button.dataset.slug,name:button.closest('.result-card').querySelector('h4').textContent}],getProjectVersions,getVersion:getModrinthVersion});files=plan.files;}
+        else files=[{filename:file.filename,url:file.url,hashAlgorithm:'sha512',hash:file.hashes.sha512,size:file.size,projectId:selected.project_id,versionId:selected.id,gameVersion:version.value}];
+        const targetDirectory=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':type==='shader'?'shaderpacks':'modpacks';installButton.textContent='DOWNLOADING…';
+        const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files,targetDirectory});installButton.textContent='SAVED';note('Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
        }
-       const targetDirectory=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':type==='shader'?'shaderpacks':'modpacks';
-       installButton.textContent='DOWNLOADING…';
-       const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files,targetDirectory});
-       installButton.textContent='SAVED';
-       note('Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
       }catch(error){installButton.disabled=false;installButton.textContent='RETRY';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
      });
     }catch(error){out.textContent=error.message;}
     finally{button.disabled=false;}
    });
-  }catch(error){results.innerHTML=`<article class="panel error-panel">${esc(error.message)}. Check connection.</article>`;}
+  }catch(error){results.innerHTML='<article class="panel error-panel">'+esc(error.message)+'. Check connection.</article>';}
   finally{btn.disabled=false;btn.textContent='SEARCH';}
  }
  btn.onclick=run;q.onkeydown=event=>{if(event.key==='Enter')run();};run();
+ work.querySelectorAll('.content-category').forEach(tab=>tab.onclick=()=>{const next=tab.dataset.category;if(next==='versions'){versions();return;}category=next;work.querySelectorAll('.content-category').forEach(item=>item.classList.toggle('active',item===tab));run();});
  $('#content-download-tab').onclick=()=>{ $('#content-download-tab').classList.add('active');$('#content-library-tab').classList.remove('active');$('#content-download-view').hidden=false;$('#content-library-view')?.remove(); };
  $('#content-library-tab').onclick=()=>{ $('#content-download-tab').classList.remove('active');$('#content-library-tab').classList.add('active');$('#content-download-view').hidden=true;let view=$('#content-library-view');if(!view){view=document.createElement('div');view.id='content-library-view';$('#content-download-view').after(view);}modsLibrary(view);};
 }
