@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { inspectModrinthModpack } from './native-modpack-installer.js';
+import { inspectModrinthModpack, inspectCurseForgeModpack } from './native-modpack-installer.js';
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -97,5 +97,54 @@ test('rejects ZIP path traversal before importing a pack', async t => {
   await assert.rejects(
     inspectModrinthModpack({ instanceDirectory: instance, archiveFilename: 'test.mrpack', expectedSha512 }),
     /unsafe file path/
+  );
+});
+
+
+test('inspects a valid CurseForge modpack manifest and loader metadata', async t => {
+  const manifest = {
+    manifestType: 'minecraftModpack', manifestVersion: 1,
+    name: 'CurseForge Test Pack', version: '1.0.0', author: 'VYRE',
+    minecraft: { version: '1.20.1', modLoaders: [{ id: 'fabric-0.15.0', primary: true }] },
+    files: [
+      { projectID: 100, fileID: 200, required: true },
+      { projectID: 101, fileID: 201, required: false }
+    ],
+    overrides: 'overrides'
+  };
+  const { instance, expectedSha512 } = await fixture(t, [['manifest.json', JSON.stringify(manifest)]]);
+  const archive = await readFile(path.join(instance, 'modpacks', 'test.mrpack'));
+  const zip = makeZip([['manifest.json', JSON.stringify(manifest)]]);
+  await writeFile(path.join(instance, 'modpacks', 'curseforge-test.zip'), zip);
+  const expectedSha1 = createHash('sha1').update(zip).digest('hex');
+  const result = await inspectCurseForgeModpack({
+    instanceDirectory: instance, archiveFilename: 'curseforge-test.zip', expectedSha1
+  });
+  assert.equal(result.name, 'CurseForge Test Pack');
+  assert.equal(result.gameVersion, '1.20.1');
+  assert.equal(result.loader, 'fabric');
+  assert.equal(result.requiredFiles, 1);
+  assert.equal(result.optionalFiles, 1);
+  assert.equal(result.files[0].projectID, 100);
+  assert.equal(archive.length > 0, true);
+});
+
+test('rejects duplicate CurseForge modpack file references', async t => {
+  const manifest = {
+    manifestType: 'minecraftModpack', manifestVersion: 1,
+    name: 'Duplicate Pack', minecraft: { version: '1.20.1', modLoaders: [] },
+    files: [
+      { projectID: 100, fileID: 200, required: true },
+      { projectID: 100, fileID: 200, required: true }
+    ],
+    overrides: 'overrides'
+  };
+  const { instance } = await fixture(t, [['manifest.json', JSON.stringify(manifest)]]);
+  const zip = makeZip([['manifest.json', JSON.stringify(manifest)]]);
+  await writeFile(path.join(instance, 'modpacks', 'curseforge-test.zip'), zip);
+  const expectedSha1 = createHash('sha1').update(zip).digest('hex');
+  await assert.rejects(
+    inspectCurseForgeModpack({ instanceDirectory: instance, archiveFilename: 'curseforge-test.zip', expectedSha1 }),
+    /duplicate file references/
   );
 });
