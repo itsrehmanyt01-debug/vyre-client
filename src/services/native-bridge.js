@@ -242,6 +242,35 @@ export async function installModrinthModpackWithNativeHost({ instanceId, archive
   return bridge.installModrinthModpack({ instanceId, archiveFilename, expectedGameVersion, expectedSha512 });
 }
 
+/** Install a single CurseForge file using the Android verified installer or desktop native host. */
+export async function installCurseForgeFileWithNativeHost({ instanceId = 'default', file, targetDirectory = 'mods' } = {}) {
+  if (!file || typeof file.filename !== 'string' || typeof file.url !== 'string' ||
+      file.hashAlgorithm !== 'sha1' || !/^[a-f0-9]{40}$/i.test(file.hash || '') ||
+      !Number.isSafeInteger(file.size) || file.size <= 0 ||
+      !['mods', 'resourcepacks', 'shaderpacks'].includes(targetDirectory)) {
+    throw new Error('A valid SHA-1 verified CurseForge file and destination are required');
+  }
+  if (typeof window !== 'undefined' && window.vyreAndroid &&
+      typeof window.vyreAndroid.installCurseForgeFile === 'function') {
+    const callbackId = 'curseforge-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+    return new Promise((resolve, reject) => {
+      window.__vyreAndroidPending = window.__vyreAndroidPending || {};
+      window.__vyreAndroidPending[callbackId] = { resolve, reject };
+      window.__vyreAndroidResolve = (id, payload) => {
+        const pending = window.__vyreAndroidPending?.[id];
+        if (!pending) return;
+        delete window.__vyreAndroidPending[id];
+        if (payload?.success) {
+          try { pending.resolve(JSON.parse(payload.value)); }
+          catch (error) { pending.reject(error); }
+        } else pending.reject(new Error(payload?.value || 'Android CurseForge installation failed'));
+      };
+      window.vyreAndroid.installCurseForgeFile(file.url, file.filename, file.hash, file.size, targetDirectory, callbackId);
+    });
+  }
+  return installPerformanceModsWithNativeHost({ instanceId, files: [file], targetDirectory });
+}
+
 /** Remove only unchanged performance mods recorded in the native ownership receipt. */
 export async function uninstallPerformanceModsWithNativeHost({instanceId,targetDirectory='mods'}={}) {
   const bridge = getNativeBridge();
