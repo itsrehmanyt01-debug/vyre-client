@@ -276,3 +276,84 @@ export async function installModrinthModpack({
     unsupportedSkipped: manifest.files.filter(file => file.env?.client === 'unsupported').length
   };
 }
+
+
+async function loadCurseForgeArchive(instanceDirectory, archiveFilename, expectedSha1) {
+  if (typeof instanceDirectory !== 'string' || !path.isAbsolute(instanceDirectory) ||
+      typeof archiveFilename !== 'string' || path.basename(archiveFilename) !== archiveFilename ||
+      !archiveFilename.toLowerCase().endsWith('.zip')) {
+    throw new Error('Invalid CurseForge modpack archive request');
+  }
+  const root = path.resolve(instanceDirectory);
+  const directory = path.join(root, 'modpacks');
+  const directoryInfo = await lstat(directory);
+  if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory()) throw new Error('Modpack directory is unsafe');
+  const archivePath = path.join(directory, archiveFilename);
+  const info = await lstat(archivePath);
+  if (info.isSymbolicLink() || !info.isFile() || info.size <= 0 || info.size > MAX_ARCHIVE_BYTES) {
+    throw new Error('CurseForge modpack archive is missing or exceeds the supported size limit');
+  }
+  if (typeof expectedSha1 !== 'string' || !/^[a-f0-9]{40}$/i.test(expectedSha1)) {
+    throw new Error('A verified CurseForge archive SHA-1 is required');
+  }
+  const buffer = await readFile(archivePath);
+  if (createHash('sha1').update(buffer).digest('hex') !== expectedSha1.toLowerCase()) {
+    throw new Error('CurseForge modpack archive SHA-1 verification failed');
+  }
+  const entries = parseZip(buffer);
+  const manifestEntry = entries.get('manifest.json');
+  if (!manifestEntry || manifestEntry.directory || manifestEntry.uncompressedSize > 2 * 1024 * 1024) {
+    throw new Error('This ZIP does not contain a valid CurseForge manifest.json');
+  }
+  let manifest;
+  try { manifest = JSON.parse(readZipEntry(buffer, manifestEntry).toString('utf8')); }
+  catch (error) { throw new Error('CurseForge modpack manifest is invalid: ' + error.message); }
+  validateCurseForgeManifest(manifest);
+  return { root, archivePath, entries, manifest };
+}
+
+function validateCurseForgeManifest(manifest) {
+  if (!manifest || manifest.manifestType !== 'minecraftModpack' || manifest.manifestVersion !== 1 ||
+      typeof manifest.name !== 'string' || !manifest.name.trim() ||
+      !manifest.minecraft || typeof manifest.minecraft.version !== 'string' ||
+      !Array.isArray(manifest.files) || manifest.files.length > 2000 ||
+      (manifest.overrides !== undefined && typeof manifest.overrides !== 'string')) {
+    throw new Error('Unsupported or invalid CurseForge modpack manifest');
+  }
+  const seen = new Set();
+  for (const file of manifest.files) {
+    if (!Number.isSafeInteger(file?.projectID) || file.projectID <= 0 ||
+        !Number.isSafeInteger(file?.fileID) || file.fileID <= 0 ||
+        (file.required !== undefined && typeof file.required !== 'boolean')) {
+      throw new Error('CurseForge modpack contains an invalid project/file reference');
+    }
+    const key = file.projectID + ':' + file.fileID;
+    if (seen.has(key)) throw new Error('CurseForge modpack contains duplicate file references');
+    seen.add(key);
+  }
+  const loaders = manifest.minecraft.modLoaders || [];
+  if (!Array.isArray(loaders) || loaders.length > 8 ||
+      loaders.some(item => typeof item?.id !== 'string' || !/^(forge|fabric|quilt|neoforge)-[0-9A-Za-z.+_-]{1,100}$/i.test(item.id))) {
+    throw new Error('CurseForge modpack contains invalid loader metadata');
+  }
+  if (manifest.overrides) safeRelative(manifest.overrides);
+}
+
+export async function inspectCurseForgeModpack({ instanceDirectory, archiveFilename, expectedSha1 } = {}) {
+  const { manifest } = await loadCurseForgeArchive(instanceDirectory, archiveFilename, expectedSha1);
+  const primary = (manifest.minecraft.modLoaders || []).filter(item => item.primary);
+  if (primary.length > 1) throw new Error('CurseForge modpack declares multiple primary loaders');
+  const loaderId = primary[0]?.id || (manifest.minecraft.modLoaders || [])[0]?.id || '';
+  const loader = loaderId ? loaderId.split('-')[0].toLowerCase() : 'vanilla';
+  return {
+    name: manifest.name.slice(0, 160),
+    version: String(manifest.version || '').slice(0, 128),
+    gameVersion: manifest.minecraft.version,
+    loader,
+    loaderVersion: loaderId ? loaderId.slice(loader.indexOf('-') + 1) : '',
+    requiredFiles: manifest.files.filter(file => file.required !== false).length,
+    optionalFiles: manifest.files.filter(file => file.required === false).length,
+    files: manifest.files.map(file => ({ projectID: file.projectID, fileID: file.fileID, required: file.required !== false })),
+    overrides: manifest.overrides || 'overrides'
+  };
+}
