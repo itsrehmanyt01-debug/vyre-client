@@ -19,7 +19,7 @@ import { createForgeProcessorPathManifest } from './services/forge-processor-pat
 import { resolveForgeProcessorArtifactPlan, createForgeProcessorDependencyFilePlan } from './services/forge-processor-artifacts.js';
 import { createNativeExtractionPlan } from './services/native-extraction.js';
 import { getJavaRuntimeManifest, createJavaRuntimeInstallPlan, createJavaRuntimeInstallPlanForMajor } from './services/java-runtime.js';
-import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess, inspectModrinthModpackWithNativeHost, installModrinthModpackWithNativeHost, importLocalContentWithNativeHost } from './services/native-bridge.js';
+import { getNativeCapabilities, installGameFilesWithNativeHost, installPerformanceModsWithNativeHost, uninstallPerformanceModsWithNativeHost, applyVanillaPerformanceWithNativeHost, applyOptiFinePerformanceWithNativeHost, extractNativeLibrariesWithNativeHost, saveVersionMetadataWithNativeHost, provisionJavaRuntime, launchWithNativeHost, checkNativeUpdate, installNativeUpdate, onMinecraftProcessEvent, stopMinecraftProcess, inspectModrinthModpackWithNativeHost, installModrinthModpackWithNativeHost, inspectCurseForgeModpackWithNativeHost, importLocalContentWithNativeHost } from './services/native-bridge.js';
 import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services/updater.js';
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
@@ -113,7 +113,20 @@ async function mods(){
       const response=await getCurseForgeFiles(b.dataset.id,{gameVersion:version.value,modLoaderType:getCurseForgeLoaderType(loader.value)});
       const files=(response.data||[]).filter(file=>file.isAvailable!==false&&Array.isArray(file.gameVersions)&&file.gameVersions.includes(version.value));
       if(type==='modpack'){
-       target.innerHTML='<small>CurseForge modpack installation is Coming Soon. No archive will be installed until safe manifest handling is implemented.</small>';
+       target.innerHTML=files.length?files.slice(0,5).map((file,index)=>'<div class="release-item"><b>'+esc(file.displayName||file.fileName)+'</b><small>'+esc(file.fileDate||'')+' · '+Number(file.fileLength||0).toLocaleString()+' bytes</small><button class="primary cf-inspect-pack" data-index="'+index+'">DOWNLOAD & VERIFY MANIFEST</button></div>').join(''):'No exact Minecraft '+esc(version.value)+' modpack files found.';
+       target.querySelectorAll('.cf-inspect-pack').forEach(button=>button.onclick=async()=>{
+        button.disabled=true;button.textContent='DOWNLOADING & VERIFYING…';
+        try{
+         const entry=createCurseForgeInstallFile(files[Number(button.dataset.index)],{gameVersion:version.value,loader:loader.value});
+         if(!entry.filename.toLowerCase().endsWith('.zip'))throw new Error('CurseForge modpack archive must be a ZIP file.');
+         if(!globalThis.confirm('Download and SHA-1 verify '+entry.filename+'? This step inspects the manifest only; it does not install its mods yet.')){button.disabled=false;button.textContent='DOWNLOAD & VERIFY MANIFEST';return;}
+         const saved=await installPerformanceModsWithNativeHost({instanceId:'default',files:[{filename:entry.filename,url:entry.url,hashAlgorithm:'sha1',hash:entry.hash,size:entry.size,projectId:entry.projectId,versionId:entry.versionId,gameVersion:entry.gameVersion,loader:entry.loader}],targetDirectory:'modpacks'});
+         const pack=await inspectCurseForgeModpackWithNativeHost({instanceId:'default',archiveFilename:entry.filename,expectedSha1:entry.hash});
+         button.textContent='MANIFEST VERIFIED';
+         target.insertAdjacentHTML('beforeend','<div class="release-item"><b>'+esc(pack.name)+'</b><small>Minecraft '+esc(pack.gameVersion)+' · '+esc(pack.loader)+' '+esc(pack.loaderVersion||'')+' · '+pack.requiredFiles+' required / '+pack.optionalFiles+' optional files</small><small>Archive saved and SHA-1 verified. Dependency installation is the next step; this pack is not playable yet.</small></div>');
+         note('CurseForge manifest verified: '+pack.name+' ('+saved.installed+' archive saved).');
+        }catch(error){button.disabled=false;button.textContent='RETRY';target.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
+       });
       }else{
        const folder=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':'shaderpacks';
        target.innerHTML=files.length?files.slice(0,5).map((file,index)=>'<div class="release-item"><b>'+esc(file.displayName||file.fileName)+'</b><small>'+esc(file.fileDate||'')+' · '+Number(file.fileLength||0).toLocaleString()+' bytes</small><button class="primary cf-install-file" data-index="'+index+'">VERIFY & INSTALL</button></div>').join(''):'No exact Minecraft '+esc(version.value)+' files found.';
