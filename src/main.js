@@ -24,6 +24,7 @@ import { CURRENT_VERSION, UPDATE_MANIFEST_URL, checkForUpdate } from './services
 import { addOfflineProfile, getActiveProfile, removeOfflineProfile } from './services/profiles.js';
 import { createMinecraftLaunchConfig } from './services/launch-config.js';
 import { getMinecraftLaunchContext, inspectForgeInstallerWithNativeHost, inspectNeoForgeInstallerWithNativeHost, verifyForgeProcessorInputsWithNativeHost } from './services/native-bridge.js';
+import { installCurseForgeFileWithNativeHost } from './services/native-bridge.js';
 const app=document.querySelector('#app');
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
@@ -110,8 +111,22 @@ async function mods(){
      const target=$('#unified-cf-'+b.dataset.id);b.disabled=true;target.textContent='Loading compatible files…';
      try{
       const response=await getCurseForgeFiles(b.dataset.id,{gameVersion:version.value,modLoaderType:getCurseForgeLoaderType(loader.value)});
-      const files=(response.data||[]).filter(file=>file.isAvailable!==false);
-      target.innerHTML=files.length?files.slice(0,5).map(file=>'<div class="release-item"><b>'+esc(file.displayName||file.fileName)+'</b><small>'+esc(file.fileDate||'')+' · '+esc((file.gameVersions||[]).filter(v=>/^1\./.test(v)).join(', ')||'Version metadata supplied by CurseForge')+'</small></div>').join(''):'No available files for this version.';
+      const files=(response.data||[]).filter(file=>file.isAvailable!==false&&Array.isArray(file.gameVersions)&&file.gameVersions.includes(version.value));
+      if(type==='modpack'){
+       target.innerHTML='<small>CurseForge modpack installation is Coming Soon. No archive will be installed until safe manifest handling is implemented.</small>';
+      }else{
+       const folder=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':'shaderpacks';
+       target.innerHTML=files.length?files.slice(0,5).map((file,index)=>'<div class="release-item"><b>'+esc(file.displayName||file.fileName)+'</b><small>'+esc(file.fileDate||'')+' · '+Number(file.fileLength||0).toLocaleString()+' bytes</small><button class="primary cf-install-file" data-index="'+index+'">VERIFY & INSTALL</button></div>').join(''):'No exact Minecraft '+esc(version.value)+' files found.';
+       target.querySelectorAll('.cf-install-file').forEach(install=>install.onclick=async()=>{
+        install.disabled=true;install.textContent='VERIFYING & DOWNLOADING…';
+        try{
+         const entry=createCurseForgeInstallFile(files[Number(install.dataset.index)],{gameVersion:version.value,loader:loader.value});
+         if(!globalThis.confirm('Download, verify SHA-1 and install '+entry.filename+' into '+folder+'? Existing files will not be overwritten.')){install.disabled=false;install.textContent='VERIFY & INSTALL';return;}
+         const result=await installCurseForgeFileWithNativeHost({instanceId:'default',file:entry,targetDirectory:folder});
+         install.textContent='INSTALLED';note('Installed '+result.filename+' · SHA-1 verified.');
+        }catch(error){install.disabled=false;install.textContent='RETRY';target.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
+       });
+      }
      }catch(error){target.textContent=error.message;}
      finally{b.disabled=false;}
     });
