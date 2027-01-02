@@ -242,6 +242,20 @@ export async function installModrinthModpackWithNativeHost({ instanceId, archive
   return bridge.installModrinthModpack({ instanceId, archiveFilename, expectedGameVersion, expectedSha512 });
 }
 
+/** Inspect a downloaded CurseForge modpack ZIP and verify its SHA-1 before reading its manifest. */
+export async function inspectCurseForgeModpackWithNativeHost({ instanceId, archiveFilename, expectedSha1 } = {}) {
+  const bridge = getNativeBridge();
+  if (!bridge || typeof bridge.inspectCurseForgeModpack !== 'function') {
+    throw new Error('CurseForge modpack inspection requires the native VYRE desktop build.');
+  }
+  if (typeof instanceId !== 'string' || typeof archiveFilename !== 'string' ||
+      archiveFilename !== archiveFilename.split(/[\\\\/]/).pop() || !archiveFilename.toLowerCase().endsWith('.zip') ||
+      typeof expectedSha1 !== 'string' || !/^[a-f0-9]{40}$/i.test(expectedSha1)) {
+    throw new Error('A valid CurseForge ZIP filename and SHA-1 are required');
+  }
+  return bridge.inspectCurseForgeModpack({ instanceId, archiveFilename, expectedSha1 });
+}
+
 /** Install a single CurseForge file using the Android verified installer or desktop native host. */
 export async function installCurseForgeFileWithNativeHost({ instanceId = 'default', file, targetDirectory = 'mods' } = {}) {
   if (!file || typeof file.filename !== 'string' || typeof file.url !== 'string' ||
