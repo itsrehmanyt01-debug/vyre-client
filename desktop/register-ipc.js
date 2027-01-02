@@ -11,7 +11,7 @@ import { verifyForgeProcessorOutputs } from './forge-output-verifier.js';
 import { saveMinecraftVersionMetadata } from './instance-metadata.js';
 import { installPerformanceMods, uninstallManagedPerformanceMods } from './native-mod-installer.js';
 import { importLocalContent } from './native-content-importer.js';
-import { inspectModrinthModpack, installModrinthModpack } from './native-modpack-installer.js';
+import { inspectModrinthModpack, installModrinthModpack, inspectCurseForgeModpack } from './native-modpack-installer.js';
 import { applyVanillaPerformanceProfile, applyOptiFinePerformanceProfile } from './native-options.js';
 
 export const VYRE_IPC_CHANNELS = Object.freeze({
@@ -30,6 +30,7 @@ export const VYRE_IPC_CHANNELS = Object.freeze({
   saveVersionMetadata: 'vyre:version:save',
   inspectModrinthModpack: 'vyre:modpack:inspect',
   installModrinthModpack: 'vyre:modpack:install',
+  inspectCurseForgeModpack: 'vyre:curseforge-modpack:inspect',
   installPerformanceMods: 'vyre:performance:install',
   uninstallPerformanceMods: 'vyre:performance:uninstall',
   importLocalContent: 'vyre:content:import-local',
@@ -210,6 +211,21 @@ export function registerVyreIpc({
     return installModrinthModpack({
       instanceDirectory, archiveFilename, expectedGameVersion, expectedSha512, installFiles: installGameFiles
     });
+  });
+
+  handle(VYRE_IPC_CHANNELS.inspectCurseForgeModpack, async payload => {
+    const instanceId = payload?.instanceId;
+    const archiveFilename = payload?.archiveFilename;
+    const expectedSha1 = payload?.expectedSha1;
+    if (typeof userDataPath !== 'string' || !pathApi.isAbsolute(userDataPath) ||
+        typeof instanceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(instanceId) ||
+        instanceId === '.' || instanceId === '..' || typeof archiveFilename !== 'string' ||
+        pathApi.basename(archiveFilename) !== archiveFilename || !archiveFilename.toLowerCase().endsWith('.zip') ||
+        typeof expectedSha1 !== 'string' || !/^[a-f0-9]{40}$/i.test(expectedSha1)) {
+      throw new Error('Invalid CurseForge modpack inspection request');
+    }
+    const instanceDirectory = pathApi.join(userDataPath, 'instances', instanceId);
+    return inspectCurseForgeModpack({ instanceDirectory, archiveFilename, expectedSha1 });
   });
 
   handle(VYRE_IPC_CHANNELS.installPerformanceMods, async payload => {
