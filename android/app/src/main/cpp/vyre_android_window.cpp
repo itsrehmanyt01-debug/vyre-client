@@ -105,8 +105,8 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
     const bool poll_event = dlsym(handle, "SDL_PollEvent") != nullptr;
     const bool destroy_window = dlsym(handle, "SDL_DestroyWindow") != nullptr;
     const bool quit = dlsym(handle, "SDL_Quit") != nullptr;
-    const bool android_get_jni_env = dlsym(handle, "SDL_AndroidGetJNIEnv") != nullptr;
-    const bool android_get_activity = dlsym(handle, "SDL_AndroidGetActivity") != nullptr;
+    const bool android_get_jni_env = dlsym(handle, "SDL_GetAndroidJNIEnv") != nullptr;
+    const bool android_get_activity = dlsym(handle, "SDL_GetAndroidActivity") != nullptr;
     const bool required = version_compatible && init && create_window && poll_event && destroy_window && quit && android_get_jni_env && android_get_activity;
 
     put_bool("loaded", true);
@@ -119,8 +119,8 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
     put_bool("SDL_PollEvent", poll_event);
     put_bool("SDL_DestroyWindow", destroy_window);
     put_bool("SDL_Quit", quit);
-    put_bool("SDL_AndroidGetJNIEnv", android_get_jni_env);
-    put_bool("SDL_AndroidGetActivity", android_get_activity);
+    put_bool("SDL_GetAndroidJNIEnv", android_get_jni_env);
+    put_bool("SDL_GetAndroidActivity", android_get_activity);
     put_bool("androidPlatformExportsReady", android_get_jni_env && android_get_activity);
     put_bool("videoDriverStarted", false);
     put_text("reason", required
