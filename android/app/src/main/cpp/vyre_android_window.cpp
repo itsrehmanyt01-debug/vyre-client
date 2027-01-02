@@ -4,6 +4,7 @@
 #include <EGL/egl.h>
 #include "vyre_android_platform.h"
 #include <cstdint>
+#include <string>
 #include <dlfcn.h>
 
 #include <mutex>
@@ -91,16 +92,25 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
         return result;
     }
 
-    const bool get_version = dlsym(handle, "SDL_GetVersion") != nullptr;
+    using SDLGetVersionFn = int (*)();
+    auto get_version_fn = reinterpret_cast<SDLGetVersionFn>(dlsym(handle, "SDL_GetVersion"));
+    const bool get_version = get_version_fn != nullptr;
+    const int version_code = get_version ? get_version_fn() : 0;
+    const int version_major = version_code / 1000000;
+    const int version_minor = (version_code / 1000) % 1000;
+    const int version_micro = version_code % 1000;
+    const bool version_compatible = get_version && version_major == 3;
     const bool init = dlsym(handle, "SDL_Init") != nullptr;
     const bool create_window = dlsym(handle, "SDL_CreateWindow") != nullptr;
     const bool poll_event = dlsym(handle, "SDL_PollEvent") != nullptr;
     const bool destroy_window = dlsym(handle, "SDL_DestroyWindow") != nullptr;
     const bool quit = dlsym(handle, "SDL_Quit") != nullptr;
-    const bool required = get_version && init && create_window && poll_event && destroy_window && quit;
+    const bool required = version_compatible && init && create_window && poll_event && destroy_window && quit;
 
     put_bool("loaded", true);
     put_bool("exportsReady", required);
+    put_bool("versionCompatible", version_compatible);
+    put_text("version", version_code == 0 ? "unknown" : (std::to_string(version_major) + "." + std::to_string(version_minor) + "." + std::to_string(version_micro)).c_str());
     put_bool("SDL_GetVersion", get_version);
     put_bool("SDL_Init", init);
     put_bool("SDL_CreateWindow", create_window);
@@ -109,8 +119,8 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
     put_bool("SDL_Quit", quit);
     put_bool("videoDriverStarted", false);
     put_text("reason", required
-        ? "SDL3 core exports are present; Android activity/window integration is not yet validated"
-        : "One or more required SDL3 core exports are missing");
+        ? "SDL3 v3 core exports are present; Android activity/window integration is not yet validated"
+        : (!version_compatible ? "SDL_GetVersion did not report SDL major version 3" : "One or more required SDL3 core exports are missing"));
     dlclose(handle);
     return result;
 }
