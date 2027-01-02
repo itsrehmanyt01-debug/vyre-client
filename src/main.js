@@ -125,8 +125,8 @@ async function mods(){
      out.querySelectorAll('.install-content-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
       if(needsLoader&&!['Fabric','Quilt'].includes(loader.value)){note('Select a Fabric or Quilt instance before installing mods.');return;}
       const selected=compatible[index],file=selected.files?.find(x=>x.primary)||selected.files?.[0];
-      if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0)throw new Error('This release has no usable SHA-512 and size metadata.');
-      if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack'))throw new Error('This Modrinth release is not a .mrpack archive.');
+      if(!file||!file.hashes?.sha512||!Number.isSafeInteger(file.size)||file.size<=0){out.textContent='This release has no usable SHA-512 and size metadata.';return;}
+      if(type==='modpack'&&!file.filename.toLowerCase().endsWith('.mrpack')){out.textContent='This Modrinth release is not a .mrpack archive.';return;}
       if(!globalThis.confirm(type==='modpack'?'Download, verify and import this Modrinth modpack into the default desktop instance?':'Verify and install this file into the default Minecraft instance?'))return;
       installButton.disabled=true;installButton.textContent='VERIFYING…';
       try{
