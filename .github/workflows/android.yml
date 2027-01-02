@@ -143,7 +143,7 @@ jobs:
             NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-nm"
             test -x "$NM"
             SDL_SYMBOLS="$("$NM" -D --defined-only "$OUT/libSDL3.so")"
-            for symbol in SDL_GetVersion SDL_Init SDL_CreateWindow SDL_PollEvent SDL_DestroyWindow SDL_Quit SDL_AndroidGetJNIEnv SDL_AndroidGetActivity; do
+            for symbol in SDL_GetVersion SDL_Init SDL_CreateWindow SDL_PollEvent SDL_DestroyWindow SDL_Quit SDL_GetAndroidJNIEnv SDL_GetAndroidActivity; do
               if ! grep -Eq "[[:space:]]${symbol}(@@[^[:space:]]+)?$" <<< "$SDL_SYMBOLS"; then
                 echo "Missing required exported SDL3 Android symbol for $abi: $symbol" >&2
                 exit 1
