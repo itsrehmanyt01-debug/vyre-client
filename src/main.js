@@ -112,7 +112,8 @@ async function mods(){
    results.innerHTML=hits.map(p=>{
     const badges=(p.sources||[p.source]).map(source=>'<span class="'+(source==='CurseForge'?'cf':'')+'">'+esc(source)+'</span>').join('');
     const match=(p.sourceIds||[]).find(id=>id.startsWith('modrinth:')),projectId=match?match.slice(9):'';
-    return '<article class="result-card"><div class="result-top"><span class="project-icon">'+esc((p.title||'V').slice(0,1).toUpperCase())+'</span><span class="project-type">'+esc(type||category)+'</span></div><h4>'+esc(p.title)+'</h4><p>'+esc(p.description||'No description provided.')+'</p><div class="content-source-badges">'+badges+'</div><div class="result-meta">↓ '+Number(p.downloads||0).toLocaleString()+' downloads'+(p.author?' · '+esc(p.author):'')+'</div>'+(projectId?'<button class="secondary release-btn" data-id="'+esc(projectId)+'" data-slug="'+esc(p.slug||p.projectId||'')+'">CHECK RELEASES</button><div class="release-list" id="r-'+esc(projectId)+'"></div>':'<a class="content-open-link" href="'+esc(p.url||'#')+'" target="_blank" rel="noopener noreferrer">VIEW PROJECT DETAILS ↗</a>')+'</article>';
+    const curseMatch=(p.sourceIds||[]).find(id=>id.startsWith('curseforge:')),curseId=curseMatch?curseMatch.slice(11):'';
+    return '<article class="result-card"><div class="result-top"><span class="project-icon">'+esc((p.title||'V').slice(0,1).toUpperCase())+'</span><span class="project-type">'+esc(type||category)+'</span></div><h4>'+esc(p.title)+'</h4><p>'+esc(p.description||'No description provided.')+'</p><div class="content-source-badges">'+badges+'</div><div class="result-meta">↓ '+Number(p.downloads||0).toLocaleString()+' downloads'+(p.author?' · '+esc(p.author):'')+'</div>'+(projectId?'<button class="secondary release-btn" data-id="'+esc(projectId)+'" data-slug="'+esc(p.slug||p.projectId||'')+'">MODRINTH RELEASES</button><div class="release-list" id="r-'+esc(projectId)+'"></div>':'')+(curseId?'<button class="secondary curse-release-btn" data-id="'+esc(curseId)+'">CURSEFORGE FILES</button><div class="release-list" id="cf-r-'+esc(curseId)+'"></div>':'')+'</article>';
    }).join('');
    results.querySelectorAll('.release-btn').forEach(button=>button.onclick=async()=>{
     const out=$('#r-'+CSS.escape(button.dataset.id));button.disabled=true;out.textContent='Checking compatible releases…';
@@ -159,6 +160,31 @@ async function mods(){
         const targetDirectory=type==='mod'?'mods':type==='resourcepack'?'resourcepacks':type==='shader'?'shaderpacks':'modpacks';installButton.textContent='DOWNLOADING…';
         const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files,targetDirectory});installButton.textContent='SAVED';note('Installed '+installed.installed+' verified file(s) into '+targetDirectory+'.');
        }
+      }catch(error){installButton.disabled=false;installButton.textContent='RETRY';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
+     });
+    }catch(error){out.textContent=error.message;}
+    finally{button.disabled=false;}
+   });
+   results.querySelectorAll('.curse-release-btn').forEach(button=>button.onclick=async()=>{
+    const out=$('#cf-r-'+CSS.escape(button.dataset.id));button.disabled=true;out.textContent='Loading CurseForge files…';
+    try{
+     const files=await getCurseForgeFiles(button.dataset.id,{gameVersion:version.value,modLoaderType:getCurseForgeLoaderType(loader.value),pageSize:12});
+     const rows=(files.data||[]).filter(file=>file.isAvailable!==false);
+     if(!rows.length){out.textContent='No available CurseForge files match Minecraft '+version.value+'.';return;}
+     out.innerHTML=rows.slice(0,6).map((file,index)=>'<div class="release-item"><b>'+esc(file.displayName||file.fileName||'Unnamed file')+'</b><small>'+esc(file.fileName||'')+' · '+esc(file.fileDate||'')+' · '+(file.isAvailable?'Available':'Unavailable')+'</small><button class="primary cf-install-btn" data-index="'+index+'">'+(category==='modpacks'?'IMPORT NOT AVAILABLE':category==='worlds'?'WORLD INSTALL NOT AVAILABLE':'VERIFY & INSTALL')+'</button></div>').join('');
+     out.querySelectorAll('.cf-install-btn').forEach((installButton,index)=>installButton.onclick=async()=>{
+      if(category==='modpacks'){note('CurseForge modpack manifest import is not implemented yet. No files were installed.');return;}
+      if(category==='worlds'){note('World installation is not implemented yet. No files were installed.');return;}
+      if(category==='mods'&&!['Fabric','Quilt'].includes(loader.value)){note('CurseForge mod installation currently requires a Fabric or Quilt instance. Forge/NeoForge remain Coming Soon.');return;}
+      let verified;
+      try{verified=createCurseForgeInstallFile(rows[index],{gameVersion:version.value,loader:loader.value});}
+      catch(error){out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');return;}
+      if(!globalThis.confirm('Download and verify '+verified.filename+' into the default '+category+' folder?'))return;
+      const targetDirectory=category==='mods'?'mods':category==='resourcepacks'?'resourcepacks':'shaderpacks';
+      installButton.disabled=true;installButton.textContent='VERIFYING SHA-1…';
+      try{
+       const installed=await installPerformanceModsWithNativeHost({instanceId:'default',files:[verified],targetDirectory});
+       installButton.textContent='INSTALLED';note('Installed '+installed.installed+' verified CurseForge file(s) into '+targetDirectory+'.');
       }catch(error){installButton.disabled=false;installButton.textContent='RETRY';out.insertAdjacentHTML('beforeend','<small class="error-text">'+esc(error.message)+'</small>');}
      });
     }catch(error){out.textContent=error.message;}
