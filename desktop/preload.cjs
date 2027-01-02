@@ -16,6 +16,7 @@ const bridge = Object.freeze({
   installGameFiles: payload => ipcRenderer.invoke('vyre:game-files:install', payload),
   inspectModrinthModpack: payload => ipcRenderer.invoke('vyre:modpack:inspect', payload),
   installModrinthModpack: payload => ipcRenderer.invoke('vyre:modpack:install', payload),
+  inspectCurseForgeModpack: payload => ipcRenderer.invoke('vyre:curseforge-modpack:inspect', payload),
   installPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:install', payload),
   uninstallPerformanceMods: payload => ipcRenderer.invoke('vyre:performance:uninstall', payload),
   importLocalContent: payload => ipcRenderer.invoke('vyre:content:import-local', payload),
