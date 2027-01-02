@@ -18,6 +18,7 @@ internal class VyreAndroidWindowBridge {
     @Volatile private var generation = 0
     @Volatile private var failure: String? = null
     @Volatile private var eglContextCaptured = false
+    @Volatile private var sdl3Probe: JSONObject? = null
 
     init {
         try {
@@ -143,6 +144,22 @@ internal class VyreAndroidWindowBridge {
         height = 0
     }
 
+    /** Loads SDL3 and verifies its required runtime exports without starting a video driver. */
+    fun probeSdl3Runtime(): JSONObject {
+        if (!libraryLoaded) return JSONObject().put("loaded", false)
+            .put("exportsReady", false).put("reason", "VYRE native bridge unavailable")
+        return try {
+            System.loadLibrary("SDL3")
+            nativeProbeSdl3().also { sdl3Probe = it }
+        } catch (_: UnsatisfiedLinkError) {
+            JSONObject().put("loaded", false).put("exportsReady", false)
+                .put("reason", "SDL3 native library or probe entry point unavailable")
+        } catch (_: SecurityException) {
+            JSONObject().put("loaded", false).put("exportsReady", false)
+                .put("reason", "SDL3 native library could not be loaded")
+        }
+    }
+
     fun diagnostics(): JSONObject = JSONObject()
         .put("libraryLoaded", libraryLoaded)
         .put("surfaceAttached", attached)
@@ -151,11 +168,13 @@ internal class VyreAndroidWindowBridge {
         .put("generation", generation)
         .put("nativeWindowReady", libraryLoaded && attached && width > 0 && height > 0)
         .put("eglContextCaptured", eglContextCaptured)
+        .put("sdl3RuntimeProbe", sdl3Probe ?: JSONObject.NULL)
         .put("glfwReady", false)
         .put("lwjglReady", false)
         .put("failure", failure)
         .put("nativeQueuedInputEvents", try { nativeInputQueueSize() } catch (_: UnsatisfiedLinkError) { -1 })
 
+    private external fun nativeProbeSdl3(): JSONObject
     private external fun nativeAttachSurface(surface: Surface): Boolean
     private external fun nativeResizeSurface(width: Int, height: Int): Boolean
     private external fun nativeDetachSurface()

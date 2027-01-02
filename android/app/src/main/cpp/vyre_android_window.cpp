@@ -4,6 +4,8 @@
 #include <EGL/egl.h>
 #include "vyre_android_platform.h"
 #include <cstdint>
+#include <string>
+#include <dlfcn.h>
 
 #include <mutex>
 #include <deque>
@@ -32,6 +34,11 @@ bool poll_input_locked(NativeInputEvent* event) {
     return true;
 }
 
+void clear_input_queue() {
+    std::lock_guard<std::mutex> lock(input_mutex);
+    input_events.clear();
+}
+
 void release_window_locked() {
     if (active_window != nullptr) {
         ANativeWindow_release(active_window);
@@ -42,6 +49,87 @@ void release_window_locked() {
 }
 }  // namespace
 
+
+/**
+ * Inspect the already-loaded SDL3 shared object without initializing SDL.
+ * This is an ABI/export check only; it deliberately does not claim a window,
+ * event loop, renderer, or Minecraft runtime is operational.
+ */
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
+    JNIEnv* env, jobject /* instance */) {
+    jclass json_class = env->FindClass("org/json/JSONObject");
+    if (json_class == nullptr) return nullptr;
+    jmethodID ctor = env->GetMethodID(json_class, "<init>", "()V");
+    jmethodID put_boolean = env->GetMethodID(
+        json_class, "put", "(Ljava/lang/String;Z)Lorg/json/JSONObject;");
+    jmethodID put_string = env->GetMethodID(
+        json_class, "put", "(Ljava/lang/String;Ljava/lang/String;)Lorg/json/JSONObject;");
+    if (ctor == nullptr || put_boolean == nullptr || put_string == nullptr) return nullptr;
+    jobject result = env->NewObject(json_class, ctor);
+    if (result == nullptr) return nullptr;
+
+    void* handle = dlopen("libSDL3.so", RTLD_NOW | RTLD_NOLOAD);
+    auto put_bool = [&](const char* key, bool value) {
+        jstring name = env->NewStringUTF(key);
+        if (name == nullptr) return;
+        env->CallObjectMethod(result, put_boolean, name, value ? JNI_TRUE : JNI_FALSE);
+        env->DeleteLocalRef(name);
+    };
+    auto put_text = [&](const char* key, const char* value) {
+        jstring name = env->NewStringUTF(key);
+        jstring text = env->NewStringUTF(value);
+        if (name == nullptr || text == nullptr) return;
+        env->CallObjectMethod(result, put_string, name, text);
+        env->DeleteLocalRef(name);
+        env->DeleteLocalRef(text);
+    };
+
+    if (handle == nullptr) {
+        put_bool("loaded", false);
+        put_bool("exportsReady", false);
+        put_text("reason", "SDL3 shared object is not visible to the native linker");
+        return result;
+    }
+
+    using SDLGetVersionFn = int (*)();
+    auto get_version_fn = reinterpret_cast<SDLGetVersionFn>(dlsym(handle, "SDL_GetVersion"));
+    const bool get_version = get_version_fn != nullptr;
+    const int version_code = get_version ? get_version_fn() : 0;
+    const int version_major = version_code / 1000000;
+    const int version_minor = (version_code / 1000) % 1000;
+    const int version_micro = version_code % 1000;
+    const bool version_compatible = get_version && version_major == 3;
+    const bool init = dlsym(handle, "SDL_Init") != nullptr;
+    const bool create_window = dlsym(handle, "SDL_CreateWindow") != nullptr;
+    const bool poll_event = dlsym(handle, "SDL_PollEvent") != nullptr;
+    const bool destroy_window = dlsym(handle, "SDL_DestroyWindow") != nullptr;
+    const bool quit = dlsym(handle, "SDL_Quit") != nullptr;
+    const bool android_get_jni_env = dlsym(handle, "SDL_GetAndroidJNIEnv") != nullptr;
+    const bool android_get_activity = dlsym(handle, "SDL_GetAndroidActivity") != nullptr;
+    const bool required = version_compatible && init && create_window && poll_event && destroy_window && quit && android_get_jni_env && android_get_activity;
+
+    put_bool("loaded", true);
+    put_bool("exportsReady", required);
+    put_bool("versionCompatible", version_compatible);
+    put_text("version", version_code == 0 ? "unknown" : (std::to_string(version_major) + "." + std::to_string(version_minor) + "." + std::to_string(version_micro)).c_str());
+    put_bool("SDL_GetVersion", get_version);
+    put_bool("SDL_Init", init);
+    put_bool("SDL_CreateWindow", create_window);
+    put_bool("SDL_PollEvent", poll_event);
+    put_bool("SDL_DestroyWindow", destroy_window);
+    put_bool("SDL_Quit", quit);
+    put_bool("SDL_GetAndroidJNIEnv", android_get_jni_env);
+    put_bool("SDL_GetAndroidActivity", android_get_activity);
+    put_bool("androidPlatformExportsReady", android_get_jni_env && android_get_activity);
+    put_bool("videoDriverStarted", false);
+    put_text("reason", required
+        ? "SDL3 v3 core exports are present; Android activity/window integration is not yet validated"
+        : (!version_compatible ? "SDL_GetVersion did not report SDL major version 3" : (!(android_get_jni_env && android_get_activity) ? "SDL3 Android platform exports are missing" : "One or more required SDL3 core exports are missing")));
+    dlclose(handle);
+    return result;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_vyre_client_VyreAndroidWindowBridge_nativeAttachSurface(
     JNIEnv* env, jobject /* instance */, jobject surface) {
@@ -50,6 +138,8 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeAttachSurface(
     ANativeWindow* next = ANativeWindow_fromSurface(env, surface);
     if (next == nullptr) return JNI_FALSE;
 
+    // Events from an earlier Surface must never leak into a recreated game window.
+    clear_input_queue();
     std::lock_guard<std::mutex> lock(window_mutex);
     release_window_locked();
     active_window = next;  // ANativeWindow_fromSurface returns an owned reference.
@@ -75,8 +165,12 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeResizeSurface(
 extern "C" JNIEXPORT void JNICALL
 Java_com_vyre_client_VyreAndroidWindowBridge_nativeDetachSurface(
     JNIEnv* /* env */, jobject /* instance */) {
-    std::lock_guard<std::mutex> lock(window_mutex);
-    release_window_locked();
+    {
+        std::lock_guard<std::mutex> lock(window_mutex);
+        release_window_locked();
+    }
+    // Drop stale key/button transitions when Android destroys the game Surface.
+    clear_input_queue();
 }
 
 extern "C" JNIEXPORT void JNICALL

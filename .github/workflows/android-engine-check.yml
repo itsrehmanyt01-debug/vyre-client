@@ -2,7 +2,7 @@ name: Android Engine Compile Check
 
 on:
   push:
-    branches: [feature/android-minecraft-engine-phase1, feature/android-minecraft-engine-phase2]
+    branches: [feature/android-minecraft-engine-phase1, feature/android-minecraft-engine-phase2, feature/android-minecraft-gameplay-phase3]
   pull_request:
     branches: [main, feature/android-landscape-default]
   workflow_dispatch:

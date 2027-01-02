@@ -244,3 +244,13 @@ footer{padding-bottom:6px}
 .library-toggle input{width:17px;height:17px;accent-color:#a78bfa}
 .library-info{border:1px solid rgba(174,145,255,.2);background:transparent;color:#cfc0e7;border-radius:9px;padding:8px 11px;cursor:pointer}
 @media(max-width:650px){.content-tabs{width:100%}.content-tab{flex:1;padding:9px 8px;font-size:9px}.library-toolbar{grid-template-columns:1fr 1fr}.library-toolbar input{grid-column:1/-1}.library-row{padding:12px;gap:9px}.library-file-icon{width:36px;height:36px;flex-basis:36px}.library-file-copy b{font-size:11px}}
+
+
+/* Official VYRE emblem */
+.brand-logo{width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:11px;filter:drop-shadow(0 0 12px rgba(167,92,255,.35))}.brand{gap:12px}.avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
+
+/* Provider project artwork with a graceful letter fallback. */
+.project-icon{position:relative;overflow:hidden;flex:0 0 34px}
+.project-icon-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.project-icon-fallback{position:relative;z-index:0}
+.project-icon.has-image .project-icon-fallback{visibility:hidden}

@@ -76,22 +76,18 @@ internal class VyreAndroidGameBootstrap(
         val javaMajor = metadata.optJSONObject("javaVersion")?.optInt("majorVersion", 0)
             ?.takeIf { it > 0 } ?: fallbackJavaMajor(versionId)
         val runtime = VyreAndroidJavaRuntimeBridge(filesDir).open(javaMajor)
-        val nativeProfile = VyreAndroidNativeStack.resolve(versionId)
-        nativeProfile.expectedLwjglVersion?.let { expected ->
-            val libraryArray = metadata.optJSONArray("libraries") ?: JSONArray()
-            val lwjglCoordinates = (0 until libraryArray.length()).mapNotNull { index ->
-                libraryArray.optJSONObject(index)?.optString("name")?.takeIf { it.startsWith("org.lwjgl:") }
-            }
-            require("org.lwjgl:lwjgl:$expected" in lwjglCoordinates &&
-                "org.lwjgl:lwjgl-sdl:$expected" in lwjglCoordinates &&
-                lwjglCoordinates.all { it.substringAfterLast(':') == expected }) {
-                "Minecraft metadata LWJGL version does not match VYRE's Android native build ($expected)"
-            }
+        val libraryArray = metadata.optJSONArray("libraries") ?: JSONArray()
+        val lwjglCoordinates = (0 until libraryArray.length()).mapNotNull { index ->
+            libraryArray.optJSONObject(index)?.optString("name")?.takeIf { it.startsWith("org.lwjgl") }
         }
-        // The current CI payload is limited to the modern SDL3 stack.
-        // GLFW and LWJGL2 versions remain blocked, never simulated.
+        val nativeProfile = VyreAndroidNativeStack.resolve(versionId, lwjglCoordinates)
+        require(nativeProfile.windowBackend != VyreAndroidNativeStack.WindowBackend.UNSUPPORTED) {
+            "Minecraft metadata does not declare a supported, internally consistent Android LWJGL window backend"
+        }
+        // Only a metadata-matched native stack can be loaded. GLFW and LWJGL2
+        // remain blocked until their Android-native implementations are packaged.
         val nativeStackLoaded = if (nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.SDL3) {
-            nativeRuntime.loadLwjglStack(versionId)
+            nativeRuntime.loadLwjglStack(versionId, lwjglCoordinates)
             true
         } else {
             false
@@ -160,6 +156,18 @@ internal class VyreAndroidGameBootstrap(
         command.put(mainClass)
         for (i in 0 until game.length()) command.put(game.getString(i))
 
+        val gameplayGate = VyreAndroidGameplayGate.evaluate(
+            VyreAndroidGameplayGate.Checks(
+                javaRuntimeVerified = true,
+                gameFilesVerified = true,
+                nativeStackLoaded = nativeStackLoaded,
+                sdlWindowReady = false,
+                lwjglBridgeReady = false,
+                inputBridgeReady = false,
+                minecraftBackendInstalled = false,
+                rendererValidated = false
+            )
+        )
         return JSONObject()
             .put("version", versionId)
             .put("requiredJavaMajor", javaMajor)
@@ -180,17 +188,9 @@ internal class VyreAndroidGameBootstrap(
             .put("accountMode", "offline")
             .put("windowBackend", nativeProfile.windowBackend.name)
             .put("nativeStackLoaded", nativeStackLoaded)
-            .put("launchReady", false)
-            .put("blockedReason", when {
-                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.UNSUPPORTED ->
-                    "No Android native window backend is defined for this Minecraft version"
-                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.GLFW ->
-                    "A real Android GLFW implementation and matching LWJGL natives are not integrated for this version"
-                nativeProfile.windowBackend == VyreAndroidNativeStack.WindowBackend.LWJGL2 ->
-                    "The Android LWJGL 2 native backend is not integrated for this version"
-                else ->
-                    "SDL3/LWJGL native libraries loaded; SDL Android window/event loop, Minecraft client bootstrap, and renderer adapter are not yet connected"
-            })
+            .put("gameplayGate", gameplayGate.toJson())
+            .put("launchReady", gameplayGate.ready)
+            .put("blockedReason", gameplayGate.blockers.joinToString("; "))
     }
 
     private fun collectLibraries(metadata: JSONObject): List<File> {

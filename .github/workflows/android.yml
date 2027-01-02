@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main, feature/android-minecraft-engine-phase2]
+    branches: [main, feature/android-minecraft-engine-phase2, feature/android-minecraft-gameplay-phase3]
   pull_request:
     branches: [main, feature/android-minecraft-engine-phase2]
   workflow_dispatch:
@@ -139,6 +139,17 @@ jobs:
               fi
             done
             test "$(find "$OUT" -maxdepth 1 -name '*.so' | wc -l | tr -d ' ')" = "5"
+            # The Android SDL activity glue needs these public SDL3 symbols at runtime.
+            NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-nm"
+            test -x "$NM"
+            SDL_SYMBOLS="$("$NM" -D --defined-only "$OUT/libSDL3.so")"
+            for symbol in SDL_GetVersion SDL_Init SDL_CreateWindow SDL_PollEvent SDL_DestroyWindow SDL_Quit SDL_GetAndroidJNIEnv SDL_GetAndroidActivity; do
+              if ! grep -Eq "[[:space:]]${symbol}(@@[^[:space:]]+)?$" <<< "$SDL_SYMBOLS"; then
+                echo "Missing required exported SDL3 Android symbol for $abi: $symbol" >&2
+                exit 1
+              fi
+            done
+            echo "SDL3 Android exports verified for $abi"
             ls -lh "$OUT"
           done
       - uses: actions/upload-artifact@v4
@@ -156,6 +167,8 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+      - name: Audit Android permissions and cleartext traffic
+        run: python3 scripts/check-android-permissions.py
       - uses: actions/download-artifact@v4
         with:
           name: vyre-android-arm32-arm64-game-natives
