@@ -240,9 +240,49 @@ async function mods(){
 async function curseforge(){
  work.innerHTML=`<div class="section-head"><div><span class="eyebrow">CURSEFORGE CATALOG</span><h3>Explore Minecraft projects</h3></div><span class="coming">${CURSEFORGE_PROXY_CONFIGURED?'PROXY URL SET':'PROXY REQUIRED'}</span></div>
  <div class="searchbar"><input id="cf-q" placeholder="Search mods and modpacks…"><select id="cf-kind"><option value="6">Mods</option><option value="4471">Modpacks</option><option value="12">Resource packs</option><option value="6552">Shaders</option></select><button class="primary" id="cf-search">SEARCH</button></div>
- <p class="subnote">CurseForge API requests are routed through your private proxy. The API key is never sent to this browser. Configure <code>VITE_CURSEFORGE_PROXY</code> in the hosting environment and deploy the Worker first.</p><div id="cf-results" class="result-grid"><article class="panel">Search the CurseForge catalog.</article></div>`;
+ <p class="subnote">CurseForge API requests use your private proxy. Select a Minecraft version and loader in the home profile first. Verified files are installed into the matching managed instance folder; existing files are never overwritten.</p><div id="cf-results" class="result-grid"><article class="panel">Search the CurseForge catalog.</article></div>`;
  const q=$('#cf-q'),kind=$('#cf-kind'),btn=$('#cf-search'),out=$('#cf-results');
- async function run(){btn.disabled=true;btn.textContent='SEARCHING…';out.innerHTML='<article class="panel">Loading CurseForge projects…</article>';try{const data=await searchCurseForge({searchFilter:q.value.trim(),classId:Number(kind.value),gameVersion:version.value,pageSize:18,modLoaderType:({'Vanilla':0,'Forge':1,'Fabric':4,'Quilt':5,'NeoForge':6,'OptiFine':0})[loader.value]||0});const hits=data.data||[];if(!hits.length){out.innerHTML='<article class="panel">No projects found for these filters.</article>';return;}out.innerHTML=hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${p.logo?.url?`<img src="${esc(p.logo.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:esc((p.name||'C').slice(0,1).toUpperCase())}</span><span class="project-type">CURSEFORGE</span></div><h4>${esc(p.name)}</h4><p>${esc(p.summary||'No description provided.')}</p><div class="result-meta">↓ ${Number(p.downloadCount||0).toLocaleString()} downloads</div><button class="secondary cf-files" data-id="${Number(p.id)}">VIEW FILES</button><div class="release-list" id="cf-files-${Number(p.id)}"></div></article>`).join('');out.querySelectorAll('.cf-files').forEach(b=>b.onclick=async()=>{const target=$('#cf-files-'+b.dataset.id);b.disabled=true;target.textContent='Loading files…';try{const files=await getCurseForgeFiles(b.dataset.id,{gameVersion:version.value});const rows=files.data||[];target.innerHTML=rows.length?rows.slice(0,5).map(file=>`<div class="release-item"><b>${esc(file.displayName||file.fileName)}</b><small>${esc(file.fileDate||'')} · ${file.isAvailable?'Available':'Unavailable'}</small></div>`).join(''):'No files for this version.'}catch(e){target.textContent=e.message}finally{b.disabled=false}})}catch(e){out.innerHTML=`<article class="panel error-panel">${esc(e.message)}</article>`}finally{btn.disabled=false;btn.textContent='SEARCH'}}btn.onclick=run;q.onkeydown=e=>{if(e.key==='Enter')run()};if(CURSEFORGE_PROXY_CONFIGURED)run();else out.innerHTML='<article class="panel">Proxy is not deployed/configured yet. Follow docs/CURSEFORGE.md to connect the Worker.</article>';
+ async function run(){
+  btn.disabled=true;btn.textContent='SEARCHING…';out.innerHTML='<article class="panel">Loading CurseForge projects…</article>';
+  try{
+   const data=await searchCurseForge({searchFilter:q.value.trim(),classId:Number(kind.value),gameVersion:version.value,pageSize:18,modLoaderType:getCurseForgeLoaderType(loader.value)});
+   const hits=data.data||[];
+   if(!hits.length){out.innerHTML='<article class="panel">No projects found for these filters.</article>';return;}
+   out.innerHTML=hits.map(p=>`<article class="result-card"><div class="result-top"><span class="project-icon">${p.logo?.url?`<img src="${esc(p.logo.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:esc((p.name||'C').slice(0,1).toUpperCase())}</span><span class="project-type">CURSEFORGE</span></div><h4>${esc(p.name)}</h4><p>${esc(p.summary||'No description provided.')}</p><div class="result-meta">↓ ${Number(p.downloadCount||0).toLocaleString()} downloads</div><button class="secondary cf-files" data-id="${Number(p.id)}">VIEW FILES</button><div class="release-list" id="cf-files-${Number(p.id)}"></div></article>`).join('');
+   out.querySelectorAll('.cf-files').forEach(button=>button.onclick=async()=>{
+    const target=$('#cf-files-'+button.dataset.id);button.disabled=true;target.textContent='Loading compatible files…';
+    try{
+     const response=await getCurseForgeFiles(button.dataset.id,{gameVersion:version.value,modLoaderType:getCurseForgeLoaderType(loader.value)});
+     const rows=(response.data||[]).slice(0,10);
+     if(!rows.length){target.textContent='No files found for '+version.value+' and '+loader.value+'.';return;}
+     target.innerHTML=rows.map((file,index)=>`<div class="release-item"><div><b>${esc(file.displayName||file.fileName)}</b><small>${esc(file.fileDate||'')} · ${file.isAvailable?'Available':'Unavailable'} · ${(Number(file.fileLength||0)/1048576).toFixed(2)} MB</small></div><button class="secondary cf-install" data-index="${index}" ${file.isAvailable&&file.downloadUrl?'':'disabled'}>${Number(kind.value)===4471?'DOWNLOAD PACK':'INSTALL'}</button></div>`).join('');
+     target.querySelectorAll('.cf-install').forEach(installButton=>installButton.onclick=async()=>{
+      const file=rows[Number(installButton.dataset.index)];
+      installButton.disabled=true;installButton.textContent='VERIFYING…';
+      try{
+       if(Number(kind.value)===4471)throw new Error('CurseForge modpack archive import is not implemented yet. Modpack download/install will be a separate safe step.');
+       const caps=await getNativeCapabilities();
+       if(!caps.available||!window.vyreNative||typeof window.vyreNative.installPerformanceMods!=='function')
+        throw new Error('Verified CurseForge installation currently requires the supported VYRE desktop app. Android install adapter is not connected yet.');
+       const installFile=createCurseForgeInstallFile(file,{gameVersion:version.value,loader:loader.value});
+       const targetDirectory=Number(kind.value)===12?'resourcepacks':Number(kind.value)===6552?'shaderpacks':'mods';
+       installButton.textContent='DOWNLOADING & VERIFYING…';
+       const result=await installPerformanceModsWithNativeHost({instanceId:'default',files:[installFile],targetDirectory});
+       installButton.textContent=result.installed?'INSTALLED':'ALREADY INSTALLED';
+       note('CurseForge file verified and saved to '+targetDirectory+'.');
+      }catch(error){
+       installButton.disabled=false;installButton.textContent='RETRY';
+       const detail=document.createElement('small');detail.className='error-text';detail.textContent=error.message;installButton.parentElement.append(detail);
+      }
+     });
+    }catch(error){target.textContent=error.message;}
+    finally{button.disabled=false;}
+   });
+  }catch(error){out.innerHTML=`<article class="panel error-panel">${esc(error.message)}</article>`;}
+  finally{btn.disabled=false;btn.textContent='SEARCH';}
+ }
+ btn.onclick=run;q.onkeydown=event=>{if(event.key==='Enter')run();};
+ if(CURSEFORGE_PROXY_CONFIGURED)run();else out.innerHTML='<article class="panel">Proxy is not deployed/configured yet. Follow docs/CURSEFORGE.md to connect the Worker.</article>';
 }
 
 async function versions(){
