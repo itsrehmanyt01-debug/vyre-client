@@ -105,7 +105,9 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
     const bool poll_event = dlsym(handle, "SDL_PollEvent") != nullptr;
     const bool destroy_window = dlsym(handle, "SDL_DestroyWindow") != nullptr;
     const bool quit = dlsym(handle, "SDL_Quit") != nullptr;
-    const bool required = version_compatible && init && create_window && poll_event && destroy_window && quit;
+    const bool android_get_jni_env = dlsym(handle, "SDL_AndroidGetJNIEnv") != nullptr;
+    const bool android_get_activity = dlsym(handle, "SDL_AndroidGetActivity") != nullptr;
+    const bool required = version_compatible && init && create_window && poll_event && destroy_window && quit && android_get_jni_env && android_get_activity;
 
     put_bool("loaded", true);
     put_bool("exportsReady", required);
@@ -117,10 +119,13 @@ Java_com_vyre_client_VyreAndroidWindowBridge_nativeProbeSdl3(
     put_bool("SDL_PollEvent", poll_event);
     put_bool("SDL_DestroyWindow", destroy_window);
     put_bool("SDL_Quit", quit);
+    put_bool("SDL_AndroidGetJNIEnv", android_get_jni_env);
+    put_bool("SDL_AndroidGetActivity", android_get_activity);
+    put_bool("androidPlatformExportsReady", android_get_jni_env && android_get_activity);
     put_bool("videoDriverStarted", false);
     put_text("reason", required
         ? "SDL3 v3 core exports are present; Android activity/window integration is not yet validated"
-        : (!version_compatible ? "SDL_GetVersion did not report SDL major version 3" : "One or more required SDL3 core exports are missing"));
+        : (!version_compatible ? "SDL_GetVersion did not report SDL major version 3" : (!(android_get_jni_env && android_get_activity) ? "SDL3 Android platform exports are missing" : "One or more required SDL3 core exports are missing")));
     dlclose(handle);
     return result;
 }
