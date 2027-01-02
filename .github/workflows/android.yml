@@ -167,6 +167,8 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+      - name: Audit Android permissions and cleartext traffic
+        run: python3 scripts/check-android-permissions.py
       - uses: actions/download-artifact@v4
         with:
           name: vyre-android-arm32-arm64-game-natives
