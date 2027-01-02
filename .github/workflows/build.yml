@@ -1,12 +1,23 @@
-name: Build VYRE CLIENT
+name: VYRE Fast Validation
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: vyre-fast-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   web-build:
+    name: Fast syntax, tests & web build
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     env:
       VITE_CURSEFORGE_PROXY: ${{ vars.VITE_CURSEFORGE_PROXY }}
     steps:
@@ -14,7 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Fast JavaScript syntax check
+        run: node --check src/main.js
       - name: Run launcher core tests
         run: npm test
       - name: Build web preview
